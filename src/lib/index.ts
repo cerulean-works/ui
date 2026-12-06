@@ -7,6 +7,7 @@
  * Each folder's `index.ts` lists what it exports; keep this file a list of those folders.
  */
 export * from './button/index.js';
+export * from './charts/index.js';
 export * from './hint/index.js';
 export * from './icon/index.js';
 export * from './keys/index.js';
