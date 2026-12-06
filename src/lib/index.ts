@@ -31,3 +31,4 @@ export * from './form-error/index.js';
 export * from './copy/index.js';
 export * from './state-mark/index.js';
 export * from './avatar/index.js';
+export * from './chip/index.js';
