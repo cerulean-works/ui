@@ -1,0 +1,774 @@
+import { createContext, untrack } from 'svelte';
+import type { Keymap } from '../keys/keymap.svelte.js';
+import { LruCache } from './lru.js';
+import { searchScore } from './search.js';
+import type {
+	CommandItem,
+	Level,
+	PaletteAction,
+	PaletteRow,
+	PaletteSection,
+	PaletteSource
+} from './types.js';
+
+/**
+ * The command palette's behaviour, with nothing drawn: what is open, what's typed, the rows
+ * (searched, sectioned, best first), the row in the cursor, what loads, and every key. A view
+ * renders `sections`, binds its field to `query` and hands its keys to `keydown`.
+ *
+ *   const palette = new PaletteController({ keymap });
+ *   setPalette(palette);
+ *
+ * Apps and pages add rows with sources, which go when the page does:
+ *
+ *   const palette = getPalette();
+ *   $effect(() => palette.source({ id: 'projects', items: () => projects.map(...) }));
+ *
+ * Levels open in place (Tab, →) and back (Backspace, ←, Escape); a level read before shows at
+ * once and is read again behind. Answers are kept per palette, so a level opened in one ⌘ K
+ * is there in the next.
+ */
+
+export interface PaletteOptions {
+	/** The app's keymap: its places become Go to rows, rows draw their shortcut's keys from it,
+	 * and it navigates. */
+	keymap?: Keymap;
+	/** Goes to a row's href; default the keymap's, else a full page load. */
+	navigate?: (href: string) => void;
+	/** `dialog` (⌘ K, default) or `inline` (a field on a page whose rows open under it: they
+	 * peek on focus and show in full on typing or ↓). */
+	variant?: 'dialog' | 'inline';
+	/** The field's placeholder at the top level (default `Search or jump to…`). */
+	placeholder?: string;
+	/** Rows shown per section; the rest are a search away (default 50). */
+	perSection?: number;
+	/** Levels' answers kept (default 300). */
+	cacheSize?: number;
+	/** A row was chosen, or Escape had nothing left to undo (the inline field blurs). */
+	onclose?: () => void;
+}
+
+/** The rest before a typed search is sent, and before the row in the cursor is read ahead. */
+export const REST_MS = 80;
+
+interface Frame {
+	level: Level;
+	/** The key of the row it was opened from: the cursor goes back to it. */
+	from: string | null;
+}
+
+/** A row as matched: its item and how much its source lifts it. */
+interface Candidate {
+	item: CommandItem;
+	boost: number;
+}
+
+export class PaletteController {
+	readonly variant: 'dialog' | 'inline';
+	readonly #keymap: Keymap | undefined;
+	readonly #navigate: (href: string) => void;
+	readonly #options: PaletteOptions;
+	readonly #perSection: number;
+	readonly #cache: LruCache<string, CommandItem[]>;
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- read on demand, never rendered
+	readonly #inFlight = new Map<string, Promise<CommandItem[]>>();
+
+	#open = $state(false);
+	#query = $state('');
+	#stack = $state.raw<Frame[]>([]);
+	/** The open level's rows, as last loaded. */
+	#loaded = $state.raw<CommandItem[]>([]);
+	/** Each searching source's last answer, narrowed here while the next is on its way. */
+	#found = $state.raw<Record<string, CommandItem[]>>({});
+	#sources = $state.raw<PaletteSource[]>([]);
+	/** The key of the row in the cursor; one not (yet) listed is held until it is. */
+	#active = $state<string | null>(null);
+	#op = $state(0);
+	#levelLoading = $state(false);
+	#searching = $state(false);
+	#failed = $state(false);
+	#expanded = $state(false);
+	#peek = $state(false);
+	#direction = $state<1 | -1>(1);
+	/** Opened inside a level (`show(level)`): Escape there closes, as it opened. */
+	#started = false;
+
+	#levelTimer: ReturnType<typeof setTimeout> | undefined;
+	#levelAbort: AbortController | undefined;
+	#searchTimer: ReturnType<typeof setTimeout> | undefined;
+	#searchAbort: AbortController | undefined;
+	#restTimer: ReturnType<typeof setTimeout> | undefined;
+
+	constructor(options: PaletteOptions = {}) {
+		this.#options = options;
+		this.variant = options.variant ?? 'dialog';
+		this.#keymap = options.keymap;
+		this.#navigate =
+			options.navigate ??
+			(options.keymap ? (href) => options.keymap!.navigate(href) : (href) => location.assign(href));
+		this.#perSection = options.perSection ?? 50;
+		this.#cache = new LruCache(options.cacheSize ?? 300);
+	}
+
+	// ---- What the view reads -------------------------------------------------------------
+
+	/** The dialog is open. Bindable; set false, the palette starts over. */
+	get open(): boolean {
+		return this.#open;
+	}
+	set open(value: boolean) {
+		if (value) this.show();
+		else this.close();
+	}
+
+	/** What's typed. Bind the field to it; each change puts the cursor on the first row. */
+	get query(): string {
+		return this.#query;
+	}
+	set query(value: string) {
+		if (value === this.#query) return;
+		const before = this.#query.trim();
+		this.#query = value;
+		this.#active = null;
+		if (value.trim() !== before) {
+			if (this.level?.searched) this.#syncLevel();
+			if (!this.level) this.#syncSearch();
+		}
+		this.#rest();
+	}
+
+	/** The levels open, outermost first: a chip for each. */
+	readonly stack = $derived(this.#stack.map((f) => f.level));
+	/** The level open, or null at the top. */
+	readonly level = $derived(this.#stack.at(-1)?.level ?? null);
+
+	/** The rows show: the dialog is open, or the inline field is in use. */
+	get visible(): boolean {
+		if (this.variant === 'dialog') return this.#open;
+		return !!this.#query || this.#stack.length > 0 || this.#expanded || this.#peek;
+	}
+	/** Inline, focused with nothing typed: only the first section shows. */
+	get peeking(): boolean {
+		return (
+			this.variant === 'inline' &&
+			this.#peek &&
+			!this.#expanded &&
+			!this.#query &&
+			!this.#stack.length
+		);
+	}
+
+	/** A level or a search is being read. */
+	readonly loading = $derived(this.#levelLoading || this.#searching);
+	/** The open level could not be read. */
+	get failed(): boolean {
+		return this.#failed;
+	}
+	/** 1 after going into a level, -1 after coming back: the way the list slides. */
+	get direction(): 1 | -1 {
+		return this.#direction;
+	}
+	/** An input level's way of applying, flipped by Tab (index into `level.input.ops`). */
+	get op(): number {
+		return this.#op;
+	}
+	/** An input level's way of applying, as shown beside the chips (`≥`). */
+	readonly opLabel = $derived(this.level?.input?.ops[this.#op] ?? null);
+
+	/** The sections to draw, matched and ordered, each capped. */
+	readonly sections: PaletteSection[] = $derived.by(() => this.#sectionsNow());
+	/** Every row drawn, in order. */
+	readonly rows: PaletteRow[] = $derived(this.sections.flatMap((s) => s.rows));
+	/** The row in the cursor: the one held, else the first that can be chosen. */
+	readonly activeRow: PaletteRow | null = $derived(
+		this.rows.find((r) => r.key === this.#active && !r.item.disabled) ??
+			this.rows.find((r) => !r.item.disabled) ??
+			null
+	);
+	/** Its key, for `aria-activedescendant` and the row's highlight. */
+	readonly activeKey = $derived(this.activeRow?.key ?? null);
+
+	get placeholder(): string {
+		const level = this.level;
+		if (level?.input) return level.input.placeholder;
+		if (level) return level.placeholder ?? `Search ${level.label}…`;
+		return this.#options.placeholder ?? 'Search or jump to…';
+	}
+	/** The field's accessible name. */
+	readonly label = $derived(this.level ? `Search ${this.level.label}` : 'Search or jump to');
+	/** Said in place of the rows when there are none (and nothing is loading). */
+	readonly empty = $derived(
+		this.loading || this.rows.length
+			? null
+			: this.#failed
+				? 'Couldn’t load this'
+				: this.level
+					? 'Nothing here matches'
+					: 'Nothing matches'
+	);
+
+	/** The value a tick key ticks in a checklist (see `keydown`). */
+	readonly #target = $derived.by(() => this.#checklistTarget());
+
+	/** What Enter does to the row in the cursor. */
+	readonly primary: PaletteAction = $derived.by(() => {
+		const enter = (label: string) => ({ label, keys: '↵' });
+		if (this.level?.input) return enter('Apply');
+		if (this.level?.checklist) {
+			const target = this.#target?.item;
+			return enter(target?.create ? 'Create' : target?.checked ? 'Untick' : 'Tick');
+		}
+		const item = this.activeRow?.item;
+		if (item?.create) return enter('Create');
+		if (item?.run) return enter(item.checked === undefined ? 'Run' : 'Choose');
+		return enter('Open');
+	});
+
+	/** The one other key the row in the cursor answers to, if any. */
+	readonly secondary: PaletteAction | null = $derived.by(() => {
+		const input = this.level?.input;
+		if (input)
+			return input.ops.length > 1
+				? { label: `Use ${input.ops[(this.#op + 1) % input.ops.length]}`, keys: 'Tab' }
+				: null;
+		const item = this.activeRow?.item;
+		if (item?.remove) return { label: item.removeLabel ?? 'Remove', keys: '⌃ X' };
+		if (this.level?.checklist) return { label: 'Done', keys: 'Esc' };
+		if (item?.level && (item.href || item.run)) return { label: 'Look inside', keys: 'Tab' };
+		return null;
+	});
+
+	/** Backspace goes up, inside a level. */
+	readonly back: PaletteAction | null = $derived(
+		this.#stack.length ? { label: 'Back', keys: '⌫' } : null
+	);
+
+	// ---- Opening and closing -------------------------------------------------------------
+
+	/** Opens the palette at the top, or inside `level` (Escape there closes). */
+	show(level?: Level) {
+		// Untracked, as `close`: a command, safe to give from an effect.
+		untrack(() => {
+			this.#reset();
+			this.#open = true;
+			if (level) {
+				this.#stack = [{ level, from: null }];
+				this.#started = true;
+				level.opened?.();
+				this.#syncLevel();
+			}
+			this.#rest();
+		});
+	}
+
+	/** Closes the palette; it starts over at the top next time. */
+	close() {
+		untrack(() => {
+			this.#open = false;
+			this.#reset();
+		});
+	}
+
+	toggle() {
+		if (this.#open) this.close();
+		else this.show();
+	}
+
+	/** Adds rows to the top level; the function returned takes them away. */
+	source(source: PaletteSource): () => void {
+		// Untracked: called from an effect, which must not rerun on the list it adds to.
+		untrack(() => (this.#sources = [...this.#sources.filter((s) => s.id !== source.id), source]));
+		return () => {
+			untrack(() => (this.#sources = this.#sources.filter((s) => s !== source)));
+		};
+	}
+
+	/** Reads a level ahead of its opening (once the app is idle, say), unless it's kept. */
+	prefetch(level: Level) {
+		const load = level.load;
+		const key = `${level.id}?`;
+		if (!load || this.#cache.has(key) || this.#inFlight.has(key)) return;
+		// Not aborted with the level: a read started is worth keeping.
+		const read = load('', new AbortController().signal)
+			.then((items) => {
+				this.#cache.set(key, items);
+				return items;
+			})
+			.finally(() => this.#inFlight.delete(key));
+		read.catch(() => {});
+		this.#inFlight.set(key, read);
+	}
+
+	// ---- Handlers the view passes on (bound: `onkeydown={palette.keydown}`) ------------------
+
+	/**
+	 * The field's keys. ↑ ↓ move the cursor; Enter chooses (ticks, in a checklist; applies, in an
+	 * input level); Tab and → (at the field's end) go into the row's level; Backspace (on an empty
+	 * field) and ← (at its start) go up; Escape clears what's typed, then goes up, then closes;
+	 * ⌃ X removes the row's value. True (and the default prevented) when the key was taken.
+	 */
+	keydown = (event: KeyboardEvent): boolean => {
+		const handled = this.#key(event);
+		if (handled) event.preventDefault();
+		return handled;
+	};
+
+	/** The pointer is over a row: the cursor follows. */
+	hover = (row: PaletteRow) => {
+		if (row.item.disabled || row.key === this.#active) return;
+		this.#active = row.key;
+		this.#rest();
+	};
+
+	/** Chooses a row (default the one in the cursor): goes, runs, ticks or opens its level. */
+	choose = (row: PaletteRow | null = this.activeRow) => {
+		if (!row || row.item.disabled) return;
+		const item = row.item;
+		if (item.toggle) {
+			item.toggle();
+			this.#active = row.key;
+			return;
+		}
+		if (!item.run && !item.href) {
+			this.enter(row);
+			return;
+		}
+		if (item.run && item.stay) return item.run();
+		this.#finish();
+		if (item.run) item.run();
+		else if (item.href) this.#navigate(item.href);
+	};
+
+	/** Inline: the field was focused; the first section peeks out under it. */
+	peek = () => {
+		if (this.variant === 'inline') this.#peek = true;
+	};
+
+	/** Inline: focus left the field and the list; the list folds away. */
+	fold = () => {
+		this.#peek = false;
+		this.#expanded = false;
+	};
+
+	// ---- Moving between levels -----------------------------------------------------------
+
+	/** Opens the row's level in place (default the row in the cursor). False when it has none. */
+	enter(row: PaletteRow | null = this.activeRow): boolean {
+		const opens = row?.item.level;
+		if (!row || !opens) return false;
+		const next = opens();
+		const typed = this.#query.trim();
+		this.#stopSearch();
+		this.#stack = [...this.#stack, { level: next, from: row.key }];
+		this.#direction = 1;
+		this.#op = 0;
+		this.#loaded = [];
+		this.#query = '';
+		this.#active = null;
+		next.opened?.();
+		// Found by one of its rows' names ("logs" finds the run): the cursor starts on that row.
+		if (typed && next.items && !next.checklist) this.#active = bestKey(typed, next.items(''));
+		this.#syncLevel();
+		this.#rest();
+		return true;
+	}
+
+	/** Goes back to the level outside (or the top); the cursor lands on the row left. */
+	up(): boolean {
+		const left = this.#stack.at(-1);
+		if (!left) return false;
+		this.#stack = this.#stack.slice(0, -1);
+		this.#direction = -1;
+		this.#op = 0;
+		this.#loaded = [];
+		this.#query = '';
+		this.level?.refresh?.();
+		this.#active = left.from;
+		this.#syncLevel();
+		this.#rest();
+		return true;
+	}
+
+	/** Escape: clears what's typed, then goes up a level, then folds the inline list. False when
+	 * there was nothing to undo (the dialog closes). */
+	escape(): boolean {
+		if (this.#query) this.query = '';
+		else if (this.#stack.length === 1 && this.#started) return false;
+		// Ticking is done: Escape closes, as ⌘ K does; Backspace still goes back.
+		else if (this.level?.checklist && this.variant === 'dialog') return false;
+		else if (this.#stack.length) this.up();
+		else if (this.variant === 'inline' && (this.#expanded || this.#peek)) this.fold();
+		else return false;
+		return true;
+	}
+
+	// ---- Keys ----------------------------------------------------------------------------
+
+	#key(event: KeyboardEvent): boolean {
+		const { key } = event;
+		const field = event.target as Partial<HTMLInputElement> | null;
+		const caret = typeof field?.selectionStart === 'number' ? field : null;
+		const atEnd = caret ? caret.selectionStart === this.#query.length : true;
+		const atStart = caret
+			? caret.selectionStart === 0 && caret.selectionEnd === 0
+			: this.#query === '';
+		const level = this.level;
+
+		if (event.ctrlKey && !event.metaKey && key.toLowerCase() === 'x') return this.#remove();
+		if (level?.input) {
+			if (key === 'Tab' && level.input.ops.length > 1) {
+				this.#op = (this.#op + 1) % level.input.ops.length;
+				return true;
+			}
+			if (key === 'Enter' && this.#query.trim()) {
+				// Applied, back to the list it came from, for the next one: not closed.
+				if (level.input.apply(this.#query, this.#op) !== false) {
+					if (this.#stack.length > 1) this.up();
+					else this.#finish();
+				}
+				return true;
+			}
+		}
+		if (level?.checklist) {
+			const tick =
+				key === 'Enter' || (key === ' ' && !this.#query) || (key === 'Tab' && !event.shiftKey);
+			const target = this.#target;
+			if (tick && target) {
+				target.item.toggle?.();
+				// After a search, the next search starts, the cursor staying on the row ticked.
+				this.query = '';
+				this.#active = target.key;
+				return true;
+			}
+		}
+		const down = key === 'ArrowDown' || (event.ctrlKey && key === 'n');
+		const upward = key === 'ArrowUp' || (event.ctrlKey && key === 'p');
+		if (down && this.variant === 'inline' && (!this.visible || this.peeking)) {
+			// From a peek, ↓ first opens the whole list; the cursor keeps its row.
+			this.#expanded = true;
+			return true;
+		}
+		if (down || upward) return this.#move(down ? 1 : -1);
+		if (key === 'Enter') {
+			if (!this.activeRow) return false;
+			this.choose(this.activeRow);
+			return true;
+		}
+		if ((key === 'Tab' && !event.shiftKey) || (key === 'ArrowRight' && atEnd)) {
+			if (!this.visible) return false;
+			// Tab stays in the palette whether or not the row opens.
+			return this.enter() || key === 'Tab';
+		}
+		const backspace = key === 'Backspace' && !this.#query && !event.repeat;
+		if (this.#stack.length && (backspace || (key === 'ArrowLeft' && atStart))) return this.up();
+		if (key === 'Escape') {
+			if (!this.escape()) this.#finish();
+			return true;
+		}
+		return false;
+	}
+
+	#move(by: 1 | -1): boolean {
+		const rows = this.rows.filter((r) => !r.item.disabled);
+		if (!rows.length) return false;
+		const at = rows.findIndex((r) => r.key === this.activeKey);
+		const next = at < 0 ? (by > 0 ? 0 : rows.length - 1) : (at + by + rows.length) % rows.length;
+		this.#active = rows[next].key;
+		this.#rest();
+		return true;
+	}
+
+	/** ⌃ X: the row's value goes (or the level's), the cursor keeping its place in the list. */
+	#remove(): boolean {
+		const row = this.activeRow;
+		const remove = row?.item.remove ?? this.level?.clear;
+		if (!remove) return false;
+		const at = row ? this.rows.indexOf(row) : -1;
+		remove();
+		const after = this.rows;
+		if (at >= 0 && after.length) this.#active = after[Math.min(at, after.length - 1)].key;
+		return true;
+	}
+
+	/**
+	 * The value a tick key ticks: with a search, its best match, read from the search itself
+	 * (typed fast, the cursor may still sit on a row from before); else the row in the cursor.
+	 * A Create row only when nothing else matches.
+	 */
+	#checklistTarget(): PaletteRow | null {
+		const q = this.#query.trim();
+		if (!q) return this.activeRow?.item.toggle ? this.activeRow : null;
+		let best: PaletteRow | null = null;
+		let create: PaletteRow | null = null;
+		let top = 0;
+		for (const row of this.rows) {
+			if (!row.item.toggle || row.item.disabled) continue;
+			if (row.item.create) {
+				create = row;
+				continue;
+			}
+			const score = searchScore(q, row.item.label, row.item.keywords);
+			if (score > top) [best, top] = [row, score];
+		}
+		return best ?? create;
+	}
+
+	// ---- The rows ------------------------------------------------------------------------
+
+	#sectionsNow(): PaletteSection[] {
+		const level = this.level;
+		const q = this.#query.trim();
+		if (!level) {
+			const all = this.#rootCandidates(q);
+			if (!this.peeking) return this.#matched(all, true);
+			const first = all[0]?.item.group;
+			return this.#matched(
+				all.filter((c) => c.item.group === first),
+				true
+			);
+		}
+		const plain = (items: CommandItem[]) => items.map((item) => ({ item, boost: 1 }));
+		// A value typed into an input level is not a search.
+		if (level.input) return this.#sectioned(plain(level.items?.(q) ?? this.#loaded));
+		if (level.items) return this.#matched(plain(level.items(q)), true);
+		// A searched level comes in its source's order: only narrowed here while the next answer
+		// is on its way, so Enter never takes a row that doesn't match.
+		return this.#matched(plain(this.#loaded), !level.searched);
+	}
+
+	/** The top level's rows: each source's, in order, with what its search last found. */
+	#rootCandidates(q: string): Candidate[] {
+		const sources = [...this.#allSources()].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+		return sources.flatMap((source) => {
+			const found = q ? (this.#found[source.id] ?? []) : [];
+			const items = [...(source.items?.(q) ?? []), ...found];
+			return items.map((item) => ({ item, boost: source.boost ?? 1 }));
+		});
+	}
+
+	/** The app's sources, the keymap's places first. */
+	#allSources(): PaletteSource[] {
+		const keymap = this.#keymap;
+		if (!keymap) return this.#sources;
+		const places: PaletteSource = {
+			id: 'keymap:places',
+			items: () =>
+				keymap.places.map((p) => ({
+					id: p.id,
+					label: p.label,
+					group: p.group ?? 'Go to',
+					href: p.href,
+					icon: p.icon,
+					keywords: p.keywords,
+					shortcut: p.id
+				}))
+		};
+		return [places, ...this.#sources];
+	}
+
+	/**
+	 * The rows matching what's typed, scored by `searchScore`: best first and the sections by
+	 * their best when `sort`, else in the order given. Create rows show only while something is
+	 * typed, last in their section; a section of only Create rows comes last.
+	 */
+	#matched(candidates: Candidate[], sort: boolean): PaletteSection[] {
+		const q = this.#query.trim();
+		if (!q) return this.#sectioned(candidates.filter((c) => !c.item.create));
+		const scored = candidates
+			.map((c) => ({
+				...c,
+				score: c.item.create
+					? 0
+					: Math.min(1, searchScore(q, c.item.label, c.item.keywords) * c.boost)
+			}))
+			.filter((c) => c.score > 0 || c.item.create);
+		const groups = groupBy(scored, (c) => c.item.group).map((rows) => {
+			const found = rows.filter((c) => !c.item.create);
+			if (sort) found.sort((a, b) => b.score - a.score);
+			const best = Math.max(0, ...found.map((c) => c.score));
+			return { best, rows: [...found, ...rows.filter((c) => c.item.create)] };
+		});
+		// Unsorted, the sections keep their order, but one holding only Create rows still goes last.
+		if (sort) groups.sort((a, b) => b.best - a.best);
+		else groups.sort((a, b) => Number(b.best > 0) - Number(a.best > 0));
+		return this.#sectioned(groups.flatMap((g) => g.rows));
+	}
+
+	/** Rows under their headings, in the order given, each section capped. */
+	#sectioned(candidates: Candidate[]): PaletteSection[] {
+		return groupBy(candidates, (c) => c.item.group).map((group) => {
+			const name = group[0].item.group;
+			// eslint-disable-next-line svelte/prefer-svelte-reactivity -- a local, never rendered
+			const seen = new Map<string, number>();
+			const rows = group.map(({ item }): PaletteRow => {
+				const base = `${name}/${item.id}`;
+				const n = seen.get(base) ?? 0;
+				seen.set(base, n + 1);
+				const keys = item.keys ?? (item.shortcut ? this.#keymap?.lookup(item.shortcut) : undefined);
+				return { key: n ? `${base}#${n}` : base, item, keys };
+			});
+			const cap = this.#perSection;
+			return { name, rows: rows.slice(0, cap), more: Math.max(0, rows.length - cap) };
+		});
+	}
+
+	// ---- Reading -------------------------------------------------------------------------
+
+	/**
+	 * Reads the open level's rows: a level read before shows at once and is read again behind
+	 * it; a search typed into a `searched` level is sent after a rest. Leaving aborts the read.
+	 */
+	#syncLevel() {
+		clearTimeout(this.#levelTimer);
+		this.#levelAbort?.abort();
+		const level = this.level;
+		const load = level?.load;
+		if (!level || !load) {
+			this.#levelLoading = false;
+			this.#failed = false;
+			return;
+		}
+		const q = level.searched ? this.#query.trim() : '';
+		const key = `${level.id}?${q}`;
+		const hit = this.#cache.get(key);
+		if (hit) this.#loaded = hit;
+		this.#levelLoading = !hit;
+		this.#failed = false;
+		const abort = new AbortController();
+		this.#levelAbort = abort;
+		const read = () => {
+			(this.#inFlight.get(key) ?? load(q, abort.signal))
+				.then((items) => {
+					if (abort.signal.aborted) return;
+					this.#cache.set(key, items);
+					this.#loaded = items;
+					this.#rest();
+				})
+				.catch(() => {
+					if (abort.signal.aborted || hit) return;
+					this.#loaded = [];
+					this.#failed = true;
+				})
+				.finally(() => {
+					if (!abort.signal.aborted) this.#levelLoading = false;
+				});
+		};
+		if (q && !hit) this.#levelTimer = setTimeout(read, REST_MS);
+		else read();
+	}
+
+	/** Sends what's typed at the top level to the sources that search, after a rest. */
+	#syncSearch() {
+		this.#stopSearch();
+		const q = this.#query.trim();
+		const sources = this.#sources.filter((s) => s.search);
+		if (this.level || !q || !sources.length) return;
+		let missed = false;
+		for (const source of sources) {
+			const hit = this.#cache.get(`search:${source.id}?${q}`);
+			if (hit) this.#found = { ...this.#found, [source.id]: hit };
+			else missed = true;
+		}
+		const abort = new AbortController();
+		this.#searchAbort = abort;
+		this.#searching = missed;
+		this.#searchTimer = setTimeout(
+			() => {
+				const reads = sources.map((source) =>
+					source.search!(q, abort.signal).then((items) => {
+						if (abort.signal.aborted) return;
+						this.#cache.set(`search:${source.id}?${q}`, items);
+						this.#found = { ...this.#found, [source.id]: items };
+					})
+				);
+				void Promise.allSettled(reads).then(() => {
+					if (abort.signal.aborted) return;
+					this.#searching = false;
+					this.#rest();
+				});
+			},
+			missed ? REST_MS : 0
+		);
+	}
+
+	#stopSearch() {
+		clearTimeout(this.#searchTimer);
+		this.#searchAbort?.abort();
+		this.#searching = false;
+	}
+
+	/**
+	 * After the cursor has rested on a row a moment, reads its level ahead, so Tab finds it
+	 * there; running the cursor down the list reads nothing.
+	 */
+	#rest() {
+		clearTimeout(this.#restTimer);
+		this.#restTimer = setTimeout(() => {
+			if (!this.visible) return;
+			const level = this.activeRow?.item.level?.();
+			if (level) this.prefetch(level);
+		}, REST_MS);
+	}
+
+	/** Done: a row was chosen, or Escape had nothing left to undo. */
+	#finish() {
+		if (this.variant === 'inline') this.#reset();
+		else this.close();
+		this.#options.onclose?.();
+	}
+
+	#reset() {
+		clearTimeout(this.#levelTimer);
+		clearTimeout(this.#restTimer);
+		this.#levelAbort?.abort();
+		this.#stopSearch();
+		this.#stack = [];
+		this.#loaded = [];
+		this.#found = {};
+		this.#query = '';
+		this.#active = null;
+		this.#op = 0;
+		this.#started = false;
+		this.#expanded = false;
+		this.#peek = false;
+		this.#failed = false;
+		this.#levelLoading = false;
+	}
+}
+
+/** The list cut into runs of the same key, in the order each key first appears. */
+function groupBy<T>(list: T[], keyOf: (item: T) => string): T[][] {
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- a local, never rendered
+	const groups = new Map<string, T[]>();
+	for (const item of list) {
+		const key = keyOf(item);
+		const group = groups.get(key);
+		if (group) group.push(item);
+		else groups.set(key, [item]);
+	}
+	return [...groups.values()];
+}
+
+/** The key of the item best matching what was typed, if any matches. */
+function bestKey(typed: string, items: CommandItem[]): string | null {
+	let best: CommandItem | null = null;
+	let top = 0;
+	for (const item of items) {
+		const score = searchScore(typed, item.label, item.keywords);
+		if (score > top) [best, top] = [item, score];
+	}
+	return best ? `${best.group}/${best.id}` : null;
+}
+
+const [getContext, setContext, hasContext] = createContext<PaletteController>();
+
+/** Makes the palette the one every component below reads (the root layout). */
+export function setPalette(palette: PaletteController): PaletteController {
+	return setContext(palette);
+}
+
+/** The palette the root layout set. Call it while a component initialises. */
+export function getPalette(): PaletteController {
+	if (!hasContext()) throw new Error('No palette: call setPalette(new PaletteController()) first');
+	return getContext();
+}

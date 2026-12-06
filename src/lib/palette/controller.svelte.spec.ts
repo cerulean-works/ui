@@ -1,0 +1,659 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SvelteSet } from 'svelte/reactivity';
+import { Keymap } from '../keys/keymap.svelte.js';
+import { PaletteController, REST_MS, type PaletteOptions } from './controller.svelte.js';
+import type { CommandItem, Level } from './types.js';
+
+/** A key pressed in the palette's field; `caret` places the field's cursor. */
+function press(
+	palette: PaletteController,
+	key: string,
+	init: KeyboardEventInit & { caret?: number } = {}
+) {
+	const event = new KeyboardEvent('keydown', { key, cancelable: true, ...init });
+	if (init.caret !== undefined) {
+		const field = document.createElement('input');
+		field.value = palette.query;
+		field.setSelectionRange(init.caret, init.caret);
+		Object.defineProperty(event, 'target', { value: field });
+	}
+	return palette.keydown(event);
+}
+
+const labels = (palette: PaletteController) => palette.rows.map((r) => r.item.label);
+const names = (palette: PaletteController) => palette.sections.map((s) => s.name);
+const active = (palette: PaletteController) => palette.activeRow?.item.label;
+/** Lets the rests (80ms) pass and what was read land. */
+const rest = () => vi.advanceTimersByTimeAsync(REST_MS + 1);
+
+beforeEach(() => {
+	vi.useFakeTimers();
+});
+afterEach(() => {
+	vi.useRealTimers();
+});
+
+// ---- Flock's palette, as sources --------------------------------------------------------
+
+/** Flock's answers for bert's runs, searched by name; swapped to stop answering. */
+let answer: (query: string, signal: AbortSignal) => Promise<[string, string, string][]>;
+
+function flock(options: PaletteOptions = {}) {
+	const navigate = vi.fn();
+	const palette = new PaletteController({ navigate, ...options });
+	const runLevel = (id: string, label: string, job: string): Level => ({
+		id: `run:${id}`,
+		label,
+		items: () => [
+			{ id: 'charts', label: 'Charts', group: label, href: `/acme/bert/runs/${id}?tab=charts` },
+			{ id: 'logs', label: 'Logs', group: label, href: `/acme/bert/runs/${id}?tab=logs` },
+			{ id: 'files', label: 'Files', group: label, href: `/acme/bert/runs/${id}?tab=files` },
+			...(job === 'eval'
+				? [{ id: 'results', label: 'Results', group: label, href: `/acme/bert/runs/${id}` }]
+				: [])
+		]
+	});
+	const project: Level = {
+		id: 'project:acme/bert',
+		label: 'bert',
+		searched: true,
+		async load(query, signal) {
+			const runs = await answer(query, signal);
+			return [
+				{ id: '4', label: 'Seeds', group: 'Groups', href: '/acme/bert/groups/4' },
+				...runs.map(([id, name, job]) => ({
+					id,
+					label: name,
+					group: 'Runs',
+					href: `/acme/bert/runs/${id}`,
+					level: () => runLevel(id, name, job)
+				}))
+			];
+		}
+	};
+	palette.source({
+		id: 'places',
+		items: () => [
+			{ id: 'home', label: 'Home', group: 'Go to', href: '/acme' },
+			{ id: 'evals', label: 'Evals', group: 'Go to', href: '/acme/evals' }
+		]
+	});
+	palette.source({
+		id: 'projects',
+		items: () => [
+			{ id: 'bert', label: 'bert', group: 'Projects', href: '/acme/bert', level: () => project },
+			{ id: 'gpt', label: 'gpt-small', group: 'Projects', href: '/acme/gpt' }
+		]
+	});
+	palette.show();
+	return { palette, navigate };
+}
+
+beforeEach(() => {
+	answer = async (query) =>
+		(
+			[
+				['r1', 'lr-sweep-1', 'train'],
+				['r2', 'lr-sweep-2', 'train']
+			] as [string, string, string][]
+		).filter(([, name]) => name.includes(query.toLowerCase()));
+});
+
+describe('the command menu', () => {
+	it('shows a place opened before at once, while it is read again', async () => {
+		const { palette } = flock();
+		palette.query = 'bert';
+		press(palette, 'Tab');
+		await rest();
+		expect(labels(palette)).toContain('lr-sweep-2');
+		press(palette, 'Backspace');
+
+		// Flock stops answering: bert's runs are still there, as kept.
+		answer = () => new Promise(() => {});
+		press(palette, 'Tab');
+		expect(labels(palette)).toContain('lr-sweep-2');
+		expect(palette.loading).toBe(false);
+	});
+
+	it('opens a project in place with Tab, goes back up with Backspace, and goes with Enter', async () => {
+		const { palette, navigate } = flock();
+		expect(palette.label).toBe('Search or jump to');
+
+		palette.query = 'bert';
+		// Filtered: the places listed ahead of the projects are gone, so bert is the row Tab opens.
+		expect(labels(palette)).not.toContain('Home');
+		expect(active(palette)).toBe('bert');
+		press(palette, 'Tab');
+		await rest();
+
+		// Inside: a chip for the project, its groups, then its runs.
+		expect(palette.stack.map((l) => l.label)).toEqual(['bert']);
+		expect(names(palette)).toEqual(['Groups', 'Runs']);
+		expect(labels(palette)).toEqual(['Seeds', 'lr-sweep-1', 'lr-sweep-2']);
+		expect(palette.back).toEqual({ label: 'Back', keys: '⌫' });
+
+		press(palette, 'Backspace');
+		expect(palette.stack).toEqual([]);
+		expect(active(palette)).toBe('bert');
+
+		press(palette, 'Tab');
+		await rest();
+		expect(labels(palette)).toContain('lr-sweep-1');
+		palette.query = 'lr-sweep-2';
+		press(palette, 'Enter');
+		expect(navigate).toHaveBeenLastCalledWith('/acme/bert/runs/r2');
+		expect(palette.open).toBe(false);
+	});
+
+	it('opens a run in place with Tab, listing its pages', async () => {
+		const { palette, navigate } = flock();
+		palette.query = 'bert';
+		press(palette, 'Tab');
+		await rest();
+		palette.query = 'lr-sweep-2';
+		expect(labels(palette)).not.toContain('lr-sweep-1');
+		press(palette, 'Tab');
+
+		expect(palette.stack.at(-1)?.label).toBe('lr-sweep-2');
+		expect(labels(palette)).toEqual(['Charts', 'Logs', 'Files']);
+		// A training run has no Results.
+		palette.query = 'logs';
+		press(palette, 'Enter');
+		expect(navigate).toHaveBeenLastCalledWith('/acme/bert/runs/r2?tab=logs');
+	});
+});
+
+// ---- Levels -----------------------------------------------------------------------------
+
+/** A palette with a few folders, each a level read by `load`. */
+function folders(load: Level['load'] = vi.fn(async () => [] as CommandItem[])) {
+	const palette = new PaletteController({ navigate: vi.fn() });
+	const level = (name: string): Level => ({ id: `folder:${name}`, label: name, load });
+	palette.source({
+		id: 'folders',
+		items: () =>
+			['data', 'models', 'logs'].map((name) => ({
+				id: name,
+				label: name,
+				group: 'Folders',
+				href: `/files/${name}`,
+				level: () => level(name)
+			}))
+	});
+	palette.show();
+	return { palette };
+}
+
+describe('levels', () => {
+	it('goes in with → at the field end and back with ← at its start', () => {
+		const { palette } = flock();
+		palette.query = 'bert';
+		expect(press(palette, 'ArrowRight', { caret: 2 })).toBe(false);
+		expect(press(palette, 'ArrowRight', { caret: 4 })).toBe(true);
+		expect(palette.level?.label).toBe('bert');
+		palette.query = 'lr';
+		expect(press(palette, 'ArrowLeft', { caret: 1 })).toBe(false);
+		palette.query = '';
+		expect(press(palette, 'ArrowLeft', { caret: 0 })).toBe(true);
+		expect(palette.level).toBeNull();
+	});
+
+	it('puts the cursor back on the row left', () => {
+		const { palette } = folders();
+		press(palette, 'ArrowDown');
+		expect(active(palette)).toBe('models');
+		press(palette, 'Tab');
+		expect(palette.level?.label).toBe('models');
+		expect(palette.direction).toBe(1);
+		press(palette, 'Backspace');
+		expect(active(palette)).toBe('models');
+		expect(palette.direction).toBe(-1);
+	});
+
+	it('goes up on a fresh Backspace only, not one held to clear the search', () => {
+		const { palette } = folders();
+		press(palette, 'Tab');
+		expect(press(palette, 'Backspace', { repeat: true })).toBe(false);
+		expect(palette.level?.label).toBe('data');
+		expect(press(palette, 'Backspace')).toBe(true);
+		expect(palette.level).toBeNull();
+	});
+
+	it('aborts a load when its level is left', async () => {
+		let signal: AbortSignal | undefined;
+		const load = vi.fn((_q: string, s: AbortSignal) => {
+			signal = s;
+			return new Promise<CommandItem[]>((resolve) =>
+				setTimeout(() => resolve([{ id: 'late', label: 'late', group: 'Files' }]), 500)
+			);
+		});
+		const { palette } = folders(load);
+		press(palette, 'Tab');
+		expect(palette.loading).toBe(true);
+		press(palette, 'Backspace');
+		expect(signal?.aborted).toBe(true);
+		await vi.advanceTimersByTimeAsync(600);
+		expect(labels(palette)).not.toContain('late');
+		expect(palette.loading).toBe(false);
+	});
+
+	it('reads the row the cursor rests on ahead, so Tab finds it there', async () => {
+		const load = vi.fn(async () => [{ id: 'a', label: 'train.jsonl', group: 'Files' }]);
+		const { palette } = folders(load);
+		// Running the cursor down the list reads nothing.
+		press(palette, 'ArrowDown');
+		await vi.advanceTimersByTimeAsync(REST_MS / 2);
+		press(palette, 'ArrowDown');
+		await vi.advanceTimersByTimeAsync(REST_MS / 2);
+		expect(load).not.toHaveBeenCalled();
+		await rest();
+		expect(load).toHaveBeenCalledOnce();
+
+		press(palette, 'Tab');
+		expect(labels(palette)).toEqual(['train.jsonl']);
+		expect(palette.loading).toBe(false);
+		// Shown at once, and read again behind.
+		expect(load).toHaveBeenCalledTimes(2);
+	});
+
+	it('shows a level read before at once', async () => {
+		const load = vi.fn(async () => [{ id: 'a', label: 'ckpt-100', group: 'Files' }]);
+		const { palette } = folders(load);
+		press(palette, 'Tab');
+		expect(palette.loading).toBe(true);
+		await rest();
+		press(palette, 'Backspace');
+		load.mockImplementation(() => new Promise(() => {}));
+		press(palette, 'Tab');
+		expect(labels(palette)).toEqual(['ckpt-100']);
+		expect(palette.loading).toBe(false);
+	});
+
+	it('says so when a level cannot be read', async () => {
+		const { palette } = folders(vi.fn(async () => Promise.reject(new Error('503'))));
+		press(palette, 'Tab');
+		await rest();
+		expect(palette.failed).toBe(true);
+		expect(palette.empty).toBe('Couldn’t load this');
+	});
+
+	it('sends a search typed into a searched level after a rest, narrowing meanwhile', async () => {
+		const { palette } = flock();
+		const spy = vi.fn(answer);
+		answer = spy;
+		palette.query = 'bert';
+		press(palette, 'Tab');
+		await rest();
+		spy.mockClear();
+		palette.query = 'l';
+		palette.query = 'lr';
+		palette.query = 'lr-sweep-2';
+		// The last answer narrowed at once.
+		expect(labels(palette)).toEqual(['lr-sweep-2']);
+		expect(spy).not.toHaveBeenCalled();
+		await rest();
+		expect(spy).toHaveBeenCalledOnce();
+		expect(spy.mock.calls[0][0]).toBe('lr-sweep-2');
+	});
+
+	it('starts the cursor on the row a level was found by', () => {
+		const palette = new PaletteController({ navigate: vi.fn() });
+		palette.source({
+			id: 'view',
+			items: () => [
+				{
+					id: 'view',
+					label: 'View',
+					group: 'This page',
+					keywords: ['table', 'charts'],
+					level: () => ({
+						id: 'view',
+						label: 'View',
+						items: () => [
+							{ id: 't', label: 'Table', group: 'Views', run: () => {} },
+							{ id: 'c', label: 'Charts', group: 'Views', run: () => {} }
+						]
+					})
+				}
+			]
+		});
+		palette.show();
+		palette.query = 'charts';
+		press(palette, 'Tab');
+		expect(palette.query).toBe('');
+		expect(active(palette)).toBe('Charts');
+	});
+
+	it('clears the search, then goes up, then closes on Escape', () => {
+		const onclose = vi.fn();
+		const { palette } = flock({ onclose });
+		palette.query = 'bert';
+		press(palette, 'Tab');
+		palette.query = 'lr';
+		press(palette, 'Escape');
+		expect(palette.query).toBe('');
+		expect(palette.level?.label).toBe('bert');
+		press(palette, 'Escape');
+		expect(palette.level).toBeNull();
+		expect(palette.open).toBe(true);
+		press(palette, 'Escape');
+		expect(palette.open).toBe(false);
+		expect(onclose).toHaveBeenCalledOnce();
+	});
+
+	it('closes from the level it was opened at', () => {
+		const palette = new PaletteController({ navigate: vi.fn() });
+		palette.show({ id: 'sort', label: 'Sort', items: () => [] });
+		expect(palette.stack.map((l) => l.label)).toEqual(['Sort']);
+		expect(palette.escape()).toBe(false);
+		press(palette, 'Escape');
+		expect(palette.open).toBe(false);
+	});
+});
+
+// ---- Rows -------------------------------------------------------------------------------
+
+describe('rows', () => {
+	const item = (id: string, group: string, more: Partial<CommandItem> = {}): CommandItem => ({
+		id,
+		label: id,
+		group,
+		run: () => {},
+		...more
+	});
+
+	it('lists the best match first, and the sections by their best', () => {
+		const palette = new PaletteController({ navigate: vi.fn() });
+		palette.source({
+			id: 'a',
+			items: () => [item('bank-eval-v2', 'Runs'), item('mmlu', 'Runs'), item('bank', 'Datasets')]
+		});
+		palette.show();
+		expect(names(palette)).toEqual(['Runs', 'Datasets']);
+		palette.query = 'bank';
+		expect(names(palette)).toEqual(['Datasets', 'Runs']);
+		expect(labels(palette)).toEqual(['bank', 'bank-eval-v2']);
+	});
+
+	it('lists Create rows last, and only while something is typed', () => {
+		const palette = new PaletteController({ navigate: vi.fn() });
+		palette.source({
+			id: 'tags',
+			items: (q) => [
+				item('baseline', 'Tags'),
+				item('base-2', 'Tags'),
+				...(q ? [item(`Create "${q}"`, 'Tags', { create: true })] : [])
+			]
+		});
+		palette.show();
+		expect(labels(palette)).toEqual(['baseline', 'base-2']);
+		palette.query = 'base';
+		expect(labels(palette).at(-1)).toBe('Create "base"');
+		palette.query = 'zzz';
+		expect(labels(palette)).toEqual(['Create "zzz"']);
+		expect(palette.primary).toEqual({ label: 'Create', keys: '↵' });
+	});
+
+	it('caps each section, counting the rest', () => {
+		const palette = new PaletteController({ navigate: vi.fn(), perSection: 3 });
+		palette.source({
+			id: 'runs',
+			items: () => Array.from({ length: 10 }, (_, i) => item(`run-${i}`, 'Runs'))
+		});
+		palette.show();
+		expect(palette.sections[0].rows).toHaveLength(3);
+		expect(palette.sections[0].more).toBe(7);
+		palette.query = 'run-7';
+		expect(labels(palette)[0]).toBe('run-7');
+	});
+
+	it('steps the arrows over disabled rows, round the ends', () => {
+		const palette = new PaletteController({ navigate: vi.fn() });
+		palette.source({
+			id: 'a',
+			items: () => [item('a', 'G', { disabled: true }), item('b', 'G'), item('c', 'G')]
+		});
+		palette.show();
+		expect(active(palette)).toBe('b');
+		press(palette, 'ArrowDown');
+		expect(active(palette)).toBe('c');
+		press(palette, 'ArrowDown');
+		expect(active(palette)).toBe('b');
+		press(palette, 'ArrowUp');
+		expect(active(palette)).toBe('c');
+	});
+
+	it('orders sources, lifts a boosted one, and drops one unregistered', () => {
+		const palette = new PaletteController({ navigate: vi.fn() });
+		palette.source({ id: 'go', items: () => [item('bank runs', 'Go to')] });
+		const stop = palette.source({
+			id: 'recent',
+			order: -1,
+			boost: 1.25,
+			items: () => [item('bank-runs', 'Recent')]
+		});
+		palette.show();
+		expect(names(palette)).toEqual(['Recent', 'Go to']);
+		palette.query = 'bank runs';
+		expect(names(palette)[0]).toBe('Recent');
+		stop();
+		expect(names(palette)).toEqual(['Go to']);
+	});
+
+	it('searches elsewhere after a rest, and shows only what matches what is typed', async () => {
+		const search = vi.fn(async (q: string) => [item(`${q}-node`, 'Nodes')]);
+		const palette = new PaletteController({ navigate: vi.fn() });
+		palette.source({ id: 'nodes', search });
+		palette.show();
+		palette.query = 'gpu';
+		expect(palette.loading).toBe(true);
+		await rest();
+		expect(search).toHaveBeenCalledOnce();
+		expect(labels(palette)).toEqual(['gpu-node']);
+		// The old answer, narrowed while the next is on its way.
+		palette.query = 'gpu-n';
+		expect(labels(palette)).toEqual(['gpu-node']);
+		palette.query = 'cpu';
+		expect(labels(palette)).toEqual([]);
+		palette.query = '';
+		expect(labels(palette)).toEqual([]);
+	});
+
+	it('removes the row in the cursor with ⌃ X, the cursor keeping its place', () => {
+		const tags = new SvelteSet(['a', 'b', 'c']);
+		const palette = new PaletteController({ navigate: vi.fn() });
+		palette.source({
+			id: 'tags',
+			items: () =>
+				[...tags].map((t) =>
+					item(t, 'Tags', { remove: () => tags.delete(t), removeLabel: 'Delete' })
+				)
+		});
+		palette.show();
+		press(palette, 'ArrowDown');
+		expect(palette.secondary).toEqual({ label: 'Delete', keys: '⌃ X' });
+		expect(press(palette, 'x', { ctrlKey: true })).toBe(true);
+		expect(labels(palette)).toEqual(['a', 'c']);
+		expect(active(palette)).toBe('c');
+	});
+
+	it('names what Enter and the other key do to the row', () => {
+		const palette = new PaletteController({ navigate: vi.fn() });
+		palette.source({
+			id: 'a',
+			items: () => [
+				item('Light theme', 'Appearance'),
+				{
+					id: 'p',
+					label: 'bert',
+					group: 'Projects',
+					href: '/b',
+					level: () => ({ id: 'b', label: 'b' })
+				}
+			]
+		});
+		palette.show();
+		expect(palette.primary).toEqual({ label: 'Run', keys: '↵' });
+		expect(palette.secondary).toBeNull();
+		press(palette, 'ArrowDown');
+		expect(palette.primary).toEqual({ label: 'Open', keys: '↵' });
+		expect(palette.secondary).toEqual({ label: 'Look inside', keys: 'Tab' });
+	});
+
+	it('runs a row that stays without closing', () => {
+		const run = vi.fn();
+		const palette = new PaletteController({ navigate: vi.fn() });
+		palette.source({
+			id: 'a',
+			items: () => [item('Clear filters', 'Filters', { run, stay: true })]
+		});
+		palette.show();
+		press(palette, 'Enter');
+		expect(run).toHaveBeenCalledOnce();
+		expect(palette.open).toBe(true);
+	});
+});
+
+// ---- Checklists and input levels --------------------------------------------------------
+
+describe('checklists', () => {
+	function states() {
+		const on = new SvelteSet<string>(['running']);
+		const level: Level = {
+			id: 'state',
+			label: 'State',
+			checklist: true,
+			items: () =>
+				['running', 'finished', 'failed'].map((s) => ({
+					id: s,
+					label: s,
+					group: 'State',
+					checked: on.has(s),
+					toggle: () => (on.has(s) ? on.delete(s) : on.add(s))
+				}))
+		};
+		const palette = new PaletteController({ navigate: vi.fn() });
+		palette.show(level);
+		return { palette, on };
+	}
+
+	it('ticks with Enter, Space and Tab, and stays open', () => {
+		const { palette, on } = states();
+		expect(palette.primary.label).toBe('Untick');
+		press(palette, 'Enter');
+		expect(on.has('running')).toBe(false);
+		press(palette, 'ArrowDown');
+		press(palette, ' ');
+		press(palette, 'Tab');
+		press(palette, 'Tab');
+		expect(on.has('finished')).toBe(true);
+		expect(palette.open).toBe(true);
+		expect(palette.secondary).toEqual({ label: 'Done', keys: 'Esc' });
+	});
+
+	it('ticks the best match of a search, then holds the cursor on it', () => {
+		const { palette, on } = states();
+		palette.query = 'fail';
+		press(palette, 'Enter');
+		expect(on.has('failed')).toBe(true);
+		expect(palette.query).toBe('');
+		expect(active(palette)).toBe('failed');
+	});
+
+	it('takes Space as text while something is typed', () => {
+		const { palette } = states();
+		palette.query = 'fail';
+		expect(press(palette, ' ')).toBe(false);
+	});
+});
+
+describe('input levels', () => {
+	it('flips the way with Tab and applies with Enter, going back up', () => {
+		const apply = vi.fn((text: string) => text !== 'never');
+		const palette = new PaletteController({ navigate: vi.fn() });
+		palette.source({
+			id: 'f',
+			items: () => [
+				{
+					id: 'created',
+					label: 'Created',
+					group: 'Filter',
+					level: () => ({
+						id: 'created',
+						label: 'Created',
+						input: { ops: ['after', 'before'], placeholder: 'A date: 3 days ago', apply }
+					})
+				}
+			]
+		});
+		palette.show();
+		press(palette, 'Tab');
+		expect(palette.placeholder).toBe('A date: 3 days ago');
+		expect(palette.opLabel).toBe('after');
+		expect(palette.secondary).toEqual({ label: 'Use before', keys: 'Tab' });
+		press(palette, 'Tab');
+		expect(palette.opLabel).toBe('before');
+
+		palette.query = 'never';
+		press(palette, 'Enter');
+		expect(palette.level?.label).toBe('Created');
+		palette.query = '3 days ago';
+		press(palette, 'Enter');
+		expect(apply).toHaveBeenLastCalledWith('3 days ago', 1);
+		// Its only level: applied, the palette is done.
+		expect(palette.open).toBe(false);
+	});
+});
+
+// ---- Inline ------------------------------------------------------------------------------
+
+describe('inline', () => {
+	it('peeks on focus, shows in full on ↓, and folds on Escape', () => {
+		const onclose = vi.fn();
+		const palette = new PaletteController({ navigate: vi.fn(), variant: 'inline', onclose });
+		palette.source({
+			id: 'a',
+			items: () => [
+				{ id: 'r', label: 'lr-sweep', group: 'Recent', href: '/r' },
+				{ id: 'h', label: 'Home', group: 'Go to', href: '/' }
+			]
+		});
+		expect(palette.visible).toBe(false);
+		palette.peek();
+		expect(palette.peeking).toBe(true);
+		expect(names(palette)).toEqual(['Recent']);
+		press(palette, 'ArrowDown');
+		expect(names(palette)).toEqual(['Recent', 'Go to']);
+		expect(active(palette)).toBe('lr-sweep');
+		press(palette, 'Escape');
+		expect(palette.visible).toBe(false);
+		press(palette, 'Escape');
+		expect(onclose).toHaveBeenCalledOnce();
+	});
+});
+
+// ---- Keys -------------------------------------------------------------------------------
+
+describe('keys', () => {
+	it("lists the keymap's places under Go to, with their keys", () => {
+		const navigate = vi.fn();
+		const keymap = new Keymap({
+			navigate,
+			places: [{ id: 'runs', label: 'Runs', href: '/runs', key: 'g r', icon: 'activity' }],
+			shortcuts: [{ id: 'new-run', label: 'New run', keys: 'n', run: () => {} }]
+		});
+		const palette = new PaletteController({ keymap });
+		palette.source({
+			id: 'actions',
+			items: () => [{ id: 'new', label: 'New run', group: 'Actions', shortcut: 'new-run' }]
+		});
+		palette.show();
+		expect(palette.rows.map((r) => [r.item.label, r.keys])).toEqual([
+			['Runs', 'G R'],
+			['New run', 'N']
+		]);
+		expect(palette.rows[0].item.icon).toBe('activity');
+		press(palette, 'Enter');
+		expect(navigate).toHaveBeenCalledWith('/runs');
+	});
+});
