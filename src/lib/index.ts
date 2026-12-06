@@ -32,3 +32,4 @@ export * from './copy/index.js';
 export * from './state-mark/index.js';
 export * from './avatar/index.js';
 export * from './chip/index.js';
+export * from './segmented/index.js';
