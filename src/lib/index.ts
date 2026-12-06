@@ -27,3 +27,4 @@ export * as Popover from './popover/index.js';
 export * as DropdownMenu from './dropdown-menu/index.js';
 export * as Tabs from './tabs/index.js';
 export * from './toast/index.js';
+export * from './form-error/index.js';
