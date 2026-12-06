@@ -1,5 +1,6 @@
 export { default as Keys, keySteps, type KeysProps } from './Keys.svelte';
 export { default as KeyboardLayer, type KeyboardLayerProps } from './KeyboardLayer.svelte';
+export { default as ShortcutSheet, type ShortcutSheetProps } from './ShortcutSheet.svelte';
 export {
 	Keymap,
 	SEQUENCE_MS,
