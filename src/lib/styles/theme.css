@@ -1,0 +1,201 @@
+/*
+ * The Tailwind 4 layer over the tokens. An app's stylesheet is:
+ *
+ *   @import 'tailwindcss';
+ *   @import '@cerulean/ui/theme.css';
+ *   :root { --theme-accent: #8db8e4; }   (optional: the app's accent)
+ *
+ * It loads the tokens and fonts, tells Tailwind to scan the package's components, maps every
+ * role to a utility (`bg-card`, `text-faint`, `border-divider`, `bg-series-3`), and replaces
+ * Tailwind's type and radius scales with Cerulean's, so a size outside the scale renders nothing.
+ */
+@import './tokens.css';
+@import './fonts.css';
+
+@source '../';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+	--text-*: initial;
+	--text-micro: 11px;
+	--text-micro--line-height: 16px;
+	--text-small: 12px;
+	--text-small--line-height: 16px;
+	--text-body: 13px;
+	--text-body--line-height: 20px;
+	--text-large: 15px;
+	--text-large--line-height: 22px;
+	--text-title: 20px;
+	--text-title--line-height: 28px;
+	--text-title--letter-spacing: -0.01em;
+	--text-display: 28px;
+	--text-display--line-height: 34px;
+	--text-display--letter-spacing: -0.02em;
+
+	--radius-*: initial;
+	--radius-xs: 3px;
+	--radius-sm: calc(var(--radius) * 0.6);
+	--radius-md: calc(var(--radius) * 0.8);
+	--radius-lg: var(--radius);
+	--radius-xl: calc(var(--radius) * 1.5);
+
+	--shadow-*: initial;
+
+	--animate-pop-in: pop-in var(--motion-fast) var(--motion-ease);
+	--animate-pop-out: pop-out var(--motion-fast) ease-in forwards;
+	--animate-fade-in: fade-in var(--motion-base) var(--motion-ease);
+	--animate-fade-out: fade-out var(--motion-fast) ease-in forwards;
+	--animate-rise-in: rise-in var(--motion-base) var(--motion-ease);
+	--animate-rise-out: rise-out var(--motion-fast) ease-in forwards;
+	--animate-sheet-in: sheet-in var(--motion-base) var(--motion-ease);
+	--animate-sheet-out: sheet-out var(--motion-fast) ease-in forwards;
+}
+
+@theme inline {
+	--font-sans: var(--typeface-interface);
+	--font-reading: var(--typeface-reading);
+	--font-mono: var(--typeface-code);
+
+	--shadow-popover: var(--elevation-popover);
+	--ease-out: var(--motion-ease);
+
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+	--color-card: var(--card);
+	--color-card-foreground: var(--card-foreground);
+	--color-popover: var(--popover);
+	--color-popover-foreground: var(--popover-foreground);
+	--color-primary: var(--primary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-secondary: var(--secondary);
+	--color-secondary-foreground: var(--secondary-foreground);
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-accent: var(--accent);
+	--color-accent-foreground: var(--accent-foreground);
+	--color-destructive: var(--destructive);
+	--color-border: var(--border);
+	--color-input: var(--input);
+	--color-ring: var(--ring);
+	--color-sidebar: var(--sidebar);
+	--color-sidebar-foreground: var(--sidebar-foreground);
+	--color-sidebar-primary: var(--sidebar-primary);
+	--color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+	--color-sidebar-accent: var(--sidebar-accent);
+	--color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+	--color-sidebar-border: var(--sidebar-border);
+	--color-sidebar-ring: var(--sidebar-ring);
+
+	--color-subtle: var(--subtle);
+	--color-faint: var(--faint);
+	--color-divider: var(--divider);
+	--color-selection: var(--selection);
+	--color-link: var(--link);
+	--color-deep: var(--deep);
+	--color-overlay: var(--overlay);
+
+	--color-state-running: var(--state-running);
+	--color-state-finished: var(--state-finished);
+	--color-state-preempting: var(--state-preempting);
+	--color-state-failed: var(--state-failed);
+	--color-state-idle: var(--state-idle);
+
+	--color-series-1: var(--series-1);
+	--color-series-2: var(--series-2);
+	--color-series-3: var(--series-3);
+	--color-series-4: var(--series-4);
+	--color-series-5: var(--series-5);
+	--color-series-6: var(--series-6);
+	--color-series-7: var(--series-7);
+	--color-series-8: var(--series-8);
+	--color-series-9: var(--series-9);
+	--color-series-10: var(--series-10);
+	--color-series-11: var(--series-11);
+	--color-series-12: var(--series-12);
+	--color-series-other: var(--series-other);
+
+	--color-ansi-red: var(--ansi-red);
+	--color-ansi-green: var(--ansi-green);
+	--color-ansi-yellow: var(--ansi-yellow);
+	--color-ansi-blue: var(--ansi-blue);
+	--color-ansi-magenta: var(--ansi-magenta);
+	--color-ansi-cyan: var(--ansi-cyan);
+}
+
+/* Menus and popovers grow from their trigger: set `origin-*` to bits-ui's transform origin. */
+@keyframes pop-in {
+	from {
+		opacity: 0;
+		transform: scale(0.96);
+	}
+}
+@keyframes pop-out {
+	to {
+		opacity: 0;
+		transform: scale(0.96);
+	}
+}
+@keyframes fade-in {
+	from {
+		opacity: 0;
+	}
+}
+@keyframes fade-out {
+	to {
+		opacity: 0;
+	}
+}
+@keyframes rise-in {
+	from {
+		opacity: 0;
+		transform: translateY(4px) scale(0.99);
+	}
+}
+@keyframes rise-out {
+	to {
+		opacity: 0;
+		transform: scale(0.99);
+	}
+}
+/* Sheets slide in from their side: set `--sheet-from` (e.g. `translateX(100%)`). */
+@keyframes sheet-in {
+	from {
+		transform: var(--sheet-from);
+	}
+}
+@keyframes sheet-out {
+	to {
+		transform: var(--sheet-from);
+	}
+}
+
+/* The one focus ring, for elements drawn on a surface that clips an outline. */
+@utility focus-ring {
+	outline: var(--ring-width) solid var(--ring);
+	outline-offset: var(--ring-offset);
+}
+
+@layer base {
+	* {
+		@apply border-border;
+	}
+
+	/* Every keyboard focus gets the same ring; components add nothing of their own. */
+	:focus-visible {
+		@apply focus-ring;
+	}
+
+	body {
+		@apply bg-background font-sans text-body text-foreground antialiased;
+	}
+
+	::selection {
+		@apply bg-selection;
+	}
+
+	button:not(:disabled),
+	[role='button']:not(:disabled) {
+		@apply cursor-pointer;
+	}
+}

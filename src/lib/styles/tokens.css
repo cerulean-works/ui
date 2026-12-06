@@ -1,0 +1,201 @@
+/*
+ * Cerulean tokens: plain CSS custom properties, no framework. Tailwind apps import `theme.css`,
+ * which loads this file; anything else (lyrebird, the website) can link it on its own.
+ *
+ * A theme is three inputs per mode:
+ *   --theme-accent      the brand colour; the primary, link, focus and selection derive from it
+ *   --theme-background  the content plane; every surface, rule and text step derives from it
+ *   --theme-contrast    0 to 1 (default 0.5): how far apart those steps sit
+ * An app sets only `--theme-accent`, usually once on `:root`. Dark mode is the `.dark` class on
+ * an ancestor (the root element), as in every Cerulean app; `.light` forces light inside it.
+ * Roles are derived on every scope, so a `.dark` panel inside a light page is fully dark.
+ *
+ * Role names are the ones the apps already use (shadcn's slots plus Cerulean's `subtle`,
+ * `faint`, `divider`, `selection`, `link`, `state-*`, `series-*`), so adopting is an import.
+ * Needs relative colour syntax (Chrome 119, Safari 18, Firefox 128).
+ */
+:root {
+	/* The app's own inputs */
+	--theme-accent: #145a9a;
+	--theme-contrast: 0.5;
+
+	/* Shape: one radius scale and one focus ring (overlay and shadow are per mode, below) */
+	--radius: 0.5rem;
+	--ring-width: 2px;
+	--ring-offset: 1px;
+
+	/* Type */
+	--typeface-interface: 'Host Grotesk', 'Host Grotesk Variable', ui-sans-serif, Arial, sans-serif;
+	--typeface-reading: 'Geist', 'Geist Variable', ui-sans-serif, Arial, sans-serif;
+	--typeface-code: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
+	--size-micro: 11px;
+	--size-small: 12px;
+	--size-body: 13px;
+	--size-large: 15px;
+	--size-title: 20px;
+	--size-display: 28px;
+
+	/* Motion: only menus growing from their trigger and a few confirmations use it */
+	--motion-fast: 120ms;
+	--motion-base: 160ms;
+	--motion-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+:root,
+.light {
+	color-scheme: light;
+
+	--theme-background: #ffffff;
+	/* The colour text and rules are mixed towards: the far end from the background. */
+	--theme-pole: oklch(0.2 0.012 265);
+	/* Lightness of everything drawn in the accent's hue: dark on light, light on dark. */
+	--theme-accent-l: 0.47;
+	--theme-wash-l: 0.91;
+
+	--overlay: oklch(0 0 0 / 0.24);
+	--elevation-popover:
+		0 0 0 1px oklch(0.2 0.012 265 / 0.06), 0 4px 12px -2px oklch(0.2 0.012 265 / 0.12),
+		0 12px 32px -8px oklch(0.2 0.012 265 / 0.14);
+
+	/* States: fixed meanings, not themed */
+	--destructive: oklch(0.53 0.17 28);
+	--state-running: oklch(0.51 0.13 252);
+	--state-finished: oklch(0.52 0.11 152);
+	--state-preempting: oklch(0.6 0.13 70);
+
+	/* Series: colour follows identity (canopy's palette, colour-blind checked, 12 + other) */
+	--series-1: #2a78d6;
+	--series-2: #eb6834;
+	--series-3: #1baf7a;
+	--series-4: #eda100;
+	--series-5: #e87ba4;
+	--series-6: #008300;
+	--series-7: #4a3aa7;
+	--series-8: #e34948;
+	--series-9: #0e8fa3;
+	--series-10: #a5601f;
+	--series-11: #4f63b8;
+	--series-12: #748a00;
+	--series-other: #8f949c;
+
+	/* Terminal output */
+	--ansi-red: #c0392f;
+	--ansi-green: #23804f;
+	--ansi-yellow: #94660c;
+	--ansi-blue: #1768af;
+	--ansi-magenta: #8a3f8f;
+	--ansi-cyan: #18727a;
+}
+
+.dark {
+	color-scheme: dark;
+	--theme-background: #17181b;
+	--theme-pole: oklch(0.95 0.004 265);
+	--theme-accent-l: 0.76;
+	--theme-wash-l: 0.34;
+
+	--destructive: oklch(0.71 0.15 25);
+	--state-running: oklch(0.7 0.12 252);
+	--state-finished: oklch(0.73 0.12 155);
+	--state-preempting: oklch(0.77 0.13 75);
+	--series-1: #3d8be6;
+	--series-6: #2fa82f;
+	--series-7: #8b7cf0;
+	--series-8: #ec5f5e;
+	--series-9: #14a3b8;
+	--series-10: #b06d2c;
+	--series-11: #5f74c9;
+	--series-12: #8aa400;
+	--series-other: #6b7079;
+	--ansi-red: #f07167;
+	--ansi-green: #6fcf97;
+	--ansi-yellow: #e6c271;
+	--ansi-blue: #7ab4f5;
+	--ansi-magenta: #d9a2dd;
+	--ansi-cyan: #6fd0d6;
+
+	--overlay: oklch(0 0 0 / 0.5);
+	--elevation-popover:
+		0 0 0 1px oklch(1 0 0 / 0.06), 0 4px 12px -2px oklch(0 0 0 / 0.4),
+		0 12px 32px -8px oklch(0 0 0 / 0.5);
+}
+
+/* Every role, derived from the inputs in scope. */
+:root,
+.light,
+.dark {
+	/* How far each step sits from the background, at contrast 0.5; contrast scales them. */
+	--k: calc(0.5 + var(--theme-contrast));
+
+	/* Surfaces */
+	--background: var(--theme-background);
+	--card: color-mix(in oklch, var(--theme-pole) calc(3% * var(--k)), var(--background));
+	--muted: color-mix(in oklch, var(--theme-pole) calc(6.5% * var(--k)), var(--background));
+	--popover: var(--background);
+	--sidebar: color-mix(in oklch, var(--theme-pole) calc(2.5% * var(--k)), var(--background));
+	--sidebar-accent: color-mix(in oklch, var(--theme-pole) calc(7% * var(--k)), var(--background));
+
+	/* Text, strongest to weakest */
+	--foreground: color-mix(in oklch, var(--theme-pole) 100%, var(--background));
+	--subtle: color-mix(in oklch, var(--theme-pole) calc(60% + 20% * var(--k)), var(--background));
+	--muted-foreground: color-mix(
+		in oklch,
+		var(--theme-pole) calc(45% + 18% * var(--k)),
+		var(--background)
+	);
+	--faint: color-mix(in oklch, var(--theme-pole) calc(32% + 16% * var(--k)), var(--background));
+
+	/* Rules */
+	--border: color-mix(in oklch, var(--theme-pole) calc(14% * var(--k)), var(--background));
+	--divider: color-mix(in oklch, var(--theme-pole) calc(8% * var(--k)), var(--background));
+	--input: var(--border);
+
+	/* Accent-derived */
+	--primary: oklch(from var(--theme-accent) var(--theme-accent-l) clamp(0.08, c, 0.16) h);
+	--primary-foreground: var(--background);
+	--link: var(--primary);
+	--ring: oklch(from var(--theme-accent) calc(var(--theme-accent-l) + 0.04) clamp(0.1, c, 0.17) h);
+	--selection: oklch(from var(--theme-accent) var(--theme-wash-l) 0.06 h);
+	--deep: oklch(from var(--theme-accent) 0.32 0.1 h);
+
+	/* States that name another role */
+	--state-failed: var(--destructive);
+	--state-idle: var(--faint);
+
+	/* shadcn slots kept for the primitives: hover surfaces, not the brand accent */
+	--secondary: var(--muted);
+	--secondary-foreground: var(--foreground);
+	--accent: var(--muted);
+	--accent-foreground: var(--foreground);
+	--card-foreground: var(--foreground);
+	--popover-foreground: var(--foreground);
+	--sidebar-foreground: var(--foreground);
+	--sidebar-primary: var(--primary);
+	--sidebar-primary-foreground: var(--primary-foreground);
+	--sidebar-accent-foreground: var(--foreground);
+	--sidebar-border: var(--border);
+	--sidebar-ring: var(--ring);
+}
+
+.dark {
+	--card: color-mix(in oklch, var(--theme-pole) calc(2.5% * var(--k)), var(--background));
+	--muted: color-mix(in oklch, var(--theme-pole) calc(6% * var(--k)), var(--background));
+	--popover: color-mix(in oklch, var(--theme-pole) calc(4.5% * var(--k)), var(--background));
+	--sidebar: color-mix(in oklch, black calc(30% * var(--k)), var(--background));
+	--sidebar-accent: color-mix(in oklch, var(--theme-pole) calc(3% * var(--k)), var(--sidebar));
+	--border: color-mix(in oklch, var(--theme-pole) calc(13% * var(--k)), var(--background));
+	--divider: color-mix(in oklch, var(--theme-pole) calc(7% * var(--k)), var(--background));
+	--primary-foreground: oklch(0.16 0.01 265);
+}
+
+/* Reduced motion: every transition and animation in the page ends at once. */
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
+}
