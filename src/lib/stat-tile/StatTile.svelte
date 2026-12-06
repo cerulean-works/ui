@@ -1,0 +1,136 @@
+<script lang="ts" module>
+	import type { Snippet } from 'svelte';
+
+	export interface StatTileProps {
+		/**
+		 * What the figure is, for screen readers: the tile's accessible name, not drawn (the
+		 * figure and its unit say it).
+		 */
+		title: string;
+		/** The figure, formatted by the caller; `null` while there is none yet (a faint dash). */
+		value: string | number | null;
+		/** Beside the figure, muted: `NTD`, `GPUs`, `GB`. */
+		unit?: string;
+		/** What the figure is out of, after it: `of 256`. */
+		total?: string | number;
+		/** A change, signed (`+12%`, `-3`): an arrow up or down by its sign, after the figure. */
+		delta?: string;
+		/** A share of a whole, 0 to 1, drawn as a bar along the bottom. */
+		meter?: number;
+		/** `warn` (amber) or `failed` (red) colours the figure and the bar: low credits, over quota. */
+		tone?: 'default' | 'warn' | 'failed';
+		/** A small chart under the figure, at the tile's width (a Spark). */
+		chart?: Snippet;
+		/** The source didn't answer: one line in place of the figure (`true` says "Didn't answer"). */
+		failed?: boolean | string;
+		/** Where the whole tile leads: the full view, another app. */
+		href?: string;
+		class?: string;
+	}
+
+	const FIGURE = { default: '', warn: 'text-state-preempting', failed: 'text-state-failed' };
+	const BAR = {
+		default: 'bg-foreground/35',
+		warn: 'bg-state-preempting',
+		failed: 'bg-state-failed'
+	};
+</script>
+
+<script lang="ts">
+	import Icon from '../icon/Icon.svelte';
+	import { cn } from '../utils/index.js';
+
+	let {
+		title,
+		value,
+		unit,
+		total,
+		delta,
+		meter,
+		tone = 'default',
+		chart,
+		failed = false,
+		href,
+		class: className
+	}: StatTileProps = $props();
+
+	const shown = $derived(typeof value === 'number' ? value.toLocaleString('en-US') : value);
+	const falling = $derived(delta?.trim().startsWith('-') || delta?.trim().startsWith('−'));
+	/** What follows the figure, muted: `of 256 GPUs`. */
+	const after = $derived(
+		[
+			total != null && `of ${typeof total === 'number' ? total.toLocaleString('en-US') : total}`,
+			unit
+		]
+			.filter(Boolean)
+			.join(' ')
+	);
+	const share = $derived(meter == null ? null : Math.min(1, Math.max(0, meter)));
+</script>
+
+<!--
+	@component
+	One figure, as big as the tile allows, with no visible title: the figure and its unit say what
+	it is (`1,204,880 NTD`), and `title` names it for screen readers.
+
+	```svelte
+	<StatTile title="Credits left" value={1204880} unit="NTD" meter={0.42} />
+	<StatTile title="GPUs in use" value={213} total={256} unit="GPUs" delta="+12" />
+	<StatTile title="Records today" value="4.2M" failed />
+	```
+-->
+<svelte:element
+	this={href ? 'a' : 'section'}
+	{href}
+	data-slot="stat-tile"
+	data-tone={tone}
+	class={cn(
+		'flex min-w-0 flex-col gap-1 rounded-lg bg-card p-4 text-card-foreground',
+		href && 'transition-colors hover:bg-muted',
+		className
+	)}
+	aria-label={title}
+>
+	{#if failed}
+		<p class="flex h-8.5 items-center gap-2 text-body text-muted-foreground">
+			<span class="size-1.5 flex-none rounded-full bg-state-failed" aria-hidden="true"></span>
+			{typeof failed === 'string' ? failed : 'Didn’t answer'}
+		</p>
+	{:else}
+		<p class="flex min-w-0 items-baseline gap-1.5 whitespace-nowrap">
+			<span
+				class={[
+					'text-display font-semibold tabular-nums',
+					value == null ? 'text-faint' : FIGURE[tone]
+				]}
+			>
+				{shown ?? '–'}
+			</span>
+			{#if after}
+				<span class="truncate text-body text-muted-foreground tabular-nums">{after}</span>
+			{/if}
+			{#if delta}
+				<span
+					class="ml-auto flex flex-none items-center gap-0.5 self-center text-small text-muted-foreground tabular-nums"
+				>
+					<Icon name={falling ? 'arrow-down' : 'arrow-up'} size="xs" />{delta.replace(/^[+−-]/, '')}
+				</span>
+			{/if}
+		</p>
+	{/if}
+	{#if chart}
+		<div class="mt-2 h-10 min-w-0">{@render chart()}</div>
+	{/if}
+	{#if share != null && !failed}
+		<div
+			class="mt-auto h-1 overflow-hidden rounded-full bg-muted"
+			role="meter"
+			aria-label={title}
+			aria-valuemin={0}
+			aria-valuemax={1}
+			aria-valuenow={share}
+		>
+			<div class={['h-full rounded-full', BAR[tone]]} style:width="{share * 100}%"></div>
+		</div>
+	{/if}
+</svelte:element>

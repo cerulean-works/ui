@@ -39,3 +39,4 @@ export * from './section/index.js';
 export * from './page/index.js';
 export * from './empty-state/index.js';
 export * from './confirm-dialog/index.js';
+export * from './stat-tile/index.js';
