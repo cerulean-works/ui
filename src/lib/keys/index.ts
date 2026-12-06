@@ -1,1 +1,14 @@
 export { default as Keys, keySteps, type KeysProps } from './Keys.svelte';
+export { default as KeyboardLayer, type KeyboardLayerProps } from './KeyboardLayer.svelte';
+export {
+	Keymap,
+	SEQUENCE_MS,
+	getKeymap,
+	setKeymap,
+	type KeymapOptions,
+	type Place,
+	type Shortcut,
+	type ShortcutGroup
+} from './keymap.svelte.js';
+export { formatKeys, matchesChord, parseKeys, type Chord, type KeyPress } from './chords.js';
+export { inField, layerOpen, listKeys, typeInto, typing } from './dom.js';

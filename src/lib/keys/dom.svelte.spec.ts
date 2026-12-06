@@ -1,0 +1,145 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { layerOpen, listKeys, typeInto, typing } from './dom.js';
+
+function list(n: number) {
+	const ul = document.createElement('ul');
+	for (let i = 0; i < n; i++) {
+		const li = document.createElement('li');
+		li.dataset.keyrow = '';
+		const a = document.createElement('a');
+		a.href = `#row-${i}`;
+		const box = document.createElement('button');
+		box.setAttribute('role', 'checkbox');
+		box.setAttribute('aria-checked', 'false');
+		box.addEventListener('click', () =>
+			box.setAttribute('aria-checked', String(box.getAttribute('aria-checked') !== 'true'))
+		);
+		li.append(a, box);
+		ul.append(li);
+	}
+	document.body.append(ul);
+	return ul;
+}
+
+const press = (key: string, target: EventTarget = window, init: KeyboardEventInit = {}) =>
+	target.dispatchEvent(
+		new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init })
+	);
+
+const cursor = (ul: HTMLElement) =>
+	[...ul.querySelectorAll('[data-keyrow]')].findIndex((r) => r.hasAttribute('data-cursor'));
+const ticked = (ul: HTMLElement) =>
+	[...ul.querySelectorAll('[role="checkbox"]')].map(
+		(b) => b.getAttribute('aria-checked') === 'true'
+	);
+
+afterEach(() => (document.body.innerHTML = ''));
+
+describe('listKeys', () => {
+	it('moves a cursor with j and k, within the list', () => {
+		const ul = list(3);
+		const stop = listKeys()(ul);
+		press('j');
+		expect(cursor(ul)).toBe(0);
+		press('j');
+		press('j');
+		press('j');
+		expect(cursor(ul)).toBe(2);
+		press('k');
+		expect(cursor(ul)).toBe(1);
+		press('Escape');
+		expect(cursor(ul)).toBe(-1);
+		if (typeof stop === 'function') stop();
+	});
+
+	it('takes the arrows only once a row is picked', () => {
+		const ul = list(3);
+		const stop = listKeys()(ul);
+		press('ArrowDown');
+		expect(cursor(ul)).toBe(-1);
+		press('j');
+		press('ArrowDown');
+		expect(cursor(ul)).toBe(1);
+		if (typeof stop === 'function') stop();
+	});
+
+	it('opens the row in the cursor with Enter', () => {
+		const ul = list(2);
+		const stop = listKeys()(ul);
+		const click = vi.fn((e: Event) => e.preventDefault());
+		ul.querySelectorAll('a')[1].addEventListener('click', click);
+		press('j');
+		press('j');
+		press('Enter');
+		expect(click).toHaveBeenCalledOnce();
+		if (typeof stop === 'function') stop();
+	});
+
+	it('ticks the row with x, and the rows passed with ⇧ and the arrows', () => {
+		const ul = list(3);
+		const stop = listKeys()(ul);
+		press('j');
+		press('x');
+		expect(ticked(ul)).toEqual([true, false, false]);
+		press('ArrowDown', window, { shiftKey: true });
+		press('ArrowDown', window, { shiftKey: true });
+		expect(ticked(ul)).toEqual([true, true, true]);
+		if (typeof stop === 'function') stop();
+	});
+
+	it('lets go when the pointer moves', () => {
+		const ul = list(2);
+		const stop = listKeys()(ul);
+		press('j');
+		ul.dispatchEvent(new PointerEvent('pointermove'));
+		expect(cursor(ul)).toBe(-1);
+		if (typeof stop === 'function') stop();
+	});
+
+	it('leaves keys typed into a field alone, and keys while a dialog is open', () => {
+		const ul = list(2);
+		const stop = listKeys()(ul);
+		const input = document.createElement('input');
+		document.body.append(input);
+		press('j', input);
+		expect(cursor(ul)).toBe(-1);
+		expect(typing(new KeyboardEvent('keydown', { key: 'k', metaKey: true }))).toBe(true);
+
+		const dialog = document.createElement('div');
+		dialog.setAttribute('role', 'dialog');
+		document.body.append(dialog);
+		expect(layerOpen()).toBe(true);
+		press('j');
+		expect(cursor(ul)).toBe(-1);
+		// One closing has let go.
+		dialog.dataset.state = 'closed';
+		expect(layerOpen()).toBe(false);
+		if (typeof stop === 'function') stop();
+	});
+});
+
+describe('typeInto', () => {
+	it("sends what's typed on a menu's rows to its field", () => {
+		const menu = document.createElement('div');
+		menu.setAttribute('role', 'menu');
+		const input = document.createElement('input');
+		const row = document.createElement('div');
+		row.tabIndex = 0;
+		menu.append(input, row);
+		document.body.append(menu);
+		const stop = typeInto(input);
+		const typed = vi.fn();
+		input.addEventListener('input', typed);
+
+		press('b', row);
+		press('f', row);
+		expect(input.value).toBe('bf');
+		press('Backspace', row);
+		expect(input.value).toBe('b');
+		expect(typed).toHaveBeenCalledTimes(3);
+		expect(document.activeElement).toBe(input);
+		press('ArrowDown', row);
+		expect(input.value).toBe('b');
+		if (typeof stop === 'function') stop();
+	});
+});

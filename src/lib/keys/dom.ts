@@ -1,0 +1,111 @@
+import type { Attachment } from 'svelte/attachments';
+
+/** Whether the element is a field, or inside one: keys pressed there are text. */
+export function inField(target: EventTarget | null): boolean {
+	// A field in a layer that is closing (⌘ K animating out) keeps focus a moment: not a field.
+	return (
+		target instanceof Element &&
+		!!target.closest('input, textarea, select, [contenteditable]') &&
+		!target.closest('[data-state="closed"]')
+	);
+}
+
+/** A key meant for a field, or one with a modifier: not a page's single-key shortcut. */
+export function typing(event: KeyboardEvent): boolean {
+	return event.metaKey || event.ctrlKey || event.altKey || inField(event.target);
+}
+
+/** A dialog, menu or list box is open, and takes the keys itself. */
+export function layerOpen(): boolean {
+	// One closing (still animating out) has let go, with all inside it: a key pressed right after
+	// closing ⌘ K counts.
+	return [
+		...document.querySelectorAll(
+			'[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]'
+		)
+	].some((el) => !el.closest('[data-state="closed"]'));
+}
+
+/**
+ * J and K (and the arrows, once a row is picked) move a cursor over a list's rows, those marked
+ * `data-keyrow` inside the element; Enter opens the row's first link, X clicks its checkbox,
+ * ⇧ and the arrows tick the rows they pass, Esc lets go. The row in the cursor carries
+ * `data-cursor`, for its style (`data-cursor:bg-muted`). The pointer takes over from the keys.
+ *
+ *   <ul {@attach listKeys()}>
+ *     {#each runs as run (run.id)}<li data-keyrow><a href={run.href}>{run.name}</a></li>{/each}
+ *   </ul>
+ */
+export function listKeys(): Attachment<HTMLElement> {
+	return (node) => {
+		let cursor = -1;
+		const rows = () => [...node.querySelectorAll<HTMLElement>('[data-keyrow]')];
+		const mark = (list: HTMLElement[]) => {
+			list.forEach((row, i) => row.toggleAttribute('data-cursor', i === cursor));
+			list[cursor]?.scrollIntoView({ block: 'nearest' });
+		};
+		const tick = (row: HTMLElement | undefined) => {
+			const box = row?.querySelector<HTMLElement>('[role="checkbox"]');
+			if (box && box.getAttribute('aria-checked') !== 'true') box.click();
+		};
+		const onkeydown = (e: KeyboardEvent) => {
+			if (e.defaultPrevented || typing(e) || layerOpen()) return;
+			const list = rows();
+			if (!list.length) return;
+			const down = e.key === 'j' || (cursor >= 0 && e.key === 'ArrowDown');
+			const up = e.key === 'k' || (cursor >= 0 && e.key === 'ArrowUp');
+			if (down || up) {
+				e.preventDefault();
+				const from = cursor;
+				const next = cursor < 0 ? 0 : cursor + (down ? 1 : -1);
+				cursor = Math.max(0, Math.min(list.length - 1, next));
+				// ⇧ and the arrows tick the rows passed over, as a shift-click does.
+				if (e.shiftKey) for (const i of [from, cursor]) tick(list[i]);
+				mark(list);
+			} else if (cursor >= 0 && e.key === 'Enter') {
+				e.preventDefault();
+				list[cursor]?.querySelector<HTMLElement>('a[href]')?.click();
+			} else if (cursor >= 0 && e.key === 'x') {
+				list[cursor]?.querySelector<HTMLElement>('[role="checkbox"]')?.click();
+			} else if (cursor >= 0 && e.key === 'Escape') {
+				cursor = -1;
+				mark(list);
+			}
+		};
+		const onpointermove = () => {
+			if (cursor < 0) return;
+			cursor = -1;
+			mark(rows());
+		};
+		window.addEventListener('keydown', onkeydown);
+		node.addEventListener('pointermove', onpointermove);
+		return () => {
+			window.removeEventListener('keydown', onkeydown);
+			node.removeEventListener('pointermove', onpointermove);
+		};
+	};
+}
+
+/**
+ * A menu's search field takes what's typed wherever focus is in the menu: moving the pointer
+ * over its rows moves focus onto them (as menus do), which would otherwise send the letters to
+ * the menu's typeahead instead of the search. Backspace edits the field too.
+ *
+ *   <input bind:value={search} {@attach typeInto} />
+ */
+export const typeInto: Attachment<HTMLInputElement> = (input) => {
+	const menu = input.closest<HTMLElement>('[role="menu"]');
+	if (!menu) return;
+	const onkeydown = (e: KeyboardEvent) => {
+		if (e.target === input || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
+		const printable = e.key.length === 1 && e.key !== ' ';
+		if (!printable && !(e.key === 'Backspace' && input.value)) return;
+		e.preventDefault();
+		e.stopPropagation();
+		input.focus();
+		input.value = printable ? input.value + e.key : input.value.slice(0, -1);
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+	};
+	menu.addEventListener('keydown', onkeydown, true);
+	return () => menu.removeEventListener('keydown', onkeydown, true);
+};
