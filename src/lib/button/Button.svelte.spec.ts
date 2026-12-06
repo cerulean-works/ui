@@ -1,0 +1,34 @@
+import { createRawSnippet } from 'svelte';
+import { page } from 'vitest/browser';
+import { render } from 'vitest-browser-svelte';
+import { describe, expect, it } from 'vitest';
+import Button from './Button.svelte';
+
+describe('Button', () => {
+	it('is disabled and busy while pending', async () => {
+		render(Button, { pending: true, icon: 'check', children: textSnippet('Save') });
+		const button = page.getByRole('button', { name: 'Save' });
+		await expect.element(button).toBeDisabled();
+		await expect.element(button).toHaveAttribute('aria-busy', 'true');
+		expect(button.element().querySelector('[data-icon="loader-circle"]')).not.toBeNull();
+		expect(button.element().querySelector('[data-icon="check"]')).toBeNull();
+	});
+
+	it('renders a link when given href, unreachable while disabled', async () => {
+		render(Button, { href: '/runs', disabled: true, children: textSnippet('Runs') });
+		const link = page.getByRole('link', { name: 'Runs' });
+		await expect.element(link).toHaveAttribute('aria-disabled', 'true');
+		await expect.element(link).not.toHaveAttribute('href');
+	});
+
+	it('keeps the primary label colour beside its size', async () => {
+		render(Button, { variant: 'primary', children: textSnippet('Go') });
+		const cls = page.getByRole('button', { name: 'Go' }).element().className;
+		expect(cls).toContain('text-primary-foreground');
+		expect(cls).toContain('text-body');
+	});
+});
+
+function textSnippet(text: string) {
+	return createRawSnippet(() => ({ render: () => `<span>${text}</span>` }));
+}
