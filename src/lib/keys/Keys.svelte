@@ -1,0 +1,52 @@
+<script lang="ts" module>
+	export interface KeysProps {
+		/**
+		 * Space-separated keys, `then` between the steps of a sequence: `'⌘ K'`, `'G then R'`.
+		 * Two bare letters (`'G R'`) read as a sequence too.
+		 */
+		keys: string;
+		/** `sm` in hints and list rows (default), `md` in the shortcut sheet. */
+		size?: 'sm' | 'md';
+		class?: string;
+	}
+
+	/** The caps and `then`s a key string draws. */
+	export function keySteps(keys: string): string[] {
+		const ks = keys.trim().split(/\s+/).filter(Boolean);
+		if (!ks.includes('then') && ks.length === 2 && ks.every((k) => /^[A-Z,]$/.test(k)))
+			return [ks[0], 'then', ks[1]];
+		return ks;
+	}
+</script>
+
+<script lang="ts">
+	let { keys, size = 'sm', class: className }: KeysProps = $props();
+
+	const steps = $derived(keySteps(keys));
+</script>
+
+<!--
+	@component
+	Keys to press, as keycaps. Hints, the shortcut sheet and the palette all draw keys with it.
+
+	```svelte
+	<Keys keys="⌘ K" />
+	<Keys keys="G then R" size="md" />
+	```
+-->
+<span class={['inline-flex flex-none items-center gap-1', className]}>
+	{#each steps as k, i (i)}
+		{#if k === 'then'}
+			<span class="text-micro text-muted-foreground">then</span>
+		{:else}
+			<kbd
+				class={[
+					'grid place-items-center border px-1 font-sans text-micro leading-none text-muted-foreground',
+					size === 'sm' ? 'h-4 min-w-4 rounded-xs' : 'h-5 min-w-5 rounded-sm'
+				]}
+			>
+				{k}
+			</kbd>
+		{/if}
+	{/each}
+</span>
