@@ -37,3 +37,4 @@ export * from './properties/index.js';
 export * from './breadcrumbs/index.js';
 export * from './section/index.js';
 export * from './page/index.js';
+export * from './empty-state/index.js';
