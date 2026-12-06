@@ -15,3 +15,5 @@ export * from './label/index.js';
 export * from './separator/index.js';
 export * from './input/index.js';
 export * from './textarea/index.js';
+export * from './checkbox/index.js';
+export * from './switch/index.js';
