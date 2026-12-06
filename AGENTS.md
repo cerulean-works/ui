@@ -1,0 +1,66 @@
+# AGENTS.md: @cerulean/ui
+
+Cerulean's shared Svelte 5 library: tokens, primitives, composites, keys, the command palette
+and charts, published as `@cerulean/ui` (npm). Its SvelteKit routes are the gallery.
+
+## Commands
+
+```sh
+pnpm dev          # the gallery, http://localhost:5173
+pnpm check        # svelte-check
+pnpm lint         # prettier --check + eslint
+pnpm test         # vitest: *.spec.ts in node, *.svelte.spec.ts in Chromium
+pnpm build        # gallery build + svelte-package + publint
+node scripts/shoot.mjs <dir> [route...]   # light and dark screenshots of gallery pages
+```
+
+All four gates (`check`, `lint`, `test`, `build`) pass before a commit.
+
+## Layout
+
+- `src/lib/<folder>/`: one folder per component or family, with an `index.ts` listing what it
+  exports. `src/lib/index.ts` re-exports every folder; apps import only from `@cerulean/ui`.
+- `src/lib/styles/`: `tokens.css` (plain CSS, framework-free), `theme.css` (Tailwind layer),
+  `fonts.css`.
+- `src/routes/<group>/<slug>/`: a gallery page. `+page.svelte` renders `<Examples>` over the
+  `NN-name.example.svelte` files beside it; each example is drawn light and dark with its own
+  source under it. Groups: `primitives`, `composites`, `keys`, `palette`, `charts`, `pages`.
+- `src/gallery/`: gallery-only helpers, never exported.
+
+## Writing components (the bar is DX and clean code)
+
+- **API first.** Write the usage you want in the example file, then the component. Props are
+  few, named the same everywhere (`variant`, `size`, `value`, `open`, `disabled`, `icon`,
+  `class`), bindable where a caller owns the state (`bind:open`, `bind:value`), typed with an
+  exported `XProps`, and each prop has a one-line docstring saying what, not how.
+- Every component has an `@component` comment with a short usage block.
+- **Compound parts as namespaces**: `export * as Dialog from './dialog/index.js'` so callers
+  write `<Dialog.Root>`, `<Dialog.Content>`. Single components export as `Button`, `Chip`.
+- Variants with `tv` from `../utils/index.js` (never `tailwind-variants` directly) and classes
+  merged with `cn`; both know the type scale.
+- **Tokens only.** Sizes from the type scale (`text-micro|small|body|large|title|display`; no
+  `text-[13px]`, no `text-sm`); colours from roles (`text-subtle`, `bg-card`, `border-divider`,
+  `bg-series-3`); radius `rounded-xs|sm|md|lg|xl`; shadow `shadow-popover`; overlay `bg-overlay`.
+  No hex, no `dark:` overrides where a role already flips.
+- **Focus** comes from the base layer (`:focus-visible` gets the one ring). Add no
+  `focus-visible:ring-*` of your own; use `focus-ring` only where an outline is clipped.
+- **Motion** only where it confirms or orients: menus and popovers `animate-pop-in/out` with
+  `origin-(--bits-…-content-transform-origin)`, dialogs `animate-rise-in/out`, overlays
+  `animate-fade-in/out`, sheets `animate-sheet-in/out`. No page-enter animations, no pulses.
+- **Icons** through `<Icon name="…" size="xs|sm|md|lg" />` only; add a missing icon to
+  `icon/icons.ts` by its current Lucide name.
+- **Hints**, not `title=`: `{@attach hint('Text  ⌘ K')}`. Every icon-only button has one.
+- No SvelteKit imports in `src/lib` (`$app/*`): navigation and routing are passed in.
+- Readable top to bottom: no one-call helpers, no trivial wrappers, one job per function,
+  lines under 100 columns. Relative imports in `src/lib` end in `.js`.
+- No em dashes anywhere (code, comments, docs).
+
+## Tests
+
+A function that computes a value or enforces a rule gets a spec, with edge cases. Component
+behaviour (keys, state, ARIA) gets a `*.svelte.spec.ts` with `vitest-browser-svelte`.
+
+## Commits
+
+Short conventional commits (`feat(dialog): add alert dialog`), no bodies unless needed, no
+trailers or attribution.
