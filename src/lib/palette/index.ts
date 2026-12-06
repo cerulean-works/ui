@@ -1,3 +1,4 @@
+export { default as CommandPalette, type CommandPaletteProps } from './CommandPalette.svelte';
 export {
 	PaletteController,
 	REST_MS,

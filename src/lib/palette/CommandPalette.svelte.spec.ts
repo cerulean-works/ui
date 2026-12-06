@@ -1,0 +1,231 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
+import { render } from 'vitest-browser-svelte';
+import { Keymap } from '../keys/keymap.svelte.js';
+import { PaletteController } from './controller.svelte.js';
+import PaletteFixture from './PaletteFixture.spec.svelte';
+import type { CommandItem, Level } from './types.js';
+
+/** Bert's runs as Flock answers them, searched by name; swapped to stop answering. */
+let answer: (query: string) => Promise<[string, string][]>;
+
+/** Flock's palette: its places, a project to look inside, its runs, and a run's pages. */
+function flock() {
+	const navigate = vi.fn();
+	const keymap = new Keymap({
+		navigate,
+		places: [
+			{ id: 'home', label: 'Home', href: '/acme', key: 'G H', icon: 'house' },
+			{ id: 'runs', label: 'Runs', href: '/acme/runs', key: 'G R', icon: 'activity' }
+		],
+		shortcuts: [{ id: 'new-run', label: 'New run', keys: 'N', group: 'Runs', run: vi.fn() }]
+	});
+	const palette = new PaletteController({ keymap });
+	const run = (id: string, name: string): Level => ({
+		id: `run:${id}`,
+		label: name,
+		items: () =>
+			['Charts', 'Logs', 'Files'].map((tab) => ({
+				id: tab,
+				label: tab,
+				group: name,
+				href: `/acme/bert/runs/${id}?tab=${tab.toLowerCase()}`
+			}))
+	});
+	const bert: Level = {
+		id: 'project:acme/bert',
+		label: 'bert',
+		searched: true,
+		async load(query) {
+			const runs = (await answer(query)).filter(([, name]) => name.includes(query));
+			return [
+				{ id: 'seeds', label: 'Seeds', group: 'Groups', color: '#36f' },
+				...runs.map(([id, name]): CommandItem => ({
+					id,
+					label: name,
+					group: 'Runs',
+					href: `/acme/bert/runs/${id}`,
+					level: () => run(id, name)
+				}))
+			];
+		}
+	};
+	palette.source({
+		id: 'actions',
+		items: () => [
+			{ id: 'new-run', label: 'New run', group: 'Actions', icon: 'plus', shortcut: 'new-run' },
+			{
+				id: 'theme',
+				label: 'Change theme',
+				group: 'Actions',
+				icon: 'sun-moon',
+				level: () => ({
+					id: 'theme',
+					label: 'Change theme',
+					items: () => [
+						{ id: 'light', label: 'Light', group: 'Theme', run: vi.fn() },
+						{ id: 'dark', label: 'Dark', group: 'Theme', run: vi.fn() }
+					]
+				})
+			}
+		]
+	});
+	palette.source({
+		id: 'projects',
+		items: () => [
+			{ id: 'bert', label: 'bert', group: 'Projects', href: '/acme/bert', level: () => bert }
+		]
+	});
+	render(PaletteFixture, { keymap, palette });
+	return { palette, navigate };
+}
+
+/** Opens the palette, ready for keys once its field has focus. */
+async function show(palette: PaletteController) {
+	palette.show();
+	await expect.element(page.getByRole('combobox')).toHaveFocus();
+}
+
+const option = (name: RegExp | string) => page.getByRole('option', { name });
+const chips = () => page.getByRole('list', { name: 'Levels' });
+
+beforeEach(() => {
+	answer = async () => [
+		['r1', 'lr-sweep-1'],
+		['r2', 'lr-sweep-2']
+	];
+});
+
+describe('CommandPalette, as Flock uses it', () => {
+	it('shows a place opened before at once, while it is read again', async () => {
+		const { palette } = flock();
+		await show(palette);
+		await userEvent.keyboard('bert');
+		await userEvent.keyboard('{Tab}');
+		await expect.element(option(/lr-sweep-2/)).toBeVisible();
+		await userEvent.keyboard('{Backspace}');
+
+		// Flock stops answering: bert's runs are still there, as kept.
+		answer = () => new Promise(() => {});
+		await userEvent.keyboard('{Tab}');
+		await expect.element(option(/lr-sweep-2/)).toBeVisible();
+	});
+
+	it('opens a project in place with Tab, goes back up with Backspace, and goes with Enter', async () => {
+		const { palette, navigate } = flock();
+		await show(palette);
+		await expect.element(page.getByRole('combobox', { name: 'Search or jump to' })).toBeVisible();
+
+		await userEvent.keyboard('bert');
+		await expect.element(option(/bert/)).toBeVisible();
+		// Filtered: the places listed ahead of the projects are gone, so bert is the row Tab opens.
+		await expect.element(option(/^Home/)).not.toBeInTheDocument();
+		await userEvent.keyboard('{Tab}');
+
+		// Inside: a chip for the project, its groups, then its runs.
+		await expect.element(chips()).toHaveTextContent('bert');
+		await expect.element(option(/Seeds/)).toBeVisible();
+		await expect.element(option(/lr-sweep-2/)).toBeVisible();
+		await expect.element(page.getByText('Back')).toBeVisible();
+
+		await userEvent.keyboard('{Backspace}');
+		await expect.element(chips()).not.toBeInTheDocument();
+		await expect.element(option(/^bert/)).toBeVisible();
+
+		await userEvent.keyboard('{Tab}');
+		await expect.element(option(/lr-sweep-1/)).toBeVisible();
+		await userEvent.keyboard('lr-sweep-2{Enter}');
+		expect(navigate).toHaveBeenLastCalledWith('/acme/bert/runs/r2');
+	});
+
+	it('opens a run in place with Tab, listing its pages', async () => {
+		const { palette, navigate } = flock();
+		await show(palette);
+		await userEvent.keyboard('bert{Tab}');
+		await expect.element(option(/lr-sweep-1/)).toBeVisible();
+		await userEvent.keyboard('lr-sweep-2');
+		await expect.element(option(/lr-sweep-1/)).not.toBeInTheDocument();
+		await userEvent.keyboard('{Tab}');
+
+		await expect.element(chips()).toHaveTextContent(/bert\s*lr-sweep-2/);
+		await expect.element(option(/Charts/)).toBeVisible();
+		await expect.element(option(/Files/)).toBeVisible();
+		await userEvent.keyboard('logs{Enter}');
+		expect(navigate).toHaveBeenLastCalledWith('/acme/bert/runs/r2?tab=logs');
+	});
+});
+
+describe('CommandPalette, nesting', () => {
+	it('goes into a level with Tab, and back with Backspace to the row it left', async () => {
+		const { palette } = flock();
+		await show(palette);
+		const theme = option(/Change theme/);
+		await theme.hover();
+		await expect.element(theme).toHaveAttribute('aria-selected', 'true');
+		await userEvent.keyboard('{Tab}');
+
+		await expect.element(chips()).toHaveTextContent('Change theme');
+		await expect
+			.element(page.getByRole('combobox'))
+			.toHaveAttribute('placeholder', 'Search Change theme…');
+		await expect.element(option('Light')).toBeVisible();
+		await expect.element(option('Dark')).toBeVisible();
+
+		await userEvent.keyboard('{Backspace}');
+		await expect.element(chips()).not.toBeInTheDocument();
+		await expect.element(option(/Change theme/)).toHaveAttribute('aria-selected', 'true');
+		await expect
+			.element(page.getByRole('combobox'))
+			.toHaveAttribute('aria-activedescendant', theme.element().id);
+	});
+
+	it('clears what is typed with Escape, then goes up, then closes', async () => {
+		const { palette } = flock();
+		await show(palette);
+		await userEvent.keyboard('bert{Tab}');
+		await expect.element(option(/lr-sweep-1/)).toBeVisible();
+		await userEvent.keyboard('lr');
+		await userEvent.keyboard('{Escape}');
+		await expect.element(page.getByRole('combobox')).toHaveValue('');
+		await expect.element(chips()).toBeVisible();
+		await userEvent.keyboard('{Escape}');
+		await expect.element(chips()).not.toBeInTheDocument();
+		await userEvent.keyboard('{Escape}');
+		await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
+		expect(palette.open).toBe(false);
+	});
+});
+
+describe('CommandPalette, keys', () => {
+	it('opens with ⌘ K, through the keyboard layer', async () => {
+		flock();
+		await userEvent.keyboard('{Meta>}k{/Meta}');
+		await expect.element(page.getByRole('dialog', { name: 'Command palette' })).toBeVisible();
+		await expect.element(page.getByRole('combobox')).toHaveFocus();
+	});
+
+	it("draws a row's shortcut from the keymap", async () => {
+		const { palette } = flock();
+		await show(palette);
+		await expect.element(option(/New run/).getByText('N', { exact: true })).toBeVisible();
+		await expect.element(option(/^Runs/).getByText('R', { exact: true })).toBeVisible();
+	});
+
+	it('goes to a place through the navigate the keymap was given', async () => {
+		const { palette, navigate } = flock();
+		await show(palette);
+		await option(/^Runs/).click();
+		expect(navigate).toHaveBeenCalledWith('/acme/runs');
+		await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
+	});
+
+	it('opens the sheet with ?, listing the registered shortcuts', async () => {
+		flock();
+		await userEvent.keyboard('?');
+		const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+		await expect.element(sheet).toBeVisible();
+		await expect.element(sheet.getByText('New run')).toBeVisible();
+		await expect.element(sheet.getByText('Search and run commands')).toBeVisible();
+		await expect.element(sheet.getByText('Runs', { exact: true }).first()).toBeVisible();
+	});
+});
