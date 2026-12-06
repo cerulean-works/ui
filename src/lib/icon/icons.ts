@@ -34,6 +34,7 @@ import CircleDotIcon from '@lucide/svelte/icons/circle-dot';
 import CircleQuestionMarkIcon from '@lucide/svelte/icons/circle-question-mark';
 import ClipboardCheckIcon from '@lucide/svelte/icons/clipboard-check';
 import ClockIcon from '@lucide/svelte/icons/clock';
+import CloudOffIcon from '@lucide/svelte/icons/cloud-off';
 import Columns2Icon from '@lucide/svelte/icons/columns-2';
 import Columns3Icon from '@lucide/svelte/icons/columns-3';
 import CopyIcon from '@lucide/svelte/icons/copy';
@@ -114,6 +115,7 @@ import TrashIcon from '@lucide/svelte/icons/trash';
 import TriangleExclamationPointIcon from '@lucide/svelte/icons/triangle-exclamation-point';
 import TrophyIcon from '@lucide/svelte/icons/trophy';
 import TypeIcon from '@lucide/svelte/icons/type';
+import UnplugIcon from '@lucide/svelte/icons/unplug';
 import UploadIcon from '@lucide/svelte/icons/upload';
 import UserIcon from '@lucide/svelte/icons/user';
 import UserCogIcon from '@lucide/svelte/icons/user-cog';
@@ -156,6 +158,7 @@ export const icons = {
 	'circle-question-mark': CircleQuestionMarkIcon,
 	'clipboard-check': ClipboardCheckIcon,
 	clock: ClockIcon,
+	'cloud-off': CloudOffIcon,
 	'columns-2': Columns2Icon,
 	'columns-3': Columns3Icon,
 	copy: CopyIcon,
@@ -236,6 +239,7 @@ export const icons = {
 	'triangle-exclamation-point': TriangleExclamationPointIcon,
 	trophy: TrophyIcon,
 	type: TypeIcon,
+	unplug: UnplugIcon,
 	upload: UploadIcon,
 	user: UserIcon,
 	'user-cog': UserCogIcon,
