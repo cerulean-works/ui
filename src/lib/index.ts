@@ -11,3 +11,5 @@ export * from './hint/index.js';
 export * from './icon/index.js';
 export * from './keys/index.js';
 export * from './utils/index.js';
+export * from './label/index.js';
+export * from './separator/index.js';
