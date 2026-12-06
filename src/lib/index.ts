@@ -35,3 +35,4 @@ export * from './chip/index.js';
 export * from './segmented/index.js';
 export * from './properties/index.js';
 export * from './breadcrumbs/index.js';
+export * from './section/index.js';
