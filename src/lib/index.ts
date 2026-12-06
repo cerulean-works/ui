@@ -36,3 +36,4 @@ export * from './segmented/index.js';
 export * from './properties/index.js';
 export * from './breadcrumbs/index.js';
 export * from './section/index.js';
+export * from './page/index.js';
