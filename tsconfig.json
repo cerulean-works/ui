@@ -1,0 +1,9 @@
+{
+	"extends": "$app/tsconfig",
+	"compilerOptions": {
+		"strict": true,
+		"types": ["$app/types", "node"],
+		"paths": { "@cerulean/ui": ["./src/lib/index.ts"] }
+	},
+	"include": ["src", "bench", "vite.config.ts"]
+}

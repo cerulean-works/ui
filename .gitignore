@@ -1,0 +1,11 @@
+node_modules
+/.svelte-kit
+/build
+/dist
+.DS_Store
+.env
+.env.*
+vite.config.*.timestamp-*
+/bench/results/raw
+/bench/go/*.wasm
+/static/bench/*.wasm
