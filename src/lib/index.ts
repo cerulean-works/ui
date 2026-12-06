@@ -24,3 +24,4 @@ export * as Sheet from './sheet/index.js';
 export * as Popover from './popover/index.js';
 export * as DropdownMenu from './dropdown-menu/index.js';
 export * as Tabs from './tabs/index.js';
+export * from './toast/index.js';

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import './layout.css';
 	import { HintLayer } from '@cerulean/ui';
+	import { Toaster } from '@cerulean/ui';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { galleryPages } from '../gallery/pages.ts';
@@ -104,3 +105,4 @@
 </div>
 
 <HintLayer />
+<Toaster />
