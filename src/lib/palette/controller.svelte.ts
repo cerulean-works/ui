@@ -196,9 +196,10 @@ export class PaletteController {
 	}
 	/** The field's accessible name. */
 	readonly label = $derived(this.level ? `Search ${this.level.label}` : 'Search or jump to');
-	/** Said in place of the rows when there are none (and nothing is loading). */
+	/** Said in place of the rows when there are none (and nothing is loading). An input level
+	 * takes a value, not a search: it has nothing to say. */
 	readonly empty = $derived(
-		this.loading || this.rows.length
+		this.loading || this.rows.length || this.level?.input
 			? null
 			: this.#failed
 				? 'Couldn’t load this'
@@ -728,6 +729,7 @@ export class PaletteController {
 		this.#query = '';
 		this.#active = null;
 		this.#op = 0;
+		this.#direction = 1;
 		this.#started = false;
 		this.#expanded = false;
 		this.#peek = false;

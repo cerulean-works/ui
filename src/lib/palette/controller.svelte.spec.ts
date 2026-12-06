@@ -210,6 +210,16 @@ describe('levels', () => {
 		expect(palette.direction).toBe(-1);
 	});
 
+	it('opens again sliding in, however it was left', () => {
+		const { palette } = folders();
+		palette.show();
+		press(palette, 'Tab');
+		press(palette, 'Backspace');
+		palette.close();
+		palette.show();
+		expect(palette.direction).toBe(1);
+	});
+
 	it('goes up on a fresh Backspace only, not one held to clear the search', () => {
 		const { palette } = folders();
 		press(palette, 'Tab');
@@ -589,6 +599,10 @@ describe('input levels', () => {
 		palette.show();
 		press(palette, 'Tab');
 		expect(palette.placeholder).toBe('A date: 3 days ago');
+		// A value is typed, not searched: no "Nothing matches" under it.
+		palette.query = '3 days';
+		expect(palette.empty).toBeNull();
+		palette.query = '';
 		expect(palette.opLabel).toBe('after');
 		expect(palette.secondary).toEqual({ label: 'Use before', keys: 'Tab' });
 		press(palette, 'Tab');
