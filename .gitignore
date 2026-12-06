@@ -9,3 +9,4 @@ vite.config.*.timestamp-*
 /bench/results/raw
 /bench/go/*.wasm
 /static/bench/*.wasm
+/bench/go/wasm_exec.js
