@@ -13,3 +13,5 @@ export * from './keys/index.js';
 export * from './utils/index.js';
 export * from './label/index.js';
 export * from './separator/index.js';
+export * from './input/index.js';
+export * from './textarea/index.js';
