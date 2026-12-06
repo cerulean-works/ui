@@ -18,3 +18,4 @@ export * from './textarea/index.js';
 export * from './checkbox/index.js';
 export * from './switch/index.js';
 export * as Dialog from './dialog/index.js';
+export * as AlertDialog from './alert-dialog/index.js';
