@@ -21,3 +21,4 @@ export * as Dialog from './dialog/index.js';
 export * as AlertDialog from './alert-dialog/index.js';
 export * as Sheet from './sheet/index.js';
 export * as Popover from './popover/index.js';
+export * as DropdownMenu from './dropdown-menu/index.js';
