@@ -26,9 +26,9 @@
 		/** Where the whole tile leads: the full view, another app. */
 		href?: string;
 		/**
-		 * Its place on a landing page: its bar grows from the left, staggered by this index, and
-		 * inside a `data-arriving` box (the page's first load) the tile rises in before it. Unset,
-		 * it shows at once.
+		 * Its place on a landing page: its bar grows from the left, staggered by this index and
+		 * 140ms after `--arrive-delay` (default 220ms), and inside a `data-arriving` box (the
+		 * page's first load) the tile rises in before it. Unset, it shows at once.
 		 */
 		arrive?: number;
 		class?: string;
@@ -153,7 +153,9 @@
 					BAR[tone]
 				]}
 				style:width="{share * 100}%"
-				style:--grow-delay={arrive == null ? undefined : `${360 + arrive * 45}ms`}
+				style:--grow-delay={arrive == null
+					? undefined
+					: `calc(var(--arrive-delay, 220ms) + ${140 + arrive * 45}ms)`}
 			></div>
 		</div>
 	{/if}
