@@ -720,6 +720,22 @@ describe('inline', () => {
 		press(palette, 'Escape');
 		expect(onclose).toHaveBeenCalledOnce();
 	});
+
+	it('lets Tab go on to the page unless it opens a level', () => {
+		const palette = new PaletteController({ navigate: vi.fn(), variant: 'inline' });
+		palette.source({
+			id: 'a',
+			items: () => [
+				{ id: 'h', label: 'Home', group: 'Go to', href: '/' },
+				{ id: 'b', label: 'bert', group: 'Projects', level: () => ({ id: 'b', label: 'bert' }) }
+			]
+		});
+		palette.peek();
+		expect(press(palette, 'Tab')).toBe(false);
+		palette.query = 'bert';
+		expect(press(palette, 'Tab')).toBe(true);
+		expect(palette.level?.label).toBe('bert');
+	});
 });
 
 // ---- Keys -------------------------------------------------------------------------------

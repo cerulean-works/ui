@@ -466,8 +466,8 @@ export class PaletteController {
 		}
 		if ((key === 'Tab' && !event.shiftKey) || (key === 'ArrowRight' && atEnd)) {
 			if (!this.visible) return false;
-			// Tab stays in the palette whether or not the row opens.
-			return this.enter() || key === 'Tab';
+			// In the dialog, Tab stays whether or not the row opens; inline, it goes on to the page.
+			return this.enter() || (key === 'Tab' && this.variant === 'dialog');
 		}
 		const backspace = key === 'Backspace' && !this.#query && !event.repeat;
 		if (this.#stack.length && (backspace || (key === 'ArrowLeft' && atStart))) return this.up();
