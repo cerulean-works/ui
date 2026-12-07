@@ -15,15 +15,20 @@ export function typing(event: KeyboardEvent): boolean {
 	return event.metaKey || event.ctrlKey || event.altKey || inField(event.target);
 }
 
-/** A dialog, menu or list box is open, and takes the keys itself. */
+/**
+ * A layer has the keys: a dialog, alert dialog or menu is open, or focus is in a list box or on
+ * the control whose list box is open (a select's trigger). A list box standing in the page (an
+ * inline palette or picker) takes no keys while focus is elsewhere, and its field is a field.
+ */
 export function layerOpen(): boolean {
 	// One closing (still animating out) has let go, with all inside it: a key pressed right after
 	// closing ⌘ K counts.
-	return [
-		...document.querySelectorAll(
-			'[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]'
-		)
-	].some((el) => !el.closest('[data-state="closed"]'));
+	const overlays = document.querySelectorAll(
+		'[role="dialog"], [role="alertdialog"], [role="menu"]'
+	);
+	if ([...overlays].some((el) => !el.closest('[data-state="closed"]'))) return true;
+	const focus = document.activeElement;
+	return !!focus?.closest('[role="listbox"], [role="combobox"][aria-expanded="true"]');
 }
 
 /**

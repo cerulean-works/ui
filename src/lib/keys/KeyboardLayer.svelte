@@ -46,7 +46,8 @@
 	@component
 	The app's keys, with nothing on screen: each shortcut's keys, `G` then a key to go to a place,
 	⌘ K for the palette and `?` for the sheet, all read from the keymap. Keys typed into a field,
-	or pressed while a dialog, menu or list box is open, are left alone (⌘ K still answers).
+	or pressed while a dialog or menu is open or focus is in a list box, are left alone (⌘ K still
+	answers).
 	One in the root layout, under `setKeymap`.
 
 	```svelte

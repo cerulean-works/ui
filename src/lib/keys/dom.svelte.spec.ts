@@ -132,6 +132,27 @@ describe('listKeys', () => {
 	});
 });
 
+describe('layerOpen', () => {
+	it('counts a list box only while focus is in it or on its open trigger', () => {
+		const listbox = document.createElement('div');
+		listbox.setAttribute('role', 'listbox');
+		const option = document.createElement('div');
+		option.tabIndex = -1;
+		listbox.append(option);
+		const trigger = document.createElement('button');
+		trigger.setAttribute('role', 'combobox');
+		trigger.setAttribute('aria-expanded', 'false');
+		document.body.append(listbox, trigger);
+		expect(layerOpen()).toBe(false);
+		option.focus();
+		expect(layerOpen()).toBe(true);
+		trigger.focus();
+		expect(layerOpen()).toBe(false);
+		trigger.setAttribute('aria-expanded', 'true');
+		expect(layerOpen()).toBe(true);
+	});
+});
+
 describe('typeInto', () => {
 	it("sends what's typed on a menu's rows to its field", () => {
 		const menu = document.createElement('div');

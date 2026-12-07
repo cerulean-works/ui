@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
+import CommandPalette from '../palette/CommandPalette.svelte';
+import { PaletteController } from '../palette/controller.svelte.js';
+import Picker from '../picker/Picker.svelte';
 import KeyboardLayer from './KeyboardLayer.svelte';
 import { Keymap } from './keymap.svelte.js';
 
@@ -79,5 +82,14 @@ describe('KeyboardLayer', () => {
 		expect(newRun).not.toHaveBeenCalled();
 		press('n');
 		expect(newRun).toHaveBeenCalledOnce();
+	});
+
+	it('answers beside an inline palette and an inline picker, their lists not being layers', () => {
+		const { keymap, navigate } = layer();
+		render(CommandPalette, { controller: new PaletteController({ keymap, variant: 'inline' }) });
+		render(Picker, { value: [], items: [{ value: 'a', label: 'a' }], label: 'Cols', inline: true });
+		press('g');
+		press('r');
+		expect(navigate).toHaveBeenCalledWith('/acme/runs');
 	});
 });
