@@ -266,3 +266,46 @@ export function penOffsets(dpr: number, width = 1.5): [dx: number, dy: number][]
 	}
 	return offsets;
 }
+
+/**
+ * The wash under a line, as SVG path data: each run between gaps (NaN) closed down to `floor`.
+ * Only the points from one before `x0` to one past `x1`, thinned for `columns`; `toX` and `toY`
+ * place a point in the plot's pixels.
+ */
+export function areaPath(
+	x: ArrayLike<number>,
+	y: ArrayLike<number>,
+	{ x0, x1, columns }: { x0: number; x1: number; columns: number },
+	toX: (v: number) => number,
+	toY: (v: number) => number,
+	floor: number
+): string {
+	const from = Math.max(0, lowerBound(x, x0) - 1);
+	const to = Math.min(Math.min(x.length, y.length), lowerBound(x, x1) + 1);
+	if (to - from < 2 || !(columns > 0)) return '';
+	const xs = Array.prototype.slice.call(x, from, to) as number[];
+	const ys = Array.prototype.slice.call(y, from, to) as number[];
+	// Thinned only past four points a column, which is all a wash can show.
+	const t = xs.length > columns * 4 ? thin(xs, ys, x0, x1, columns) : { x: xs, y: ys };
+	const r = (n: number) => Math.round(n * 10) / 10;
+	let d = '';
+	let run: string[] = [];
+	let start = 0;
+	let end = 0;
+	const close = () => {
+		if (run.length > 1) d += `M${r(start)},${r(floor)}L${run.join('L')}L${r(end)},${r(floor)}Z`;
+		run = [];
+	};
+	for (let i = 0; i < t.x.length; i++) {
+		if (!Number.isFinite(t.y[i])) {
+			close();
+			continue;
+		}
+		const px = toX(t.x[i]);
+		if (!run.length) start = px;
+		end = px;
+		run.push(`${r(px)},${r(toY(t.y[i]))}`);
+	}
+	close();
+	return d;
+}

@@ -47,6 +47,8 @@
 		range?: TimeChartRange | null;
 		/** The chart's colours; share one with its `Legend`. Default one per chart. */
 		colors?: SeriesColors;
+		/** A wash under each line that fades downward, as under a `Spark`. For a few series. */
+		fill?: boolean;
 		/** The accessible name: what the chart shows. */
 		label: string;
 		/** Size it here; default `h-60 w-full`. */
@@ -81,6 +83,7 @@
 		penOffsets,
 		stripsOf,
 		thin,
+		areaPath,
 		type Strip
 	} from './lines.js';
 	import { keepPlot, type LinePlot } from './plot.js';
@@ -93,6 +96,7 @@
 		y = {},
 		range = $bindable(null),
 		colors = seriesColors(),
+		fill = false,
 		label,
 		class: className
 	}: TimeChartProps = $props();
@@ -207,6 +211,14 @@
 	const toX = (v: number) => ((v - view.x0) / span) * area.width;
 	const toY = (v: number) =>
 		area.height - ((v - domain[0]) / (domain[1] - domain[0])) * area.height;
+	/** Each line's wash, in the plot's pixels, when `fill` is on. */
+	const washes = $derived(
+		fill
+			? lines.map((l) =>
+					areaPath(l.x, l.y, { ...view, columns: area.width }, toX, toY, area.height)
+				)
+			: []
+	);
 	const nameOf = (k: number) => series[k].label ?? series[k].key;
 	const valueOf = (v: number, number = formatNumber) =>
 		y.format ? y.format(v) : number(v) + (y.unit ? (y.unit === '%' ? '%' : ` ${y.unit}`) : '');
@@ -540,6 +552,22 @@
 				{#each yAxis as t (t.v)}
 					<line x2={area.width} y1={toY(t.v)} y2={toY(t.v)} class="stroke-divider" />
 				{/each}
+				{#if washes.length}
+					<defs>
+						<clipPath id="{id}-plot"><rect width={area.width} height={area.height} /></clipPath>
+						{#each series as s, k (s.key)}
+							<linearGradient id="{id}-wash-{k}" x1="0" y1="0" x2="0" y2="1">
+								<stop offset="0" style:stop-color={colors.of(s.key)} stop-opacity="0.16" />
+								<stop offset="1" style:stop-color={colors.of(s.key)} stop-opacity="0" />
+							</linearGradient>
+						{/each}
+					</defs>
+					<g clip-path="url(#{id}-plot)">
+						{#each washes as d, k (k)}
+							<path {d} fill="url(#{id}-wash-{k})" />
+						{/each}
+					</g>
+				{/if}
 			</g>
 		</svg>
 		<canvas
