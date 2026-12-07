@@ -56,6 +56,7 @@
 	import {
 		formatLogTick,
 		formatNumber,
+		numberFormat,
 		formatTick,
 		formatX,
 		formatXTick,
@@ -162,10 +163,8 @@
 	const toY = (v: number) =>
 		area.height - ((v - domain[0]) / (domain[1] - domain[0])) * area.height;
 	const nameOf = (k: number) => series[k].label ?? series[k].key;
-	const valueOf = (v: number) =>
-		y.format
-			? y.format(v)
-			: formatNumber(v) + (y.unit ? (y.unit === '%' ? '%' : ` ${y.unit}`) : '');
+	const valueOf = (v: number, number = formatNumber) =>
+		y.format ? y.format(v) : number(v) + (y.unit ? (y.unit === '%' ? '%' : ` ${y.unit}`) : '');
 
 	/** What the cursor reads: the rule snapped to the nearest logged x, and each series there. */
 	const cursor = $derived.by(() => {
@@ -174,7 +173,8 @@
 		const x = snapX(series, view.x0 + (pointer / area.width) * span, tol);
 		const readings = readAt(series, x, tol).filter((r) => !y.log || r.y > 0);
 		const { rows, more } = fitRows(readings.length, Math.floor((area.height - CHROME) / ROW));
-		return { x, at: toX(x), readings: readings.slice(0, rows), more };
+		const number = numberFormat(readings.map((r) => r.y));
+		return { x, at: toX(x), readings: readings.slice(0, rows), more, number };
 	});
 
 	const summary = $derived.by(() => {
@@ -468,7 +468,7 @@
 							style:background={colors.of(series[r.series].key)}
 						></span>
 						<span class="min-w-0 flex-1 truncate">{nameOf(r.series)}</span>
-						<span class="font-medium tabular-nums">{valueOf(r.y)}</span>
+						<span class="font-medium tabular-nums">{valueOf(r.y, cursor.number)}</span>
 					</div>
 				{/each}
 				{#if cursor.more}

@@ -5,6 +5,7 @@ import {
 	formatTick,
 	formatX,
 	formatXTick,
+	numberFormat,
 	xTicks,
 	yTicks
 } from './axes.js';
@@ -60,6 +61,17 @@ describe('formatNumber', () => {
 		expect(formatNumber(-Infinity)).toBe('-∞');
 		expect(formatNumber(3e-5)).toBe('3e-5');
 		expect(formatNumber(0)).toBe('0');
+	});
+});
+
+describe('numberFormat', () => {
+	it('writes a column with exponents when any value needs one', () => {
+		const f = numberFormat([2.413e-4, 7.329e-5]);
+		expect([2.413e-4, 7.329e-5, 0.5].map(f)).toEqual(['2.413e-4', '7.329e-5', '0.5']);
+	});
+
+	it('is formatNumber otherwise', () => {
+		expect(numberFormat([0.0003, 2])(0.0003)).toBe('0.0003');
 	});
 });
 

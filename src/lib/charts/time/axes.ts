@@ -83,6 +83,20 @@ export function formatNumber(v: number): string {
 	return dot === -1 ? group(s) : group(s.slice(0, dot)) + s.slice(dot);
 }
 
+/**
+ * A formatter that writes a column of readout values one way: `formatNumber` alone writes
+ * `0.0003` beside `6e-5`, so when any of `values` needs an exponent, every fraction under 0.01
+ * gets one (`3e-4`, `6e-5`).
+ */
+export function numberFormat(values: Iterable<number>): (v: number) => string {
+	for (const v of values) {
+		if (Number.isFinite(v) && v !== 0 && Math.abs(v) < 1e-4)
+			return (x) =>
+				Number.isFinite(x) && x !== 0 && Math.abs(x) < 0.01 ? expo(x, 3) : formatNumber(x);
+	}
+	return formatNumber;
+}
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const pad = (n: number, width = 2) => String(n).padStart(width, '0');
 
