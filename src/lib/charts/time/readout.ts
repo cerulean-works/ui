@@ -3,6 +3,7 @@
  * which reads a hundred runs every frame the cursor moves, so it is a binary search per series
  * and nothing more.
  */
+import { lowerBound } from './lines.js';
 
 /** A series as the readout sees it: x ascending, y with NaN for gaps. */
 export interface ReadSeries {
@@ -58,6 +59,25 @@ export function snapX(series: readonly ReadSeries[], x: number, tol: number): nu
 		if (i < 0) continue;
 		const d = Math.abs(s.x[i] - x);
 		if (d < distance) [best, distance] = [s.x[i], d];
+	}
+	return best;
+}
+
+/**
+ * Where the keyboard cursor goes from `x`: to the first x any series logged at least `by` past
+ * it, or before it for a negative `by`. A `by` of a hundredth of the view moves point by point
+ * through sparse data and a hundredth at a time through dense data. Null when no series has a
+ * point that far.
+ */
+export function stepX(series: readonly ReadSeries[], x: number, by: number): number | null {
+	const to = x + by;
+	let best: number | null = null;
+	for (const s of series) {
+		let i = lowerBound(s.x, to);
+		if (by < 0 && (i === s.x.length || s.x[i] > to)) i--;
+		if (i < 0 || i >= s.x.length) continue;
+		const at = s.x[i];
+		if (best === null || (by > 0 ? at < best : at > best)) best = at;
 	}
 	return best;
 }

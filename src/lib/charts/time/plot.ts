@@ -8,8 +8,6 @@ export interface Frame {
 	x1: number;
 	y0: number;
 	y1: number;
-	/** The x the strips' points are offsets from. */
-	origin: number;
 	/** Device-pixel offsets to draw the lines at, for their width (see `penOffsets`). */
 	pen: readonly [number, number][];
 }
@@ -56,27 +54,126 @@ export class LinePlot {
 		this.#gl.viewport(0, 0, width, height);
 	}
 
-	draw({ x0, x1, y0, y1, origin, pen }: Frame) {
+	draw(frame: Frame) {
 		const gl = this.#gl;
 		gl.clearColor(0, 0, 0, 0);
 		gl.clear(gl.COLOR_BUFFER_BIT);
-		const sx = 2 / (x1 - x0);
-		const sy = 2 / (y1 - y0);
-		const ox = -1 - (x0 - origin) * sx;
-		const oy = -1 - y0 * sy;
-		for (const [dx, dy] of pen) {
+		this.#strips.forEach((s, i) => this.#lines.updateLineTransform(i, ...lineTransform(s, frame)));
+		for (const [dx, dy] of frame.pen) {
 			const offset: [number, number] = [
-				ox + (2 * dx) / gl.drawingBufferWidth,
-				oy + (2 * dy) / gl.drawingBufferHeight
+				(2 * dx) / gl.drawingBufferWidth,
+				(2 * dy) / gl.drawingBufferHeight
 			];
-			this.#lines.setGlobalTransform([sx, sy], offset);
+			this.#lines.setGlobalTransform([1, 1], offset);
 			this.#lines.draw();
 		}
 	}
 
 	/** Frees the GPU's buffers and the context, which browsers allow only a few of at once. */
 	destroy() {
+		if (this.#gl.isContextLost()) return;
 		this.#lines.cleanup();
 		this.#gl.getExtension('WEBGL_lose_context')?.loseContext();
 	}
+}
+
+/** How near the viewport a chart keeps its context, so it has lines as it scrolls in. */
+const NEAR = 200;
+
+/**
+ * Keeps a LinePlot on `canvas` while `root` is on screen or within `NEAR` pixels of it, and
+ * hands each new one to `onplot`: null when it goes, `'unavailable'` when the browser has no
+ * WebGL 2. Browsers keep only so many contexts a page (Chrome 16) and drop the oldest past
+ * that, so a chart scrolled away gives its context back and takes it again on the way back,
+ * and a page of many charts never loses the ones in view. A context the browser drops itself
+ * (a GPU reset, sleep) comes back the same way. Returns the function that stops it and frees
+ * the context.
+ */
+export function keepPlot(
+	canvas: HTMLCanvasElement,
+	root: Element,
+	onplot: (plot: LinePlot | null | 'unavailable') => void
+): () => void {
+	let plot: LinePlot | null = null;
+	let lose: WEBGL_lose_context | null = null;
+	/** The context is lost, and whether this chart gave it back (off screen) or the browser took it. */
+	let lost = false;
+	let released = false;
+	const box = root.getBoundingClientRect();
+	// Read now, not on the observer's first callback, so a chart in view has lines in its
+	// first frame.
+	let near = box.bottom >= -NEAR && box.top <= innerHeight + NEAR;
+
+	const start = () => {
+		try {
+			plot = new LinePlot(canvas);
+		} catch {
+			onplot('unavailable');
+			return;
+		}
+		lose ??= canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context') ?? null;
+		onplot(plot);
+	};
+	const release = () => {
+		released = true;
+		lose?.loseContext();
+	};
+	const reclaim = () => {
+		released = false;
+		lose?.restoreContext();
+	};
+	const onlost = (e: Event) => {
+		// Without this the browser never gives the context back.
+		e.preventDefault();
+		lost = true;
+		plot = null;
+		onplot(null);
+		// Back in view before the loss arrived. Asked after this event, as the browser allows a
+		// restore only once its handlers have returned.
+		if (released && near) setTimeout(reclaim);
+	};
+	const onrestored = () => {
+		lost = false;
+		if (near) start();
+		else release();
+	};
+	canvas.addEventListener('webglcontextlost', onlost);
+	canvas.addEventListener('webglcontextrestored', onrestored);
+	if (near) start();
+
+	const seen = new IntersectionObserver(
+		([entry]) => {
+			near = entry.isIntersecting;
+			if (near && !plot && !lost) start();
+			else if (near && lost && released) reclaim();
+			else if (!near && plot) release();
+		},
+		{ rootMargin: `${NEAR}px` }
+	);
+	seen.observe(root);
+	return () => {
+		seen.disconnect();
+		canvas.removeEventListener('webglcontextlost', onlost);
+		canvas.removeEventListener('webglcontextrestored', onrestored);
+		plot?.destroy();
+		plot = null;
+	};
+}
+
+/**
+ * The scale and offset that take a strip's points to clip space (-1 to 1) for `frame`. The
+ * offset, the strip's place in the view, is worked out here in 64-bit floats; the GPU only
+ * scales the points' small offsets from the strip's first x and adds it, so a line is where
+ * the axis says to well under a pixel even at the deepest zoom.
+ */
+export function lineTransform(
+	strip: { x0: number },
+	{ x0, x1, y0, y1 }: Frame
+): [scale: [number, number], offset: [number, number]] {
+	const sx = 2 / (x1 - x0);
+	const sy = 2 / (y1 - y0);
+	return [
+		[sx, sy],
+		[-1 + (strip.x0 - x0) * sx, -1 - y0 * sy]
+	];
 }

@@ -41,6 +41,7 @@ export default defineConfig({
 					include: [
 						'bits-ui',
 						'clsx',
+						'esm-env',
 						'svelte-sonner',
 						'tailwind-merge',
 						'tailwind-variants',

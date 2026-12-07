@@ -4,47 +4,47 @@
  * the view.
  */
 
-/** One unbroken run of a series' points, as webgl-plot takes it: x, y interleaved. */
+/**
+ * One unbroken run of a series' points, as webgl-plot takes it: x, y interleaved, x as offsets
+ * from the strip's own first x, `x0`. The GPU works in 32-bit floats, which keep offsets from
+ * a nearby x exact where an epoch millisecond or a step past 16 million would round.
+ */
 export interface Strip {
 	/** Index of the series in the chart's list, for its colour. */
 	series: number;
 	/** Which copy of the series it is part of (see `layersOf`). */
 	level: number;
 	points: Float32Array;
-	/** Its first and last x, as offsets from the origin. */
+	/** Its first and last x; the points' x are offsets from `x0`. */
 	x0: number;
 	x1: number;
 }
 
-/** Where strips start, which copy they are and how long they may be. */
+/** Which series strips belong to, which copy they are and how long they may be. */
 export interface StripOptions {
 	series: number;
 	level?: number;
-	/** The x the points are offsets from. */
-	origin: number;
 	/** Most points a strip holds; a longer run is cut into pieces that share their ends. */
 	chunk?: number;
 }
 
 /**
- * The strips of one series: its points split at every non-finite y (a gap), with x taken from
- * `origin` so 32-bit floats keep it exact (steps to 16 million, milliseconds to 4.6 hours past
- * the first point, and to a small fraction of a pixel beyond). A point alone between gaps
- * draws no line and is left out; the readout still reads it.
+ * The strips of one series: its points split at every non-finite y (a gap). A point alone
+ * between gaps draws no line and is left out; the readout still reads it.
  */
 export function stripsOf(
 	x: ArrayLike<number>,
 	y: ArrayLike<number>,
-	{ series, level = 0, origin, chunk = Infinity }: StripOptions
+	{ series, level = 0, chunk = Infinity }: StripOptions
 ): Strip[] {
 	const strips: Strip[] = [];
 	const cut = (from: number, to: number) => {
 		const points = new Float32Array((to - from) * 2);
 		for (let j = from; j < to; j++) {
-			points[(j - from) * 2] = x[j] - origin;
+			points[(j - from) * 2] = x[j] - x[from];
 			points[(j - from) * 2 + 1] = y[j];
 		}
-		strips.push({ series, level, points, x0: points[0], x1: points[points.length - 2] });
+		strips.push({ series, level, points, x0: x[from], x1: x[to - 1] });
 	};
 	const n = Math.min(x.length, y.length);
 	let start = 0;
@@ -96,15 +96,14 @@ export function layersOf(
 	x: ArrayLike<number>,
 	y: ArrayLike<number>,
 	series: number,
-	origin: number,
 	{ x0, x1, columns, levels }: { x0: number; x1: number; columns: number; levels: number }
 ): Strip[] {
 	const strips: Strip[] = [];
 	for (let level = 0; level < levels; level++) {
 		const t = thin(x, y, x0, x1, columns * 4 ** level);
-		strips.push(...stripsOf(t.x, t.y, { series, level, origin }));
+		strips.push(...stripsOf(t.x, t.y, { series, level }));
 	}
-	strips.push(...stripsOf(x, y, { series, level: levels, origin, chunk: CHUNK }));
+	strips.push(...stripsOf(x, y, { series, level: levels, chunk: CHUNK }));
 	return strips;
 }
 
@@ -189,6 +188,12 @@ export function lowerBound(xs: ArrayLike<number>, x: number): number {
 		else hi = mid;
 	}
 	return lo;
+}
+
+/** Index of the first x smaller than the one before it; -1 when `x` never goes back. */
+export function firstDescent(x: ArrayLike<number>): number {
+	for (let i = 1; i < x.length; i++) if (x[i] < x[i - 1]) return i;
+	return -1;
 }
 
 /** Points per block of `Extents`: a query reads at most two partial blocks and the rest whole. */

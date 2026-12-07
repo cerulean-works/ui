@@ -17,6 +17,9 @@ importers:
       clsx:
         specifier: ^2.1.1
         version: 2.1.1
+      esm-env:
+        specifier: ^1.2.2
+        version: 1.2.2
       svelte-sonner:
         specifier: ^1.1.0
         version: 1.2.3(svelte@5.60.2(@typescript-eslint/types@8.74.0))

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fitRows, nearestIndex, pointAt, readAt, readoutSide, snapX } from './readout.js';
+import { fitRows, nearestIndex, pointAt, readAt, readoutSide, snapX, stepX } from './readout.js';
 
 describe('nearestIndex', () => {
 	const xs = [0, 10, 20, 30];
@@ -48,6 +48,29 @@ describe('snapX', () => {
 
 	it('stays put where nothing reads', () => {
 		expect(snapX([{ x: [0, 10], y: [1, 2] }], 500, 1)).toBe(500);
+	});
+});
+
+describe('stepX', () => {
+	const a = { x: [0, 10, 20, 30], y: [1, 1, 1, 1] };
+	const b = { x: [5, 25], y: [1, 1] };
+
+	it('moves to the next point any series logged, either way', () => {
+		expect(stepX([a, b], 10, 1)).toBe(20);
+		expect(stepX([a, b], 0, 1)).toBe(5);
+		expect(stepX([a, b], 20, -1)).toBe(10);
+		expect(stepX([a, b], 25, -1)).toBe(20);
+	});
+
+	it('skips points closer than `by` in dense data', () => {
+		expect(stepX([a, b], 0, 12)).toBe(20);
+		expect(stepX([a, b], 30, -12)).toBe(10);
+	});
+
+	it('is null past the last point', () => {
+		expect(stepX([a, b], 30, 1)).toBeNull();
+		expect(stepX([a, b], 0, -1)).toBeNull();
+		expect(stepX([], 0, 1)).toBeNull();
 	});
 });
 

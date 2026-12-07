@@ -11,8 +11,9 @@ export interface XRange {
 }
 
 /**
- * How far in a chart zooms: to a ten-thousandth of its data's span. The GPU places points in
- * 32-bit floats, which past this would draw lines a pixel off where the axis says they are.
+ * How far in a chart zooms: to a ten-thousandth of its data's span, a few points of a run of
+ * a quarter million steps. Deep enough to read single points; the lines stay where the axis
+ * says at any zoom (see `lineTransform`).
  */
 export const MAX_ZOOM = 1e4;
 

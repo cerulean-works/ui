@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	CHUNK,
 	Extents,
+	firstDescent,
 	layersOf,
 	levelCount,
 	levelFor,
@@ -12,25 +13,24 @@ import {
 } from './lines.js';
 
 describe('stripsOf', () => {
-	it('splits at gaps and takes x from the origin', () => {
+	it("splits at gaps and takes x from each strip's first x", () => {
 		const strips = stripsOf([100, 101, 102, 103, 104, 105], [1, 2, NaN, 4, 5, 6], {
-			series: 3,
-			origin: 100
+			series: 3
 		});
 		expect(strips.map((s) => s.series)).toEqual([3, 3]);
 		expect(Array.from(strips[0].points)).toEqual([0, 1, 1, 2]);
-		expect(Array.from(strips[1].points)).toEqual([3, 4, 4, 5, 5, 6]);
-		expect([strips[1].x0, strips[1].x1]).toEqual([3, 5]);
+		expect(Array.from(strips[1].points)).toEqual([0, 4, 1, 5, 2, 6]);
+		expect([strips[1].x0, strips[1].x1]).toEqual([103, 105]);
 	});
 
 	it('leaves out points alone between gaps, and infinities', () => {
-		expect(stripsOf([0, 1, 2, 3], [NaN, 1, Infinity, 2], { series: 0, origin: 0 })).toEqual([]);
-		expect(stripsOf([], [], { series: 0, origin: 0 })).toEqual([]);
+		expect(stripsOf([0, 1, 2, 3], [NaN, 1, Infinity, 2], { series: 0 })).toEqual([]);
+		expect(stripsOf([], [], { series: 0 })).toEqual([]);
 	});
 
 	it('keeps epoch milliseconds exact as offsets', () => {
 		const t = Date.UTC(2026, 11, 7);
-		const [strip] = stripsOf([t, t + 1, t + 7_200_000], [0, 0, 0], { series: 0, origin: t });
+		const [strip] = stripsOf([t, t + 1, t + 7_200_000], [0, 0, 0], { series: 0 });
 		expect(Array.from(strip.points.filter((_, i) => i % 2 === 0))).toEqual([0, 1, 7_200_000]);
 	});
 });
@@ -38,7 +38,7 @@ describe('stripsOf', () => {
 describe('stripsOf in chunks', () => {
 	it('cuts long runs into pieces that share their ends, so the line stays joined', () => {
 		const x = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
-		const strips = stripsOf(x, x, { series: 0, origin: 0, chunk: 4 });
+		const strips = stripsOf(x, x, { series: 0, chunk: 4 });
 		expect(strips.map((s) => [s.x0, s.x1])).toEqual([
 			[0, 3],
 			[3, 6],
@@ -68,7 +68,7 @@ describe('levels', () => {
 	it('layers a series as its copies, then its points in chunks', () => {
 		const n = 50_000;
 		const x = Float64Array.from({ length: n }, (_, i) => i);
-		const strips = layersOf(x, x, 0, 0, { x0: 0, x1: n - 1, columns: 100, levels: 2 });
+		const strips = layersOf(x, x, 0, { x0: 0, x1: n - 1, columns: 100, levels: 2 });
 		const by = (level: number) => strips.filter((s) => s.level === level);
 		expect(by(0)).toHaveLength(1);
 		expect(by(0)[0].points.length / 2).toBeLessThanOrEqual(400);
@@ -119,6 +119,14 @@ describe('lowerBound', () => {
 		expect(lowerBound([0, 10, 20], 11)).toBe(2);
 		expect(lowerBound([0, 10, 20], 99)).toBe(3);
 		expect(lowerBound([], 0)).toBe(0);
+	});
+});
+
+describe('firstDescent', () => {
+	it('finds where x goes back, as when a resumed run logs steps again', () => {
+		expect(firstDescent([0, 1, 2, 5000, 4000, 4001])).toBe(4);
+		expect(firstDescent([0, 1, 1, 2])).toBe(-1);
+		expect(firstDescent([])).toBe(-1);
 	});
 });
 
