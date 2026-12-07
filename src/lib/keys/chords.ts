@@ -77,7 +77,7 @@ export function formatKeys(keys: string): string {
 }
 
 /** Whether this is a Mac (or an iPad), where ⌘ is the Command key. Read on the client only. */
-const onMac = (): boolean =>
+export const onMac = (): boolean =>
 	typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 
 /**

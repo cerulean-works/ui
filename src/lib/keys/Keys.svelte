@@ -20,9 +20,17 @@
 </script>
 
 <script lang="ts">
+	import { onMount } from 'svelte';
+	import { onMac } from './chords.js';
 	let { keys, size = 'sm', class: className }: KeysProps = $props();
 
-	const steps = $derived(keySteps(keys));
+	// ⌘ and ⌃ are Ctrl off a Mac, as the keys themselves are (`matchesChord`). Read after
+	// mounting, so the server's ⌘ and the first client render agree.
+	let mac = $state(true);
+	onMount(() => (mac = onMac()));
+	const steps = $derived(
+		keySteps(keys).map((k) => (!mac && (k === '⌘' || k === '⌃') ? 'Ctrl' : k))
+	);
 </script>
 
 <!--
