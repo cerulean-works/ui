@@ -201,7 +201,7 @@ export class Keymap {
 }
 
 /** The list with each id kept once, its latest entry in its first entry's place. */
-function latest<T extends { id: string }>(list: T[]): T[] {
+export function latest<T extends { id: string }>(list: T[]): T[] {
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- a local, never rendered
 	const byId = new Map<string, T>();
 	for (const item of list) byId.set(item.id, item);

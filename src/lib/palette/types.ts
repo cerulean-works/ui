@@ -83,7 +83,7 @@ export interface Level {
 
 /** What an app or a page adds to the palette's top level. */
 export interface PaletteSource {
-	/** Registering a source with the id of one already there replaces it. */
+	/** A source registered with the id of one already there stands in for it until removed. */
 	id: string;
 	/** Its rows, read live from state; `query` is what's typed. */
 	items?: (query: string) => CommandItem[];

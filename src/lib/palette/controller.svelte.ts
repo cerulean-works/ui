@@ -1,5 +1,5 @@
 import { createContext, untrack } from 'svelte';
-import type { Keymap } from '../keys/keymap.svelte.js';
+import { latest, type Keymap } from '../keys/keymap.svelte.js';
 import { LruCache } from './lru.js';
 import { enterDefault, searchScore } from './search.js';
 import type {
@@ -80,7 +80,10 @@ export class PaletteController {
 	#loaded = $state.raw<CommandItem[]>([]);
 	/** Each searching source's last answer, narrowed here while the next is on its way. */
 	#found = $state.raw<Record<string, CommandItem[]>>({});
+	/** Every source registered, in order; a later one with the same id stands in for it. */
 	#sources = $state.raw<PaletteSource[]>([]);
+	/** The sources in use: each id once, its latest. */
+	readonly #inUse = $derived(latest(this.#sources));
 	/** The key of the row the cursor was put on; one not (yet) listed is held until it is. Null
 	 * until the cursor moves after each search: it sits on `enterDefault`'s row. */
 	#active = $state<string | null>(null);
@@ -275,10 +278,14 @@ export class PaletteController {
 		else this.show();
 	}
 
-	/** Adds rows to the top level; the function returned takes them away. */
+	/**
+	 * Adds rows to the top level; the function returned takes them away. One with the id of a
+	 * source already there stands in for it until it is taken away (a page's Recent for the
+	 * app's), and the one before comes back.
+	 */
 	source(source: PaletteSource): () => void {
 		// Untracked: called from an effect, which must not rerun on the list it adds to.
-		untrack(() => (this.#sources = [...this.#sources.filter((s) => s.id !== source.id), source]));
+		untrack(() => (this.#sources = [...this.#sources, source]));
 		return () => {
 			untrack(() => (this.#sources = this.#sources.filter((s) => s !== source)));
 		};
@@ -529,7 +536,7 @@ export class PaletteController {
 	/** The app's sources, the keymap's places first. */
 	#allSources(): PaletteSource[] {
 		const keymap = this.#keymap;
-		if (!keymap) return this.#sources;
+		if (!keymap) return this.#inUse;
 		const places: PaletteSource = {
 			id: 'keymap:places',
 			items: () =>
@@ -543,7 +550,7 @@ export class PaletteController {
 					shortcut: p.id
 				}))
 		};
-		return [places, ...this.#sources];
+		return [places, ...this.#inUse];
 	}
 
 	/**
@@ -641,7 +648,7 @@ export class PaletteController {
 	#syncSearch() {
 		this.#stopSearch();
 		const q = this.#query.trim();
-		const sources = this.#sources.filter((s) => s.search);
+		const sources = this.#inUse.filter((s) => s.search);
 		if (this.level || !q || !sources.length) return;
 		let missed = false;
 		for (const source of sources) {

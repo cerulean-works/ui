@@ -473,6 +473,17 @@ describe('rows', () => {
 		expect(names(palette)).toEqual(['Go to']);
 	});
 
+	it("stands a page's source in for the app's with its id, until the page goes", () => {
+		const palette = new PaletteController({ navigate: vi.fn() });
+		palette.source({ id: 'recent', items: () => [item('app-recent', 'Recent')] });
+		palette.source({ id: 'other', items: () => [item('other', 'Other')] });
+		const stop = palette.source({ id: 'recent', items: () => [item('page-recent', 'Recent')] });
+		palette.show();
+		expect(labels(palette)).toEqual(['page-recent', 'other']);
+		stop();
+		expect(labels(palette)).toEqual(['app-recent', 'other']);
+	});
+
 	it('searches elsewhere after a rest, and shows only what matches what is typed', async () => {
 		const search = vi.fn(async (q: string) => [item(`${q}-node`, 'Nodes')]);
 		const palette = new PaletteController({ navigate: vi.fn() });
