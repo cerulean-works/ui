@@ -61,10 +61,9 @@ describe('hint', () => {
 		const { node } = button('Copy', 'Copy  ⌘ C');
 		await userEvent.keyboard('{Tab}');
 		expect(document.activeElement).toBe(node);
-		expect(tip.owner).toBe(node);
+		await expect.poll(() => tip.owner).toBe(node);
 		await userEvent.keyboard('{Escape}');
-		await Promise.resolve();
-		expect(tip.owner).toBeNull();
+		await expect.poll(() => tip.owner).toBeNull();
 		expect(document.activeElement).toBe(node);
 	});
 });

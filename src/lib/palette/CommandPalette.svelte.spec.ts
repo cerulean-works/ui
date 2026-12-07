@@ -38,8 +38,10 @@ function flock() {
 		searched: true,
 		async load(query) {
 			const runs = (await answer(query)).filter(([, name]) => name.includes(query));
+			// As Flock: it searches the runs, and the groups are matched by name.
+			const groups = 'seeds'.includes(query.toLowerCase()) ? ['Seeds'] : [];
 			return [
-				{ id: 'seeds', label: 'Seeds', group: 'Groups', color: '#36f' },
+				...groups.map((name) => ({ id: name, label: name, group: 'Groups', color: '#36f' })),
 				...runs.map(([id, name]): CommandItem => ({
 					id,
 					label: name,

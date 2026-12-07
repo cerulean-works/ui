@@ -66,7 +66,8 @@ export interface Level {
 	 * when `signal` aborts (the level was left).
 	 */
 	load?: (query: string, signal: AbortSignal) => Promise<CommandItem[]>;
-	/** `load` searches what's typed itself (a server search): asked again, 80ms after typing. */
+	/** `load` searches what's typed itself (a server search): asked again, 80ms after typing.
+	 * Its answer is shown whole, so it returns only rows matching the query. */
 	searched?: boolean;
 	/** Rows read live from state (a filter's values follow each tick), instead of loaded. */
 	items?: (query: string) => CommandItem[];
@@ -87,7 +88,8 @@ export interface PaletteSource {
 	id: string;
 	/** Its rows, read live from state; `query` is what's typed. */
 	items?: (query: string) => CommandItem[];
-	/** Searches elsewhere as something is typed (a server search), 80ms after typing. */
+	/** Searches elsewhere as something is typed (a server search), 80ms after typing. Its
+	 * answer is shown whole, so it returns only rows matching the query. */
 	search?: (query: string, signal: AbortSignal) => Promise<CommandItem[]>;
 	/** Where its rows sit with nothing typed: lower first (default 0, then as registered). */
 	order?: number;

@@ -59,8 +59,15 @@ function flock(options: PaletteOptions = {}) {
 		searched: true,
 		async load(query, signal) {
 			const runs = await answer(query, signal);
+			// As Flock: it searches the runs, and the groups are matched by name.
+			const groups = 'seeds'.includes(query.toLowerCase()) ? ['Seeds'] : [];
 			return [
-				{ id: '4', label: 'Seeds', group: 'Groups', href: '/acme/bert/groups/4' },
+				...groups.map((name) => ({
+					id: '4',
+					label: name,
+					group: 'Groups',
+					href: '/acme/bert/groups/4'
+				})),
 				...runs.map(([id, name, job]) => ({
 					id,
 					label: name,
