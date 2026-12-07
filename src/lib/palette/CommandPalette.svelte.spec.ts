@@ -196,6 +196,19 @@ describe('CommandPalette, nesting', () => {
 	});
 });
 
+describe('CommandPalette, for a screen reader', () => {
+	it('says how many rows match, or that none do, outside the list box', async () => {
+		const { palette } = flock();
+		await show(palette);
+		await userEvent.keyboard('run');
+		await expect.element(page.getByRole('status')).toHaveTextContent(/^\d+ found$/);
+		await userEvent.keyboard('zzz');
+		await expect.element(page.getByRole('status')).toHaveTextContent('Nothing matches');
+		await expect.element(page.getByRole('status')).toBeVisible();
+		expect(page.getByRole('listbox').element().textContent?.trim()).toBe('');
+	});
+});
+
 describe('CommandPalette, keys', () => {
 	it('opens with ⌘ K, through the keyboard layer', async () => {
 		flock();
