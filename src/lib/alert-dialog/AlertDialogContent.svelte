@@ -17,8 +17,17 @@
 		ref = $bindable(null),
 		class: className,
 		portalProps,
+		onOpenAutoFocus,
 		...rest
 	}: AlertDialogContentProps = $props();
+
+	// Cancel takes focus on open, unless the caller's own handler moved it elsewhere.
+	function focusCancel(event: Event) {
+		onOpenAutoFocus?.(event);
+		if (event.defaultPrevented) return;
+		event.preventDefault();
+		ref?.querySelector<HTMLElement>('[data-alert-dialog-cancel]')?.focus();
+	}
 </script>
 
 <!--
@@ -50,6 +59,7 @@
 		bind:ref
 		data-slot="alert-dialog-content"
 		class={cn(dialogContentClass, className)}
+		onOpenAutoFocus={focusCancel}
 		{...rest}
 	/>
 </AlertDialogPrimitive.Portal>
