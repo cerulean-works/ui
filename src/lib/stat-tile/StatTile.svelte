@@ -80,7 +80,7 @@
 	```
 -->
 <svelte:element
-	this={href ? 'a' : 'section'}
+	this={href ? 'a' : 'div'}
 	{href}
 	data-slot="stat-tile"
 	data-tone={tone}
@@ -89,8 +89,11 @@
 		href && 'transition-colors hover:bg-muted',
 		className
 	)}
-	aria-label={title}
+	role={href ? undefined : 'group'}
+	aria-label={href ? undefined : title}
 >
+	<!-- A link is named by its content, so its title leads it there (for screen readers only). -->
+	{#if href}<span class="sr-only">{title}:</span>{/if}
 	{#if failed}
 		<p class="flex h-8.5 items-center gap-2 text-body text-muted-foreground">
 			<span class="size-1.5 flex-none rounded-full bg-state-failed" aria-hidden="true"></span>
@@ -113,7 +116,9 @@
 				<span
 					class="ml-auto flex flex-none items-center gap-0.5 self-center text-small text-muted-foreground tabular-nums"
 				>
-					<Icon name={falling ? 'arrow-down' : 'arrow-up'} size="xs" />{delta.replace(/^[+−-]/, '')}
+					<Icon name={falling ? 'arrow-down' : 'arrow-up'} size="xs" /><span class="sr-only">
+						{falling ? 'down' : 'up'}
+					</span>{delta.replace(/^[+−-]/, '')}
 				</span>
 			{/if}
 		</p>
@@ -129,6 +134,7 @@
 			aria-valuemin={0}
 			aria-valuemax={1}
 			aria-valuenow={share}
+			aria-valuetext="{Math.round(share * 100)}%"
 		>
 			<div class={['h-full rounded-full', BAR[tone]]} style:width="{share * 100}%"></div>
 		</div>
