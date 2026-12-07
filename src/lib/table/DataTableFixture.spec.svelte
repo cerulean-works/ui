@@ -34,7 +34,8 @@
 </script>
 
 <button type="button">Before</button>
-<!-- svelte-ignore a11y_no_noninteractive_tabindex -- a stand-in for a bits-ui tab panel -->
+<!-- A stand-in for a bits-ui tab panel, which is focusable. -->
+<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <div tabindex={inPanel ? 0 : undefined} role={inPanel ? 'tabpanel' : undefined}>
 	<DataTable
 		class="w-[600px]"
