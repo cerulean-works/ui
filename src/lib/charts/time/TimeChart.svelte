@@ -127,17 +127,21 @@
 	let unavailable = $state(false);
 
 	/**
-	 * Each series' y as drawn and its extents, kept while its array is the same one: a new
-	 * `series` array with the same arrays in it (a poll where one run moved) redoes only the
-	 * runs that changed. On a log axis y is log10, with gaps where values are not positive.
+	 * Each series' y as drawn and its extents, kept while its array is the same one at the same
+	 * length: a new `series` array with the same arrays in it (a poll where one run moved) redoes
+	 * only the runs that changed, and an array appended to in place is read again. On a log axis
+	 * y is log10, with gaps where values are not positive.
 	 */
-	const drawn = new WeakMap<object, { log: boolean; y: ArrayLike<number>; extents: Extents }>();
+	const drawn = new WeakMap<
+		object,
+		{ log: boolean; length: number; y: ArrayLike<number>; extents: Extents }
+	>();
 	const lines = $derived(
 		series.map((s) => {
 			let d = drawn.get(s.y);
-			if (d?.log !== !!y.log) {
+			if (d?.log !== !!y.log || d.length !== s.y.length) {
 				const ys = y.log ? Float32Array.from(s.y, (v) => (v > 0 ? Math.log10(v) : NaN)) : s.y;
-				d = { log: !!y.log, y: ys, extents: new Extents(ys) };
+				d = { log: !!y.log, length: s.y.length, y: ys, extents: new Extents(ys) };
 				drawn.set(s.y, d);
 			}
 			return { x: s.x, y: d.y, extents: d.extents };
@@ -417,6 +421,8 @@
 					bounds
 				)
 			: panBy(view, (dx / area.width) * span, bounds);
+		// Nothing to move (a sideways wheel at full view): the page or the browser takes it.
+		if (next.x0 === view.x0 && next.x1 === view.x1) return;
 		e.preventDefault();
 		show(next);
 	}
