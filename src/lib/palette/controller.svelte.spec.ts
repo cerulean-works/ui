@@ -4,6 +4,10 @@ import { Keymap } from '../keys/keymap.svelte.js';
 import { PaletteController, REST_MS, type PaletteOptions } from './controller.svelte.js';
 import type { CommandItem, Level } from './types.js';
 
+// The test page may not have the window's focus; the palette reads it when its field blurs.
+beforeEach(() => void vi.spyOn(document, 'hasFocus').mockReturnValue(true));
+afterEach(() => vi.restoreAllMocks());
+
 /** A key pressed in the palette's field; `caret` places the field's cursor. */
 function press(
 	palette: PaletteController,
@@ -812,6 +816,19 @@ describe('inline', () => {
 		palette.fold();
 		expect(palette.level).toBeNull();
 		expect(palette.visible).toBe(false);
+	});
+
+	it('keeps its search when the field blurs because the window lost focus', () => {
+		const palette = new PaletteController({ navigate: vi.fn(), variant: 'inline' });
+		palette.source({
+			id: 'a',
+			items: () => [{ id: 'h', label: 'Home', group: 'Go to', href: '/' }]
+		});
+		palette.peek();
+		palette.query = 'run-12';
+		vi.mocked(document.hasFocus).mockReturnValue(false);
+		palette.fold();
+		expect(palette.query).toBe('run-12');
 	});
 });
 

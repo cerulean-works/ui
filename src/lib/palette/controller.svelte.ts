@@ -367,6 +367,8 @@ export class PaletteController {
 	/** Inline: focus left the field and the list; it folds away and starts over, so no level or
 	 * search is left floating over the page (reads in flight are aborted). */
 	fold = () => {
+		// The window losing focus (a switch to another app) blurs the field too: keep the search.
+		if (typeof document !== 'undefined' && !document.hasFocus()) return;
 		if (this.variant === 'inline') this.#reset();
 	};
 
