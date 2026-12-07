@@ -4,3 +4,10 @@ export { default as Meter, type MeterProps } from './Meter.svelte';
 export { default as Spark, type SparkProps } from './Spark.svelte';
 export type { MeterState } from './meter.js';
 export { SERIES_OTHER, SERIES_SLOTS, seriesColors, type SeriesColors } from './series.js';
+export {
+	default as TimeChart,
+	type TimeChartProps,
+	type TimeChartRange,
+	type TimeChartSeries,
+	type TimeChartY
+} from './time/TimeChart.svelte';

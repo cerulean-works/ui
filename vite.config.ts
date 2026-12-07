@@ -44,7 +44,8 @@ export default defineConfig({
 						'svelte-sonner',
 						'tailwind-merge',
 						'tailwind-variants',
-						'vitest-browser-svelte'
+						'vitest-browser-svelte',
+						'webgl-plot'
 					]
 				}
 			},
