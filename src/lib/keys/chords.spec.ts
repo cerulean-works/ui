@@ -55,11 +55,14 @@ describe('formatKeys', () => {
 describe('matchesChord', () => {
 	const [cmdK] = parseKeys('⌘ K');
 
-	it('takes ⌘ or Ctrl for ⌘', () => {
-		expect(matchesChord(press('k', { metaKey: true }), cmdK)).toBe(true);
-		expect(matchesChord(press('k', { ctrlKey: true }), cmdK)).toBe(true);
-		expect(matchesChord(press('k'), cmdK)).toBe(false);
-		expect(matchesChord(press('K', { metaKey: true }), cmdK)).toBe(true);
+	it('takes ⌘ for ⌘ on a Mac, leaving Ctrl to the system there, and Ctrl elsewhere', () => {
+		expect(matchesChord(press('k', { metaKey: true }), cmdK, true)).toBe(true);
+		expect(matchesChord(press('K', { metaKey: true }), cmdK, true)).toBe(true);
+		expect(matchesChord(press('k', { ctrlKey: true }), cmdK, true)).toBe(false);
+		expect(matchesChord(press('k', { ctrlKey: true }), cmdK, false)).toBe(true);
+		expect(matchesChord(press('k', { metaKey: true }), cmdK, false)).toBe(false);
+		expect(matchesChord(press('k'), cmdK, true)).toBe(false);
+		expect(matchesChord(press('k'), cmdK, false)).toBe(false);
 	});
 
 	it('refuses a modifier the chord does not ask for', () => {
@@ -73,8 +76,10 @@ describe('matchesChord', () => {
 
 	it('holds ⌃ to Ctrl alone', () => {
 		const [ctrlX] = parseKeys('⌃ X');
-		expect(matchesChord(press('x', { ctrlKey: true }), ctrlX)).toBe(true);
-		expect(matchesChord(press('x', { metaKey: true }), ctrlX)).toBe(false);
+		for (const mac of [true, false]) {
+			expect(matchesChord(press('x', { ctrlKey: true }), ctrlX, mac)).toBe(true);
+			expect(matchesChord(press('x', { metaKey: true }), ctrlX, mac)).toBe(false);
+		}
 	});
 
 	it('lets a symbol say for itself whether shift is held', () => {

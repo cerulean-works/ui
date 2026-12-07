@@ -76,11 +76,19 @@ export function formatKeys(keys: string): string {
 		.join(' ');
 }
 
-/** Whether a press is the chord. */
-export function matchesChord(press: KeyPress, chord: Chord): boolean {
-	if (chord.mod ? !(press.metaKey || press.ctrlKey) : press.metaKey) return false;
-	if (!chord.mod && press.ctrlKey !== chord.ctrl) return false;
-	if (press.altKey !== chord.alt) return false;
+/** Whether this is a Mac (or an iPad), where ⌘ is the Command key. Read on the client only. */
+const onMac = (): boolean =>
+	typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+
+/**
+ * Whether a press is the chord. ⌘ is the Command key on a Mac (Ctrl there stays the system's:
+ * ⌃ K deletes to the line's end) and Ctrl elsewhere, where ⌃ is Ctrl too.
+ */
+export function matchesChord(press: KeyPress, chord: Chord, mac = onMac()): boolean {
+	const held = mac
+		? press.metaKey === chord.mod && press.ctrlKey === chord.ctrl
+		: !press.metaKey && press.ctrlKey === (chord.mod || chord.ctrl);
+	if (!held || press.altKey !== chord.alt) return false;
 	const letter = /^[a-z]$/.test(chord.key);
 	// Shift is part of a letter or named key; a symbol (`?`, `[`) already says whether it's held.
 	if ((letter || chord.key.length > 1 || chord.shift) && press.shiftKey !== chord.shift)

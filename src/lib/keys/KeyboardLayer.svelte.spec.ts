@@ -35,11 +35,14 @@ describe('KeyboardLayer', () => {
 		expect(navigate).toHaveBeenCalledWith('/acme/runs');
 	});
 
-	it('opens the palette with ⌘ K or Ctrl+K, and the sheet with ?', () => {
+	it('opens the palette with ⌘ K (Ctrl+K off a Mac), and the sheet with ?', () => {
 		const { onpalette, onsheet } = layer();
-		press('k', window, { metaKey: true });
-		press('k', window, { ctrlKey: true });
-		expect(onpalette).toHaveBeenCalledTimes(2);
+		const mac = /Mac/.test(navigator.platform);
+		press('k', window, mac ? { metaKey: true } : { ctrlKey: true });
+		expect(onpalette).toHaveBeenCalledOnce();
+		// On a Mac, Ctrl+K is the text fields' own (delete to the line's end).
+		press('k', window, mac ? { ctrlKey: true } : { metaKey: true });
+		expect(onpalette).toHaveBeenCalledOnce();
 		press('?', window, { shiftKey: true });
 		expect(onsheet).toHaveBeenCalledOnce();
 	});
@@ -63,7 +66,7 @@ describe('KeyboardLayer', () => {
 		press('r', input);
 		expect(newRun).not.toHaveBeenCalled();
 		expect(navigate).not.toHaveBeenCalled();
-		press('k', input, { metaKey: true });
+		press('k', input, /Mac/.test(navigator.platform) ? { metaKey: true } : { ctrlKey: true });
 		expect(onpalette).toHaveBeenCalledOnce();
 	});
 
