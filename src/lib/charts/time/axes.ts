@@ -101,10 +101,11 @@ function local(t: number) {
 /**
  * An x tick, `step` apart from the next. Times read `14:30` (`14:30:15` for ticks seconds
  * apart, `15.250` under a second), and the date (`Dec 07`) at midnight and for ticks days
- * apart; steps read `1,200`, then `250k` from 10,000.
+ * apart; steps read `1,200`, and `250k` from 10,000 or when ticks are thousands apart.
  */
 export function formatXTick(kind: XKind, v: number, step: number): string {
-	if (kind === 'step') return Math.abs(v) >= 1e4 ? si(v, 3) : group(String(Math.round(v)));
+	if (kind === 'step')
+		return Math.abs(v) >= 1e4 || step >= 1000 ? si(v, 3) : group(String(Math.round(v)));
 	const t = local(v);
 	if (step >= DAY || t.midnight) return t.day;
 	if (step < SECOND) return `${t.seconds}.${t.ms}`;

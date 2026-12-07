@@ -1,23 +1,79 @@
 import { describe, expect, it } from 'vitest';
-import { Extents, lowerBound, penOffsets, stripsOf, thin } from './lines.js';
+import {
+	CHUNK,
+	Extents,
+	layersOf,
+	levelCount,
+	levelFor,
+	lowerBound,
+	penOffsets,
+	stripsOf,
+	thin
+} from './lines.js';
 
 describe('stripsOf', () => {
 	it('splits at gaps and takes x from the origin', () => {
-		const strips = stripsOf([100, 101, 102, 103, 104, 105], [1, 2, NaN, 4, 5, 6], 3, 100);
+		const strips = stripsOf([100, 101, 102, 103, 104, 105], [1, 2, NaN, 4, 5, 6], {
+			series: 3,
+			origin: 100
+		});
 		expect(strips.map((s) => s.series)).toEqual([3, 3]);
 		expect(Array.from(strips[0].points)).toEqual([0, 1, 1, 2]);
 		expect(Array.from(strips[1].points)).toEqual([3, 4, 4, 5, 5, 6]);
+		expect([strips[1].x0, strips[1].x1]).toEqual([3, 5]);
 	});
 
 	it('leaves out points alone between gaps, and infinities', () => {
-		expect(stripsOf([0, 1, 2, 3], [NaN, 1, Infinity, 2], 0, 0)).toEqual([]);
-		expect(stripsOf([], [], 0, 0)).toEqual([]);
+		expect(stripsOf([0, 1, 2, 3], [NaN, 1, Infinity, 2], { series: 0, origin: 0 })).toEqual([]);
+		expect(stripsOf([], [], { series: 0, origin: 0 })).toEqual([]);
 	});
 
 	it('keeps epoch milliseconds exact as offsets', () => {
 		const t = Date.UTC(2026, 11, 7);
-		const [strip] = stripsOf([t, t + 1, t + 7_200_000], [0, 0, 0], 0, t);
+		const [strip] = stripsOf([t, t + 1, t + 7_200_000], [0, 0, 0], { series: 0, origin: t });
 		expect(Array.from(strip.points.filter((_, i) => i % 2 === 0))).toEqual([0, 1, 7_200_000]);
+	});
+});
+
+describe('stripsOf in chunks', () => {
+	it('cuts long runs into pieces that share their ends, so the line stays joined', () => {
+		const x = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+		const strips = stripsOf(x, x, { series: 0, origin: 0, chunk: 4 });
+		expect(strips.map((s) => [s.x0, s.x1])).toEqual([
+			[0, 3],
+			[3, 6],
+			[6, 9]
+		]);
+	});
+});
+
+describe('levels', () => {
+	it('makes thinned copies only while they are under half the points', () => {
+		expect(levelCount(240, 2400)).toBe(0);
+		expect(levelCount(250_000, 2400)).toBe(2);
+	});
+
+	it('picks the coarsest copy no wider than a device pixel, then the points', () => {
+		// Copies made for a 2400-pixel plot, two of them.
+		const at = (span: number, width = 2400) => levelFor(1000, span, width, 2400, 2);
+		expect(at(1000)).toBe(0);
+		expect(at(500)).toBe(1);
+		expect(at(250)).toBe(1);
+		expect(at(100)).toBe(2);
+		expect(at(1)).toBe(2);
+		// A plot resized twice as wide needs a copy four times finer at the same view.
+		expect(at(1000, 4800)).toBe(1);
+	});
+
+	it('layers a series as its copies, then its points in chunks', () => {
+		const n = 50_000;
+		const x = Float64Array.from({ length: n }, (_, i) => i);
+		const strips = layersOf(x, x, 0, 0, { x0: 0, x1: n - 1, columns: 100, levels: 2 });
+		const by = (level: number) => strips.filter((s) => s.level === level);
+		expect(by(0)).toHaveLength(1);
+		expect(by(0)[0].points.length / 2).toBeLessThanOrEqual(400);
+		expect(by(1)[0].points.length / 2).toBeLessThanOrEqual(1600);
+		expect(by(2)).toHaveLength(Math.ceil((n - 1) / (CHUNK - 1)));
 	});
 });
 

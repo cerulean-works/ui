@@ -80,6 +80,8 @@ describe('formatXTick', () => {
 	it('writes steps grouped, and short past ten thousand', () => {
 		expect(formatXTick('step', 1200, 200)).toBe('1,200');
 		expect(formatXTick('step', 250_000, 50_000)).toBe('250k');
+		// One axis reads one way: 5k beside 10k, not 5,000.
+		expect(formatXTick('step', 5000, 5000)).toBe('5k');
 	});
 });
 

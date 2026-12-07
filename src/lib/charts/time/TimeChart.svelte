@@ -63,7 +63,16 @@
 		yTicks
 	} from './axes.js';
 	import { resolveColors, type Rgba } from './colors.js';
-	import { Extents, lowerBound, penOffsets, stripsOf, thin } from './lines.js';
+	import {
+		Extents,
+		layersOf,
+		levelCount,
+		levelFor,
+		lowerBound,
+		penOffsets,
+		stripsOf,
+		thin
+	} from './lines.js';
 	import { LinePlot } from './plot.js';
 	import { fitRows, readAt, readoutSide, snapX } from './readout.js';
 	import { clampRange, extentOf, panBy, rangeOf, yDomain, zoomAt } from './view.js';
@@ -190,70 +199,83 @@
 		);
 	});
 
-	/** What the GPU holds: whose lines, from which x, in which colours, and if thinned, how. */
+	/**
+	 * What the GPU holds: whose lines, from which x and in which colours, and their copies:
+	 * `levels` thinned ones made for `columns` device pixels, then the points. `partial` while
+	 * only the coarsest copy is up.
+	 */
 	let plot: LinePlot | null = null;
 	let held: {
 		lines: typeof lines;
 		origin: number;
 		palette: Rgba[];
-		/** Device-pixel columns the lines were thinned to for the whole range; 0 when whole. */
-		thinned: number;
+		columns: number;
+		levels: number;
+		partial: boolean;
 	} | null = null;
 
+	/** Every copy of every line (see `layersOf`), or only the coarsest. */
+	const layers = (origin: number, columns: number, levels: number, coarsest = false) =>
+		lines.flatMap((l, k) => {
+			if (!coarsest) return layersOf(l.x, l.y, k, origin, { ...bounds, columns, levels });
+			const t = thin(l.x, l.y, bounds.x0, bounds.x1, columns);
+			return stripsOf(t.x, t.y, { series: k, origin });
+		});
+
 	/**
-	 * Puts the lines on the GPU when they changed. A first view of a large series (over four
-	 * points a pixel column) goes up thinned to the points that light the same pixels, and the
-	 * whole series follows when the browser is idle, or at once when the view moves first.
+	 * Puts the lines on the GPU when they changed. A large series also goes up as thinned
+	 * copies for wide views, which light the pixels every point would from four points a pixel
+	 * column. A first view of all of it needs only the coarsest copy: the rest follows when the
+	 * browser is idle, or at once when the view needs it first.
 	 */
-	function upload(columns: number) {
+	function upload(columns: number, level: () => number) {
 		if (!plot) return;
-		const whole = () => lines.flatMap((l, k) => stripsOf(l.x, l.y, k, bounds.x0));
 		if (held?.lines !== lines) {
-			const points = lines.reduce((n, l) => n + l.y.length, 0);
-			const dense = range === null && points > columns * 4 * lines.length;
-			const strips = dense
-				? lines.flatMap((l, k) => {
-						const t = thin(l.x, l.y, bounds.x0, bounds.x1, columns);
-						return stripsOf(t.x, t.y, k, bounds.x0);
-					})
-				: whole();
-			plot.setStrips(strips, palette);
-			held = { lines, origin: bounds.x0, palette, thinned: dense ? columns : 0 };
-			if (dense) whenIdle(lines);
-		} else if (held.thinned && (range !== null || held.thinned !== columns)) {
-			plot.setStrips(whole(), palette);
-			held = { ...held, palette, thinned: 0 };
-		} else if (held.palette !== palette) {
+			const levels = levelCount(Math.max(...lines.map((l) => l.y.length)), columns);
+			const partial = levels > 0 && range === null;
+			plot.setStrips(layers(bounds.x0, columns, levels, partial), palette);
+			held = { lines, origin: bounds.x0, palette, columns, levels, partial };
+			if (partial) whenIdle(lines);
+		}
+		if (held.partial && level() > 0) complete();
+		if (held.palette !== palette) {
 			plot.setColors(palette);
 			held = { ...held, palette };
 		}
 	}
 
+	function complete() {
+		if (!plot || !held?.partial) return;
+		plot.setStrips(layers(held.origin, held.columns, held.levels), held.palette);
+		held = { ...held, partial: false };
+	}
+
 	function whenIdle(those: typeof lines) {
-		const upgrade = () => {
-			if (!plot || held?.lines !== those || !held.thinned) return;
-			plot.setStrips(
-				those.flatMap((l, k) => stripsOf(l.x, l.y, k, held!.origin)),
-				held.palette
-			);
-			held = { ...held, thinned: 0 };
+		const later = () => {
+			if (held?.lines !== those || !held.partial) return;
+			complete();
 			render();
 		};
-		if ('requestIdleCallback' in window) requestIdleCallback(upgrade, { timeout: 1000 });
-		else setTimeout(upgrade, 100);
+		if ('requestIdleCallback' in window) requestIdleCallback(later, { timeout: 1000 });
+		else setTimeout(later, 100);
 	}
 
 	function render() {
 		if (!plot || !area.width || !area.height) return;
 		const width = Math.round(area.width * size.dpr);
 		plot.resize(width, Math.round(area.height * size.dpr));
-		upload(width);
+		const level = () => levelFor(bounds.x1 - bounds.x0, span, width, held!.columns, held!.levels);
+		upload(width, level);
+		const { origin, partial } = held!;
+		const shown = partial ? 0 : level();
+		const [x0, x1] = [view.x0 - origin, view.x1 - origin];
+		plot.show((s) => s.level === shown && s.x1 >= x0 && s.x0 <= x1);
 		plot.draw({
 			x0: view.x0,
 			x1: view.x1,
 			y0: domain[0],
 			y1: domain[1],
-			origin: held!.origin,
+			origin,
 			pen: penOffsets(size.dpr)
 		});
 	}

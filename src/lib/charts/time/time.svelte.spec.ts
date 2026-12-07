@@ -9,6 +9,8 @@ import TimeChart from './TimeChart.svelte';
 describe('toRgba', () => {
 	it('reads any colour the browser paints', () => {
 		expect(toRgba('#2a78d6')).toEqual([42 / 255, 120 / 255, 214 / 255, 1]);
+		expect(toRgba('rgb(42, 120, 214)')).toEqual([42 / 255, 120 / 255, 214 / 255, 1]);
+		expect(toRgba('rgba(255, 0, 0, 0.25)')).toEqual([1, 0, 0, 0.25]);
 		expect(toRgba('oklch(1 0 0)')).toEqual([1, 1, 1, 1]);
 		expect(toRgba('rgb(0 0 0 / 50%)')[3]).toBeCloseTo(0.5, 1);
 	});

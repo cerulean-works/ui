@@ -1,42 +1,110 @@
 /**
- * Series turned into what the GPU draws: unbroken strips of points, thinned for a first draw
- * of the whole range, and the y extremes of any index range for fitting y to the view.
+ * Series turned into what the GPU draws: unbroken strips of points, with thinned copies for
+ * views too wide to show every point, and the y extremes of any index range for fitting y to
+ * the view.
  */
 
 /** One unbroken run of a series' points, as webgl-plot takes it: x, y interleaved. */
 export interface Strip {
 	/** Index of the series in the chart's list, for its colour. */
 	series: number;
+	/** Which copy of the series it is part of (see `layersOf`). */
+	level: number;
 	points: Float32Array;
+	/** Its first and last x, as offsets from the origin. */
+	x0: number;
+	x1: number;
+}
+
+/** Where strips start, which copy they are and how long they may be. */
+export interface StripOptions {
+	series: number;
+	level?: number;
+	/** The x the points are offsets from. */
+	origin: number;
+	/** Most points a strip holds; a longer run is cut into pieces that share their ends. */
+	chunk?: number;
 }
 
 /**
  * The strips of one series: its points split at every non-finite y (a gap), with x taken from
  * `origin` so 32-bit floats keep it exact (steps to 16 million, milliseconds to 4.6 hours past
- * the first point, and to the millisecond's fraction of a pixel beyond). A point alone between
- * gaps draws no line and is left out; the readout still reads it.
+ * the first point, and to a small fraction of a pixel beyond). A point alone between gaps
+ * draws no line and is left out; the readout still reads it.
  */
 export function stripsOf(
 	x: ArrayLike<number>,
 	y: ArrayLike<number>,
-	series: number,
-	origin: number
+	{ series, level = 0, origin, chunk = Infinity }: StripOptions
 ): Strip[] {
 	const strips: Strip[] = [];
+	const cut = (from: number, to: number) => {
+		const points = new Float32Array((to - from) * 2);
+		for (let j = from; j < to; j++) {
+			points[(j - from) * 2] = x[j] - origin;
+			points[(j - from) * 2 + 1] = y[j];
+		}
+		strips.push({ series, level, points, x0: points[0], x1: points[points.length - 2] });
+	};
 	const n = Math.min(x.length, y.length);
 	let start = 0;
 	for (let i = 0; i <= n; i++) {
 		if (i < n && Number.isFinite(y[i])) continue;
-		if (i - start > 1) {
-			const points = new Float32Array((i - start) * 2);
-			for (let j = start; j < i; j++) {
-				points[(j - start) * 2] = x[j] - origin;
-				points[(j - start) * 2 + 1] = y[j];
-			}
-			strips.push({ series, points });
-		}
+		for (let from = start; i - from > 1; from += chunk - 1) cut(from, Math.min(i, from + chunk));
 		start = i + 1;
 	}
+	return strips;
+}
+
+/** Points per strip of a series drawn whole: a zoomed-in frame draws only the strips in view. */
+export const CHUNK = 4096;
+
+/**
+ * How many thinned copies a series of `n` points gets for a plot `columns` device pixels wide:
+ * copy `j` keeps the M4 points (see `thin`) of `columns * 4^j` columns over the whole range,
+ * and is worth having while that is under half the series.
+ */
+export function levelCount(n: number, columns: number): number {
+	let j = 0;
+	while (4 * columns * 4 ** j < n / 2) j++;
+	return j;
+}
+
+/**
+ * Which copy draws a view `span` wide of data `full` wide, in a plot `width` device pixels
+ * wide, of copies made for `columns`: the coarsest whose columns are no wider than a device
+ * pixel, so it lights the pixels every point would. `levels`, the points themselves, when no
+ * copy is that fine.
+ */
+export function levelFor(
+	full: number,
+	span: number,
+	width: number,
+	columns: number,
+	levels: number
+): number {
+	const finer = (full * width) / (span * columns);
+	const j = finer <= 1 ? 0 : Math.ceil(Math.log(finer) / Math.log(4) - 1e-9);
+	return Math.min(j, levels);
+}
+
+/**
+ * Every copy of a series the GPU holds: `levels` thinned copies of the range `x0` to `x1` for
+ * `columns` and four times finer each, then the points themselves in strips of `CHUNK`.
+ */
+export function layersOf(
+	x: ArrayLike<number>,
+	y: ArrayLike<number>,
+	series: number,
+	origin: number,
+	{ x0, x1, columns, levels }: { x0: number; x1: number; columns: number; levels: number }
+): Strip[] {
+	const strips: Strip[] = [];
+	for (let level = 0; level < levels; level++) {
+		const t = thin(x, y, x0, x1, columns * 4 ** level);
+		strips.push(...stripsOf(t.x, t.y, { series, level, origin }));
+	}
+	strips.push(...stripsOf(x, y, { series, level: levels, origin, chunk: CHUNK }));
 	return strips;
 }
 

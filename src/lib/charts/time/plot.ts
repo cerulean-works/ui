@@ -42,6 +42,11 @@ export class LinePlot {
 		this.#strips.forEach((s, i) => this.#lines.updateLineColor(i, colors[s.series]));
 	}
 
+	/** Draws only the strips `shown` keeps, as the copy for the view and the pieces in it. */
+	show(shown: (strip: Strip) => boolean) {
+		this.#strips.forEach((s, i) => this.#lines.setLineEnabled(i, shown(s)));
+	}
+
 	/** Sizes the drawing buffer, in device pixels. */
 	resize(width: number, height: number) {
 		const canvas = this.#gl.canvas;
