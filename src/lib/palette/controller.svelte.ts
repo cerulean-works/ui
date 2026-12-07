@@ -324,7 +324,8 @@ export class PaletteController {
 	 * The field's keys. ↑ ↓ move the cursor; Enter chooses (ticks, in a checklist; applies, in an
 	 * input level); Tab and → (at the field's end) go into the row's level; Backspace (on an empty
 	 * field) and ← (at its start) go up; Escape clears what's typed, then goes up, then closes;
-	 * ⌃ X removes the row's value. True (and the default prevented) when the key was taken.
+	 * ⌃ X removes the row's value (text selected in the field is cut instead). True (and the
+	 * default prevented) when the key was taken.
 	 */
 	keydown = (event: KeyboardEvent): boolean => {
 		const handled = this.#key(event);
@@ -435,7 +436,10 @@ export class PaletteController {
 			: this.#query === '';
 		const level = this.level;
 
-		if (event.ctrlKey && !event.metaKey && key.toLowerCase() === 'x') return this.#remove();
+		// Ctrl+X on text selected in the field cuts it (Windows, Linux): the row's value stays.
+		const selected = !!caret && caret.selectionStart !== caret.selectionEnd;
+		if (event.ctrlKey && !event.metaKey && key.toLowerCase() === 'x' && !selected)
+			return this.#remove();
 		if (level?.input) {
 			if (key === 'Tab' && level.input.ops.length > 1) {
 				this.#op = (this.#op + 1) % level.input.ops.length;

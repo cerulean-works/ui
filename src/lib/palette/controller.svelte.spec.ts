@@ -555,6 +555,23 @@ describe('rows', () => {
 		expect(active(palette)).toBe('c');
 	});
 
+	it('leaves ⌃ X to cut text selected in the field', () => {
+		const remove = vi.fn();
+		const palette = new PaletteController({ navigate: vi.fn() });
+		palette.source({ id: 'f', items: () => [item('status', 'Filters', { remove })] });
+		palette.show();
+		palette.query = 'status';
+		const event = new KeyboardEvent('keydown', { key: 'x', ctrlKey: true, cancelable: true });
+		const field = document.createElement('input');
+		field.value = 'status';
+		field.setSelectionRange(0, 6);
+		Object.defineProperty(event, 'target', { value: field });
+		expect(palette.keydown(event)).toBe(false);
+		expect(remove).not.toHaveBeenCalled();
+		expect(press(palette, 'x', { ctrlKey: true, caret: 6 })).toBe(true);
+		expect(remove).toHaveBeenCalledOnce();
+	});
+
 	it('names what Enter and the other key do to the row', () => {
 		const palette = new PaletteController({ navigate: vi.fn() });
 		palette.source({
