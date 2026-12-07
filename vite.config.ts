@@ -9,7 +9,11 @@ export default defineConfig({
 	plugins: [
 		tailwindcss(),
 		sveltekit({
-			compilerOptions: { runes: true },
+			compilerOptions: {
+				// Runes for this repo's files; dependencies keep their own mode.
+				runes: ({ filename }) =>
+					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
+			},
 			// The gallery builds to static pages; the package itself is built by svelte-package.
 			adapter: adapter({ fallback: '404.html' })
 		})
@@ -31,6 +35,17 @@ export default defineConfig({
 						instances: [{ browser: 'chromium', headless: true }]
 					},
 					include: ['src/**/*.svelte.{test,spec}.{js,ts}']
+				},
+				// Bundled up front: found mid-run, Vite reloads the page and fails the file it was in.
+				optimizeDeps: {
+					include: [
+						'bits-ui',
+						'clsx',
+						'svelte-sonner',
+						'tailwind-merge',
+						'tailwind-variants',
+						'vitest-browser-svelte'
+					]
 				}
 			},
 			{
