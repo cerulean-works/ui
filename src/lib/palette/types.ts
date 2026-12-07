@@ -104,6 +104,8 @@ export interface PaletteRow {
 	item: CommandItem;
 	/** Keys to draw at its end, from its `shortcut` or `keys`. */
 	keys?: string;
+	/** Found by its source for exactly what's typed (a server search): a sure match. */
+	answered?: boolean;
 }
 
 /** A heading and its rows. */

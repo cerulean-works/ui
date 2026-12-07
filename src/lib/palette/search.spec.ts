@@ -101,6 +101,9 @@ describe('enterDefault', () => {
 		expect(enterDefault('bnak', [bank, create])).toBe(create);
 		expect(enterDefault('bnak', [bank])).toBe(bank);
 		expect(enterDefault('gpu2', [row('gpu-node-2'), create])).toBe(create);
+		// A server's answer for exactly what's typed is sure, though its label doesn't spell it.
+		const found = { ...row('imagenet-1k'), answered: true };
+		expect(enterDefault('ds-1234', [found, create])).toBe(found);
 	});
 
 	it('skips rows that cannot be chosen', () => {

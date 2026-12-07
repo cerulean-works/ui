@@ -794,6 +794,25 @@ describe('inline', () => {
 		expect(press(palette, 'Tab')).toBe(true);
 		expect(palette.level?.label).toBe('bert');
 	});
+
+	it('opens nothing on Tab from a peek, and folds away whole when focus leaves', () => {
+		const palette = new PaletteController({ navigate: vi.fn(), variant: 'inline' });
+		const bert = () => ({ id: 'b', label: 'bert' });
+		palette.source({
+			id: 'a',
+			items: () => [{ id: 'b', label: 'bert', group: 'Projects', level: bert }]
+		});
+		palette.peek();
+		expect(press(palette, 'Tab')).toBe(false);
+		expect(palette.level).toBeNull();
+
+		palette.query = 'bert';
+		press(palette, 'Tab');
+		expect(palette.level?.label).toBe('bert');
+		palette.fold();
+		expect(palette.level).toBeNull();
+		expect(palette.visible).toBe(false);
+	});
 });
 
 // ---- Keys -------------------------------------------------------------------------------

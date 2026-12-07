@@ -201,9 +201,9 @@ export class PaletteController {
 	readonly activeRow: PaletteRow | null = $derived.by(() => {
 		const held = this.rows.find((r) => r.key === this.#active && !r.item.disabled);
 		if (held) return held;
-		const items = this.rows.map((r) => r.item);
-		const best = enterDefault(this.#query, items);
-		return best ? this.rows[items.indexOf(best)] : null;
+		const choices = this.rows.map((r) => ({ ...r.item, answered: r.answered }));
+		const best = enterDefault(this.#query, choices);
+		return best ? this.rows[choices.indexOf(best)] : null;
 	});
 	/** Its key, for `aria-activedescendant` and the row's highlight. */
 	readonly activeKey = $derived(this.activeRow?.key ?? null);
@@ -364,10 +364,10 @@ export class PaletteController {
 		if (this.variant === 'inline') this.#peek = true;
 	};
 
-	/** Inline: focus left the field and the list; the list folds away. */
+	/** Inline: focus left the field and the list; it folds away and starts over, so no level or
+	 * search is left floating over the page (reads in flight are aborted). */
 	fold = () => {
-		this.#peek = false;
-		this.#expanded = false;
+		if (this.variant === 'inline') this.#reset();
 	};
 
 	// ---- Moving between levels -----------------------------------------------------------
@@ -481,7 +481,9 @@ export class PaletteController {
 		}
 		if ((key === 'Tab' && !event.shiftKey) || (key === 'ArrowRight' && atEnd)) {
 			if (!this.visible) return false;
-			// In the dialog, Tab stays whether or not the row opens; inline, it goes on to the page.
+			// In the dialog, Tab stays whether or not the row opens. Inline, it goes on to the page,
+			// and opens nothing from a peek: the list is only being glanced at.
+			if (this.variant === 'inline' && this.peeking) return false;
 			return this.enter() || (key === 'Tab' && this.variant === 'dialog');
 		}
 		const backspace = key === 'Backspace' && !this.#query && !event.repeat;
@@ -609,12 +611,12 @@ export class PaletteController {
 			const name = group[0].item.group;
 			// eslint-disable-next-line svelte/prefer-svelte-reactivity -- a local, never rendered
 			const seen = new Map<string, number>();
-			const rows = group.map(({ item }): PaletteRow => {
+			const rows = group.map(({ item, answered }): PaletteRow => {
 				const base = `${name}/${item.id}`;
 				const n = seen.get(base) ?? 0;
 				seen.set(base, n + 1);
 				const keys = item.keys ?? (item.shortcut ? this.#keymap?.lookup(item.shortcut) : undefined);
-				return { key: n ? `${base}#${n}` : base, item, keys };
+				return { key: n ? `${base}#${n}` : base, item, keys, answered };
 			});
 			const cap = this.#perSection;
 			return { name, rows: rows.slice(0, cap), more: Math.max(0, rows.length - cap) };

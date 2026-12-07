@@ -119,6 +119,8 @@ export interface Choice {
 	disabled?: boolean;
 	/** Makes what was typed. */
 	create?: boolean;
+	/** Found by a search for exactly what's typed: a sure match, spelled out or not. */
+	answered?: boolean;
 }
 
 /**
@@ -131,6 +133,7 @@ export function enterDefault<T extends Choice>(search: string, rows: readonly T[
 	const open = rows.filter((row) => !row.disabled);
 	const best = open.find((row) => !row.create);
 	const create = open.find((row) => row.create);
-	if (best && (!create || spelledIn(search, best.label, best.keywords))) return best;
+	const sure = best && (best.answered || spelledIn(search, best.label, best.keywords));
+	if (best && (!create || sure)) return best;
 	return create ?? null;
 }
