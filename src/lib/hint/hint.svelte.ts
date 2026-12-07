@@ -47,7 +47,8 @@ function show(owner: Element, text: string, x: number, y: number, below = false)
 	tip.owner = owner;
 }
 
-function hide(owner: Element) {
+/** Hides the owner's hint, if it is showing. */
+export function hide(owner: Element) {
 	clearTimeout(timer);
 	if (tip.owner !== owner) return;
 	// A microtask later: an element being removed blurs, and may be torn down inside an update,
@@ -124,6 +125,30 @@ export function cellHints(node: HTMLElement) {
 	};
 }
 
+/** A hint's text as it is drawn and read. */
+export interface HintParts {
+	label: string;
+	/** Keys drawn as keycaps: what follows two spaces on the first line (`'Search  ⌘ K'`). */
+	keys: string;
+	/** The lines under the first, when it has keys. */
+	more: string;
+}
+
+/** Reads a hint's text: a first line ending in two spaces and short keys has them drawn apart. */
+export function hintParts(text: string): HintParts {
+	const [line, ...rest] = text.split('\n');
+	const plain = { label: text, keys: '', more: '' };
+	const at = line.lastIndexOf('  ');
+	if (at < 0) return plain;
+	const keys = line
+		.slice(at + 2)
+		.trim()
+		.split(/\s+/);
+	// Only short keys: a description with two spaces in it stays text.
+	if (keys.length > 3 || keys.some((k) => k.length > 4)) return plain;
+	return { label: line.slice(0, at), keys: keys.join(' '), more: rest.join('\n') };
+}
+
 /** A hover hint of `text`; none when it's empty. */
 export function hint(text: string | null | undefined): Attachment<HTMLElement | SVGElement> {
 	return (node) => {
@@ -131,13 +156,21 @@ export function hint(text: string | null | undefined): Attachment<HTMLElement | 
 		const label = text;
 		const DELAY = node.matches(CONTROL) ? CONTROL_DELAY : INFO_DELAY;
 		// Screen readers get the text too: as the element's name when it has none of its own (an
-		// icon button), else as a description beside it.
-		const named =
-			node.hasAttribute('aria-label') ||
-			node.hasAttribute('aria-labelledby') ||
-			!!node.textContent?.trim();
-		const attr = named ? 'aria-description' : 'aria-label';
-		if (!node.hasAttribute(attr)) node.setAttribute(attr, label);
+		// icon button), and as a description of what its name doesn't already say ("Close" names
+		// the button; "Esc" describes it), so nothing is read twice.
+		const parts = hintParts(text);
+		const flat = (words: string) => words.replace(/\s+/g, ' ').trim().toLowerCase();
+		const labelled = node.hasAttribute('aria-labelledby');
+		const name = labelled ? '' : (node.getAttribute('aria-label') ?? node.textContent ?? '');
+		const added: Record<string, string> = {};
+		if (!labelled && !name.trim()) added['aria-label'] = parts.label;
+		const said = flat(added['aria-label'] ?? name) === flat(parts.label);
+		const description = said ? [parts.keys, parts.more].filter(Boolean).join(' ') : text;
+		if (description) added['aria-description'] = description;
+		for (const [attr, value] of Object.entries(added)) {
+			if (node.hasAttribute(attr)) delete added[attr];
+			else node.setAttribute(attr, value);
+		}
 
 		const { enter, move } = pointerHint(node, () => label, DELAY);
 		const leave = () => hide(node);
@@ -160,7 +193,8 @@ export function hint(text: string | null | undefined): Attachment<HTMLElement | 
 			node.removeEventListener('pointerdown', leave);
 			node.removeEventListener('focus', focus);
 			node.removeEventListener('blur', leave);
-			if (node.getAttribute(attr) === label) node.removeAttribute(attr);
+			for (const [attr, value] of Object.entries(added))
+				if (node.getAttribute(attr) === value) node.removeAttribute(attr);
 			hide(node);
 		};
 	};

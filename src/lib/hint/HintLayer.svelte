@@ -1,26 +1,17 @@
 <script lang="ts">
 	import Keys from '../keys/Keys.svelte';
-	import { tip } from './hint.svelte.js';
+	import { hide, hintParts, tip } from './hint.svelte.js';
 
 	let width = $state(0);
 	let height = $state(0);
 	let innerWidth = $state(0);
 
-	// "Label  Keys": what follows two spaces on the first line is a shortcut, drawn as keycaps;
-	// further lines go under it, muted.
-	const parts = $derived.by(() => {
-		const [line, ...rest] = tip.text.split('\n');
-		const plain = { label: tip.text, keys: '', more: '' };
-		const at = line.lastIndexOf('  ');
-		if (at < 0) return plain;
-		const keys = line
-			.slice(at + 2)
-			.trim()
-			.split(/\s+/);
-		// Only short keys: a description with two spaces in it stays text.
-		if (keys.length > 3 || keys.some((k) => k.length > 4)) return plain;
-		return { label: line.slice(0, at), keys: keys.join(' '), more: rest.join('\n') };
-	});
+	const parts = $derived(hintParts(tip.text));
+
+	/** Escape hides the hint without moving focus or the pointer; the key still does its own. */
+	function onkeydown(event: KeyboardEvent) {
+		if (event.key === 'Escape' && tip.owner) hide(tip.owner);
+	}
 
 	// Off the pointer, up and to the right; flipped near the window's right and top edges. Under
 	// a focused element it starts at the element's left edge.
@@ -33,7 +24,7 @@
 	@component
 	Draws the page's one hover hint (`hint()`). Mount it once, in the root layout.
 -->
-<svelte:window bind:innerWidth />
+<svelte:window bind:innerWidth onkeydowncapture={onkeydown} />
 
 {#if tip.owner}
 	<div
