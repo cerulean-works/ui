@@ -61,7 +61,18 @@ interface Frame {
 interface Candidate {
 	item: CommandItem;
 	boost: number;
+	/** Found by its source for exactly what's typed: kept, even matching on what isn't shown
+	 * here (a run's owner, its id). */
+	answered?: boolean;
 }
+
+/** What a level's read or a source's search answered, and the search it was for. */
+interface Answer {
+	query: string;
+	items: CommandItem[];
+}
+
+const NO_ANSWER: Answer = { query: '', items: [] };
 
 export class PaletteController {
 	readonly variant: 'dialog' | 'inline';
@@ -77,9 +88,9 @@ export class PaletteController {
 	#query = $state('');
 	#stack = $state.raw<Frame[]>([]);
 	/** The open level's rows, as last loaded. */
-	#loaded = $state.raw<CommandItem[]>([]);
+	#loaded = $state.raw<Answer>(NO_ANSWER);
 	/** Each searching source's last answer, narrowed here while the next is on its way. */
-	#found = $state.raw<Record<string, CommandItem[]>>({});
+	#found = $state.raw<Record<string, Answer>>({});
 	/** Every source registered, in order; a later one with the same id stands in for it. */
 	#sources = $state.raw<PaletteSource[]>([]);
 	/** The sources in use: each id once, its latest. */
@@ -370,7 +381,7 @@ export class PaletteController {
 		this.#stack = [...this.#stack, { level: next, from: row.key }];
 		this.#direction = 1;
 		this.#op = 0;
-		this.#loaded = [];
+		this.#loaded = NO_ANSWER;
 		this.#query = '';
 		this.#active = null;
 		next.opened?.();
@@ -388,7 +399,7 @@ export class PaletteController {
 		this.#stack = this.#stack.slice(0, -1);
 		this.#direction = -1;
 		this.#op = 0;
-		this.#loaded = [];
+		this.#loaded = NO_ANSWER;
 		this.#query = '';
 		this.level?.refresh?.();
 		this.#active = left.from;
@@ -514,22 +525,28 @@ export class PaletteController {
 				true
 			);
 		}
-		const plain = (items: CommandItem[]) => items.map((item) => ({ item, boost: 1 }));
+		const plain = (items: CommandItem[], answered = false) =>
+			items.map((item) => ({ item, boost: 1, answered }));
 		// A value typed into an input level is not a search.
-		if (level.input) return this.#sectioned(plain(level.items?.(q) ?? this.#loaded));
+		if (level.input) return this.#sectioned(plain(level.items?.(q) ?? this.#loaded.items));
 		if (level.items) return this.#matched(plain(level.items(q)), true);
-		// A searched level comes in its source's order: only narrowed here while the next answer
-		// is on its way, so Enter never takes a row that doesn't match.
-		return this.#matched(plain(this.#loaded), !level.searched);
+		// A searched level comes in its source's order, its answer to what's typed taken whole. An
+		// older answer is narrowed here while the next is on its way, so Enter never takes a row
+		// that doesn't match.
+		const answered = !!level.searched && this.#loaded.query === q;
+		return this.#matched(plain(this.#loaded.items, answered), !level.searched);
 	}
 
 	/** The top level's rows: each source's, in order, with what its search last found. */
 	#rootCandidates(q: string): Candidate[] {
 		const sources = [...this.#allSources()].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 		return sources.flatMap((source) => {
-			const found = q ? (this.#found[source.id] ?? []) : [];
-			const items = [...(source.items?.(q) ?? []), ...found];
-			return items.map((item) => ({ item, boost: source.boost ?? 1 }));
+			const boost = source.boost ?? 1;
+			const found = q ? (this.#found[source.id] ?? NO_ANSWER) : NO_ANSWER;
+			return [
+				...(source.items?.(q) ?? []).map((item) => ({ item, boost })),
+				...found.items.map((item) => ({ item, boost, answered: found.query === q }))
+			];
 		});
 	}
 
@@ -554,9 +571,9 @@ export class PaletteController {
 	}
 
 	/**
-	 * The rows matching what's typed, scored by `searchScore`: best first and the sections by
-	 * their best when `sort`, else in the order given. Create rows show only while something is
-	 * typed, last in their section; a section of only Create rows comes last.
+	 * The rows matching what's typed, scored by `searchScore` (or answered for it), best first
+	 * and the sections by their best when `sort`, else in the order given. Create rows show only
+	 * while something is typed, last in their section; a section of only Create rows comes last.
 	 */
 	#matched(candidates: Candidate[], sort: boolean): PaletteSection[] {
 		const q = this.#query.trim();
@@ -568,16 +585,17 @@ export class PaletteController {
 					? 0
 					: Math.min(1, searchScore(q, c.item.label, c.item.keywords) * c.boost)
 			}))
-			.filter((c) => c.score > 0 || c.item.create);
+			.filter((c) => c.score > 0 || c.answered || c.item.create);
 		const groups = groupBy(scored, (c) => c.item.group).map((rows) => {
 			const found = rows.filter((c) => !c.item.create);
 			if (sort) found.sort((a, b) => b.score - a.score);
 			const best = Math.max(0, ...found.map((c) => c.score));
-			return { best, rows: [...found, ...rows.filter((c) => c.item.create)] };
+			const createOnly = !found.length;
+			return { best, createOnly, rows: [...found, ...rows.filter((c) => c.item.create)] };
 		});
 		// Unsorted, the sections keep their order, but one holding only Create rows still goes last.
 		if (sort) groups.sort((a, b) => b.best - a.best);
-		else groups.sort((a, b) => Number(b.best > 0) - Number(a.best > 0));
+		else groups.sort((a, b) => Number(a.createOnly) - Number(b.createOnly));
 		return this.#sectioned(groups.flatMap((g) => g.rows));
 	}
 
@@ -618,7 +636,7 @@ export class PaletteController {
 		const q = level.searched ? this.#query.trim() : '';
 		const key = `${level.id}?${q}`;
 		const hit = this.#cache.get(key);
-		if (hit) this.#loaded = hit;
+		if (hit) this.#loaded = { query: q, items: hit };
 		this.#levelLoading = !hit;
 		this.#failed = false;
 		const abort = new AbortController();
@@ -628,12 +646,12 @@ export class PaletteController {
 				.then((items) => {
 					if (abort.signal.aborted) return;
 					this.#cache.set(key, items);
-					this.#loaded = items;
+					this.#loaded = { query: q, items };
 					this.#rest();
 				})
 				.catch(() => {
 					if (abort.signal.aborted || hit) return;
-					this.#loaded = [];
+					this.#loaded = NO_ANSWER;
 					this.#failed = true;
 				})
 				.finally(() => {
@@ -653,7 +671,7 @@ export class PaletteController {
 		let missed = false;
 		for (const source of sources) {
 			const hit = this.#cache.get(`search:${source.id}?${q}`);
-			if (hit) this.#found = { ...this.#found, [source.id]: hit };
+			if (hit) this.#found = { ...this.#found, [source.id]: { query: q, items: hit } };
 			else missed = true;
 		}
 		const abort = new AbortController();
@@ -665,7 +683,7 @@ export class PaletteController {
 					source.search!(q, abort.signal).then((items) => {
 						if (abort.signal.aborted) return;
 						this.#cache.set(`search:${source.id}?${q}`, items);
-						this.#found = { ...this.#found, [source.id]: items };
+						this.#found = { ...this.#found, [source.id]: { query: q, items } };
 					})
 				);
 				void Promise.allSettled(reads).then(() => {
@@ -710,7 +728,7 @@ export class PaletteController {
 		this.#levelAbort?.abort();
 		this.#stopSearch();
 		this.#stack = [];
-		this.#loaded = [];
+		this.#loaded = NO_ANSWER;
 		this.#found = {};
 		this.#query = '';
 		this.#active = null;

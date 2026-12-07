@@ -306,6 +306,25 @@ describe('levels', () => {
 		expect(spy.mock.calls[0][0]).toBe('lr-sweep-2');
 	});
 
+	it("keeps a searched level's answer to what's typed whole, matched on what isn't shown", async () => {
+		const level: Level = {
+			id: 'runs',
+			label: 'Runs',
+			searched: true,
+			load: async (q) =>
+				q ? [{ id: 'r7', label: 'lr-sweep-7', detail: 'alice', group: 'Runs', href: '/r7' }] : []
+		};
+		const palette = new PaletteController({ navigate: vi.fn() });
+		palette.show(level);
+		await rest();
+		palette.query = 'alice';
+		await rest();
+		expect(labels(palette)).toEqual(['lr-sweep-7']);
+		// What's typed next narrows the old answer until its own lands.
+		palette.query = 'alice b';
+		expect(labels(palette)).toEqual([]);
+	});
+
 	it('starts the cursor on the row a level was found by', () => {
 		const palette = new PaletteController({ navigate: vi.fn() });
 		palette.source({
@@ -501,6 +520,21 @@ describe('rows', () => {
 		expect(labels(palette)).toEqual([]);
 		palette.query = '';
 		expect(labels(palette)).toEqual([]);
+	});
+
+	it("keeps a search's answer to what's typed whole, under the rows matched here", async () => {
+		const palette = new PaletteController({ navigate: vi.fn() });
+		palette.source({ id: 'places', items: () => [item('alice-notes', 'Runs')] });
+		palette.source({
+			id: 'runs',
+			search: async () => [item('lr-sweep-7', 'Runs', { detail: 'by alice' })]
+		});
+		palette.show();
+		palette.query = 'alice';
+		await rest();
+		expect(labels(palette)).toEqual(['alice-notes', 'lr-sweep-7']);
+		palette.query = 'alice n';
+		expect(labels(palette)).toEqual(['alice-notes']);
 	});
 
 	it('removes the row in the cursor with ⌃ X, the cursor keeping its place', () => {
