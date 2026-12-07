@@ -55,6 +55,11 @@
 	--animate-rise-out: rise-out var(--motion-fast) ease-in forwards;
 	--animate-sheet-in: sheet-in var(--motion-base) var(--motion-ease);
 	--animate-sheet-out: sheet-out var(--motion-fast) ease-in forwards;
+	--animate-arrive: arrive var(--arrive-duration, var(--motion-arrive)) var(--motion-ease)
+		calc(var(--arrive-delay, 0ms) + var(--arrive-i, 0) * 45ms) both;
+	--animate-grow-x: grow-x var(--motion-data) var(--motion-ease-data) var(--grow-delay, 0ms) both;
+	--animate-after-draw: fade-in 600ms ease-out 600ms both;
+	--animate-breathe: breathe 2.4s ease-in-out infinite;
 }
 
 @theme inline {
@@ -63,6 +68,7 @@
 	--font-mono: var(--typeface-code);
 
 	--shadow-popover: var(--elevation-popover);
+	--shadow-glow: var(--elevation-glow);
 	--ease-out: var(--motion-ease);
 
 	--color-background: var(--background);
@@ -172,6 +178,35 @@
 @keyframes sheet-out {
 	to {
 		transform: var(--sheet-from);
+	}
+}
+
+/*
+ * A landing page's arrival: rises `--arrive-from` (default 8px) and fades in. Stagger with
+ * `--arrive-i` (45ms a step); `--arrive-delay` and `--arrive-duration` tune one part.
+ */
+@keyframes arrive {
+	from {
+		opacity: 0;
+		transform: translateY(var(--arrive-from, 8px));
+	}
+}
+/* A bar growing from its left edge to its value: set `origin-left`. */
+@keyframes grow-x {
+	from {
+		transform: scaleX(0);
+	}
+}
+/* A live point's halo, slowly in and out: the one pulse, for something running right now. */
+@keyframes breathe {
+	0%,
+	100% {
+		opacity: 0.2;
+		transform: scale(0.6);
+	}
+	50% {
+		opacity: 1;
+		transform: scale(1);
 	}
 }
 
