@@ -44,30 +44,57 @@ const SI = [
 ];
 
 /** `v` to `digits` significant figures with a k, M, B or T suffix: `250k`, `1.2M`. */
-function si(v: number, digits = 3) {
+function si(v: number, digits: number) {
 	const a = Math.abs(v);
 	for (const u of SI) if (a >= u.v) return `${+(v / u.v).toPrecision(digits)}${u.s}`;
 	return String(+v.toPrecision(digits));
 }
 
-/** Decimals that write ticks `step` apart exactly: 1 for 0.5, 2 for 0.25, at most 6. */
-const tickDecimals = (step: number) =>
-	Math.min(6, String(+step.toPrecision(12)).split('.')[1]?.length ?? 0);
+/** Decimals that write ticks `step` apart exactly: 1 for 0.5, 2 for 0.25, 8 for 5e-8. */
+function tickDecimals(step: number) {
+	const [mantissa, exponent] = (+step.toPrecision(12)).toExponential().split('e');
+	return Math.min(20, Math.max(0, (mantissa.split('.')[1]?.length ?? 0) - Number(exponent)));
+}
 
-/** A y tick: as many decimals as the spacing needs, k and M past 10,000, exponents when tiny. */
+/**
+ * A tick `v` written short with a k, M, B or T suffix and the decimals that keep it apart
+ * from the ticks `step` away: `250k`, `1.25M`, `1.231M`. Null when ticks are under a thousand
+ * apart, or the suffix would need more than three decimals: such ticks read best in full
+ * (`250,150` beside `250,200`, not `250.15k`).
+ */
+function siTick(v: number, step: number): string | null {
+	const unit = SI.find((u) => Math.abs(v) >= u.v);
+	if (!unit) return String(v);
+	const decimals = tickDecimals(step / unit.v);
+	return step < 1000 || decimals > 3 ? null : `${+(v / unit.v).toFixed(decimals)}${unit.s}`;
+}
+
+/** A tick as an exponent, with the mantissa digits that keep it apart from ticks `step` away. */
+const expoTick = (v: number, step: number) =>
+	expo(v, Math.max(0, Math.floor(Math.log10(Math.abs(v))) - Math.floor(Math.log10(step))));
+
+/**
+ * A y tick: as many decimals as the spacing needs, k and M past 10,000, exponents when tiny.
+ * Ticks `step` apart always read apart: `10,002` is `10002`, not `10k`.
+ */
 export function formatTick(v: number, step: number): string {
 	if (v === 0) return '0';
 	const a = Math.abs(v);
-	if (a < 1e-3 || a >= 1e15) return expo(v, 1);
-	if (a >= 1e4) return si(v, 3);
-	return v.toFixed(tickDecimals(step));
+	if (a < 1e-3 || a >= 1e15) return expoTick(v, step);
+	return (a >= 1e4 && siTick(v, step)) || v.toFixed(tickDecimals(step));
 }
 
-/** A tick of a log axis at log10 value `e`: `0.01`, `1`, `100`, `10k`, or `1e-6` past those. */
-export function formatLogTick(e: number): string {
+/**
+ * A tick of a log axis at log10 value `e`, `step` (in log10 units) from the next: `0.01`, `1`,
+ * `100`, `10k`, or `1e-6` past those. Ticks inside one decade get the figures that tell them
+ * apart.
+ */
+export function formatLogTick(e: number, step: number): string {
 	const v = 10 ** e;
 	if (Number.isInteger(e) && (e < -3 || e > 12)) return `1e${e}`;
-	return v < 1e-3 ? expo(v, 1) : v >= 1e4 ? si(v, 2) : String(+v.toPrecision(2));
+	// Ticks `step` apart differ by a factor of 10^step, about 1 + 2.3 step when it is small.
+	const digits = Math.max(2, Math.ceil(1 - Math.log10(step * Math.LN10)));
+	return v < 1e-3 ? expo(v, digits - 1) : v >= 1e4 ? si(v, digits) : String(+v.toPrecision(digits));
 }
 
 /** A value for the readout: four significant figures, grouped, exponents when very small or big. */
@@ -115,11 +142,14 @@ function local(t: number) {
 /**
  * An x tick, `step` apart from the next. Times read `14:30` (`14:30:15` for ticks seconds
  * apart, `15.250` under a second), and the date (`Dec 07`) at midnight and for ticks days
- * apart; steps read `1,200`, and `250k` from 10,000 or when ticks are thousands apart.
+ * apart; steps read `1,200`, and `250k` or `1.2M` from 10,000 or when ticks are thousands
+ * apart, in full (`250,150`) when the short form would not tell neighbouring ticks apart.
  */
 export function formatXTick(kind: XKind, v: number, step: number): string {
-	if (kind === 'step')
-		return Math.abs(v) >= 1e4 || step >= 1000 ? si(v, 3) : group(String(Math.round(v)));
+	if (kind === 'step') {
+		const short = Math.abs(v) >= 1e4 || step >= 1000 ? siTick(v, step) : null;
+		return short ?? group(String(Math.round(v)));
+	}
 	const t = local(v);
 	if (step >= DAY || t.midnight) return t.day;
 	if (step < SECOND) return `${t.seconds}.${t.ms}`;

@@ -139,7 +139,7 @@
 			y.format
 				? y.format(y.log ? 10 ** v : v)
 				: y.log
-					? formatLogTick(v)
+					? formatLogTick(v, ticks.step)
 					: formatTick(v, ticks.step);
 		return ticks.values.map((v) => ({ v, text: text(v) }));
 	});

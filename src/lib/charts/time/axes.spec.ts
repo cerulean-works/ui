@@ -40,12 +40,37 @@ describe('formatTick', () => {
 		expect(formatTick(0.0002, 0.0001)).toBe('2e-4');
 		expect(formatTick(0, 1)).toBe('0');
 	});
+
+	it('writes neighbouring ticks apart however far in the axis is zoomed', () => {
+		for (const [lo, hi] of [
+			[10_000, 10_010],
+			[250_100, 250_400],
+			[1_230_000, 1_236_000],
+			[1.2e9, 1.2e9 + 5000],
+			[0.5, 0.5000004],
+			[1.0e-4, 1.1e-4],
+			[2e15, 2.001e15]
+		]) {
+			const t = yTicks(lo, hi, false, 6);
+			const text = t.values.map((v) => formatTick(v, t.step));
+			expect(new Set(text).size, text.join(' ')).toBe(text.length);
+		}
+		expect(formatTick(10_002, 2)).toBe('10002');
+		expect(formatTick(1_232_000, 1000)).toBe('1.232M');
+		expect(formatTick(1.02e-4, 2e-6)).toBe('1.02e-4');
+	});
 });
 
 describe('formatLogTick', () => {
 	it('writes powers of ten plainly near one and as exponents far from it', () => {
-		expect([-2, 0, 2, 4].map(formatLogTick)).toEqual(['0.01', '1', '100', '10k']);
-		expect(formatLogTick(-6)).toBe('1e-6');
+		expect([-2, 0, 2, 4].map((e) => formatLogTick(e, 1))).toEqual(['0.01', '1', '100', '10k']);
+		expect(formatLogTick(-6, 1)).toBe('1e-6');
+	});
+
+	it('tells ticks inside one decade apart', () => {
+		const t = yTicks(4, 4.05, true, 6);
+		const text = t.values.map((e) => formatLogTick(e, t.step));
+		expect(new Set(text).size, text.join(' ')).toBe(text.length);
 	});
 });
 
@@ -94,6 +119,21 @@ describe('formatXTick', () => {
 		expect(formatXTick('step', 250_000, 50_000)).toBe('250k');
 		// One axis reads one way: 5k beside 10k, not 5,000.
 		expect(formatXTick('step', 5000, 5000)).toBe('5k');
+	});
+
+	it('writes neighbouring step ticks apart however far in the axis is zoomed', () => {
+		expect(formatXTick('step', 250_150, 50)).toBe('250,150');
+		expect(formatXTick('step', 1_250_000, 50_000)).toBe('1.25M');
+		for (const [lo, hi] of [
+			[250_100, 250_400],
+			[1_230_000, 1_236_000],
+			[1_000_000, 1_000_020],
+			[0, 16_000_000]
+		]) {
+			const t = xTicks('step', lo, hi, 8);
+			const text = t.values.map((v) => formatXTick('step', v, t.step));
+			expect(new Set(text).size, text.join(' ')).toBe(text.length);
+		}
 	});
 });
 
