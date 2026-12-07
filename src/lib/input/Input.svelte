@@ -5,7 +5,7 @@
 	/** The look Input and Textarea share: a bordered field, muted while read-only. */
 	export const fieldClass = [
 		'w-full min-w-0 rounded-md border border-input bg-background px-2.5 text-body text-foreground',
-		'transition-colors outline-none placeholder:text-faint',
+		'transition-colors placeholder:text-faint',
 		'read-only:bg-muted read-only:text-muted-foreground focus-visible:read-only:text-foreground',
 		'disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-50',
 		'aria-invalid:border-destructive'

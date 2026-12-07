@@ -31,7 +31,7 @@
 	data-slot="switch"
 	class={cn(
 		'peer group/switch relative inline-flex h-4 w-7 shrink-0 items-center rounded-full p-0.5',
-		'transition-colors outline-none after:absolute after:-inset-1.5',
+		'transition-colors after:absolute after:-inset-1.5',
 		'data-[state=checked]:bg-primary data-[state=unchecked]:bg-faint',
 		'aria-invalid:ring-1 aria-invalid:ring-destructive',
 		'data-disabled:cursor-not-allowed data-disabled:opacity-50',

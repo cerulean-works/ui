@@ -1,8 +1,9 @@
 import { createRawSnippet } from 'svelte';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { describe, expect, it } from 'vitest';
 import Button from './Button.svelte';
+import '../../routes/layout.css';
 
 describe('Button', () => {
 	it('is disabled and busy while pending', async () => {
@@ -26,6 +27,16 @@ describe('Button', () => {
 		const cls = page.getByRole('button', { name: 'Go' }).element().className;
 		expect(cls).toContain('text-primary-foreground');
 		expect(cls).toContain('text-body');
+	});
+
+	it('draws the focus ring on keyboard focus', async () => {
+		render(Button, { children: textSnippet('Export') });
+		const button = page.getByRole('button', { name: 'Export' }).element() as HTMLElement;
+		// Focus after a key press counts as keyboard focus.
+		await userEvent.keyboard('{Shift}');
+		button.focus();
+		expect(button.matches(':focus-visible')).toBe(true);
+		expect(getComputedStyle(button).outlineStyle).toBe('solid');
 	});
 });
 

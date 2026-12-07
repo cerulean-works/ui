@@ -8,7 +8,7 @@
 	export const buttonVariants = tv({
 		base: [
 			'group/button inline-flex shrink-0 items-center justify-center rounded-md border border-transparent',
-			'font-medium whitespace-nowrap select-none outline-none transition-colors',
+			'font-medium whitespace-nowrap select-none transition-colors',
 			'disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50',
 			'aria-invalid:border-destructive [&_svg]:pointer-events-none'
 		],
