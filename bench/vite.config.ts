@@ -1,7 +1,13 @@
 import { fileURLToPath } from 'node:url';
+import { svelte } from '@sveltejs/vite-plugin-svelte';
+import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
 
 const engine = process.env.BENCH_ENGINE;
+// `timechart-own`: TimeChart without what every @cerulean/ui component already brings (the
+// Svelte runtime, clsx and tailwind-merge), which is what adding it to an app costs.
+const own = engine === 'timechart-own';
+const entry = engine?.startsWith('timechart') ? 'timechart.svelte' : engine;
 
 /**
  * The harness alone, built into `node_modules/.bench` (out of the checked and linted tree), without the gallery's SvelteKit and Tailwind plugins. With BENCH_ENGINE set
@@ -13,6 +19,8 @@ export default defineConfig({
 	base: './',
 	logLevel: 'warn',
 	plugins: [
+		tailwindcss(),
+		svelte(),
 		{
 			// The repo's package.json marks only CSS as having side effects; Go's glue is a script
 			// that only sets `globalThis.Go`, so it must be kept.
@@ -28,8 +36,9 @@ export default defineConfig({
 				assetsInlineLimit: 0,
 				target: 'es2022',
 				rollupOptions: {
-					input: fileURLToPath(new URL(`./engines/${engine}.ts`, import.meta.url)),
-					preserveEntrySignatures: 'exports-only'
+					input: fileURLToPath(new URL(`./engines/${entry}.ts`, import.meta.url)),
+					preserveEntrySignatures: 'exports-only',
+					external: own ? /^(svelte|clsx|tailwind-merge|tailwind-variants)(\/|$)/ : undefined
 				}
 			}
 		: {

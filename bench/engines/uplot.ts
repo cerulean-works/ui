@@ -7,7 +7,7 @@ import { COLORS, type Engine } from './types.js';
  * It decimates to min/max per pixel column itself and redraws on the CPU into a 2D canvas.
  */
 export const engine: Engine = {
-	mount(el, data) {
+	mount(el, data, lineWidth) {
 		const chart = new uPlot(
 			{
 				width: el.clientWidth,
@@ -20,7 +20,7 @@ export const engine: Engine = {
 					{},
 					...data.ys.map((_, i) => ({
 						stroke: COLORS[i % COLORS.length],
-						width: 1,
+						width: lineWidth,
 						points: { show: false }
 					}))
 				]

@@ -9,8 +9,11 @@ export interface Chart {
 export interface Engine {
 	/** Loading the engine itself (the Go runtime and its .wasm); timed apart from the draw. */
 	prepare?(): Promise<void>;
-	/** Draws `data` over its whole x range into `el`, which has its final size. */
-	mount(el: HTMLElement, data: Dataset): Chart;
+	/**
+	 * Draws `data` over its whole x range into `el`, which has its final size, with lines
+	 * `lineWidth` CSS pixels wide (engines that cannot widen their lines say so).
+	 */
+	mount(el: HTMLElement, data: Dataset, lineWidth: number): Chart;
 }
 
 /** The light-mode series tokens, as hex for engines that cannot read CSS variables. */

@@ -11,7 +11,9 @@ const rgba = (hex: string): [number, number, number, number] => [
 /**
  * webgl-plot's thin-line plotter: every point is uploaded once to a GPU buffer, and pan and zoom
  * only change two uniforms, so a frame costs no CPU work per point. It draws every vertex every
- * frame (no decimation) as 1-device-pixel GL lines.
+ * frame (no decimation) as 1-device-pixel GL lines: ANGLE caps `lineWidth` at 1, so it cannot
+ * draw `lineWidth`, and at DPR 2 its lines are half a CSS pixel. Kept as the hairline reference;
+ * `webgl-thick` is webgl-plot at the asked width.
  */
 export const engine: Engine = {
 	mount(el, data) {

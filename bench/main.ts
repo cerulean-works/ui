@@ -1,5 +1,5 @@
 /**
- * One measurement per page load: `?engine=uplot|webgl|go&data=<dataset>`. The result lands on
+ * One measurement per page load: `?engine=<engine>&data=<dataset>&width=<CSS px>`. The result lands on
  * `window.benchResult` for `run.mjs` to collect.
  */
 import { dataset, panZoomSteps, type DatasetName } from './data.js';
@@ -11,7 +11,10 @@ export interface BenchResult {
 	points: number;
 	/** ms to load the engine itself (Go: instantiate the .wasm); not part of the first draw. */
 	prepareMs: number;
-	/** ms from handing the data over to the frame after it (mount, then one rAF). */
+	/**
+	 * ms from handing the data over to a painted frame: mount, the next rAF, then the GPU fence
+	 * on the chart's canvas, so the GPU's upload and first draw count too.
+	 */
 	firstDrawMs: number;
 	/** Per pan/zoom step: ms between this step's frame and the next (rAF timestamps). */
 	frameMs: number[];
@@ -22,7 +25,10 @@ export interface BenchResult {
 	 * the GPU does after the script returns is counted too.
 	 */
 	fencedMs: number[];
-	/** The fence alone on the same canvas with nothing new drawn: subtract it from `fencedMs`. */
+	/**
+	 * The fence alone on the same canvas with nothing new drawn. Kept for reference only: it is
+	 * not the fence's cost inside a step, so it is not subtracted from `fencedMs`.
+	 */
 	fenceMs: number;
 	renderer: string;
 }
@@ -36,7 +42,9 @@ declare global {
 const engines: Record<string, () => Promise<{ engine: Engine }>> = {
 	uplot: () => import('./engines/uplot.js'),
 	webgl: () => import('./engines/webgl.js'),
-	go: () => import('./engines/go.js')
+	go: () => import('./engines/go.js'),
+	'webgl-thick': () => import('./engines/webgl-thick.js'),
+	timechart: () => import('./engines/timechart.svelte.js')
 };
 
 const frame = () => new Promise<number>((resolve) => requestAnimationFrame(resolve));
@@ -74,6 +82,7 @@ async function run(): Promise<BenchResult> {
 	const params = new URLSearchParams(location.search);
 	const name = params.get('engine') ?? 'uplot';
 	const which = (params.get('data') ?? 'loss-8x10k') as DatasetName;
+	const lineWidth = Number(params.get('width') ?? 1.5);
 	const data = dataset(which);
 	const el = document.getElementById('chart')!;
 
@@ -81,12 +90,15 @@ async function run(): Promise<BenchResult> {
 	let t = performance.now();
 	await engine.prepare?.();
 	const prepareMs = performance.now() - t;
+	const gpuFence = fence();
 	await frame();
 	await frame();
 
 	t = performance.now();
-	const chart = engine.mount(el, data);
+	const chart = engine.mount(el, data, lineWidth);
 	await frame();
+	const canvas = el.querySelector('canvas')!;
+	gpuFence(canvas);
 	const firstDrawMs = performance.now() - t;
 
 	const frameMs: number[] = [];
@@ -102,8 +114,6 @@ async function run(): Promise<BenchResult> {
 		last = now;
 	}
 
-	const gpuFence = fence();
-	const canvas = el.querySelector('canvas')!;
 	const fencedMs: number[] = [];
 	for (const [min, max] of panZoomSteps(data.x)) {
 		await frame();
