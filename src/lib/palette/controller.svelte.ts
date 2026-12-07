@@ -1,7 +1,7 @@
 import { createContext, untrack } from 'svelte';
 import type { Keymap } from '../keys/keymap.svelte.js';
 import { LruCache } from './lru.js';
-import { searchScore } from './search.js';
+import { enterDefault, searchScore } from './search.js';
 import type {
 	CommandItem,
 	Level,
@@ -81,7 +81,8 @@ export class PaletteController {
 	/** Each searching source's last answer, narrowed here while the next is on its way. */
 	#found = $state.raw<Record<string, CommandItem[]>>({});
 	#sources = $state.raw<PaletteSource[]>([]);
-	/** The key of the row in the cursor; one not (yet) listed is held until it is. */
+	/** The key of the row the cursor was put on; one not (yet) listed is held until it is. Null
+	 * until the cursor moves after each search: it sits on `enterDefault`'s row. */
 	#active = $state<string | null>(null);
 	#op = $state(0);
 	#levelLoading = $state(false);
@@ -121,7 +122,7 @@ export class PaletteController {
 		else this.close();
 	}
 
-	/** What's typed. Bind the field to it; each change puts the cursor on the first row. */
+	/** What's typed. Bind the field to it; each change puts the cursor on the best match. */
 	get query(): string {
 		return this.#query;
 	}
@@ -179,12 +180,17 @@ export class PaletteController {
 	readonly sections: PaletteSection[] = $derived.by(() => this.#sectionsNow());
 	/** Every row drawn, in order. */
 	readonly rows: PaletteRow[] = $derived(this.sections.flatMap((s) => s.rows));
-	/** The row in the cursor: the one held, else the first that can be chosen. */
-	readonly activeRow: PaletteRow | null = $derived(
-		this.rows.find((r) => r.key === this.#active && !r.item.disabled) ??
-			this.rows.find((r) => !r.item.disabled) ??
-			null
-	);
+	/**
+	 * The row in the cursor, which Enter (and a checklist's Space and Tab) takes: the one the
+	 * cursor was moved to, else the best match, or Create when the best is only a typo away.
+	 */
+	readonly activeRow: PaletteRow | null = $derived.by(() => {
+		const held = this.rows.find((r) => r.key === this.#active && !r.item.disabled);
+		if (held) return held;
+		const items = this.rows.map((r) => r.item);
+		const best = enterDefault(this.#query, items);
+		return best ? this.rows[items.indexOf(best)] : null;
+	});
 	/** Its key, for `aria-activedescendant` and the row's highlight. */
 	readonly activeKey = $derived(this.activeRow?.key ?? null);
 
@@ -208,19 +214,13 @@ export class PaletteController {
 					: 'Nothing matches'
 	);
 
-	/** The value a tick key ticks in a checklist (see `keydown`). */
-	readonly #target = $derived.by(() => this.#checklistTarget());
-
 	/** What Enter does to the row in the cursor. */
 	readonly primary: PaletteAction = $derived.by(() => {
 		const enter = (label: string) => ({ label, keys: '↵' });
 		if (this.level?.input) return enter('Apply');
-		if (this.level?.checklist) {
-			const target = this.#target?.item;
-			return enter(target?.create ? 'Create' : target?.checked ? 'Untick' : 'Tick');
-		}
 		const item = this.activeRow?.item;
 		if (item?.create) return enter('Create');
+		if (this.level?.checklist) return enter(item?.checked ? 'Untick' : 'Tick');
 		if (item?.run) return enter(item.checked === undefined ? 'Run' : 'Choose');
 		return enter('Open');
 	});
@@ -435,9 +435,9 @@ export class PaletteController {
 		if (level?.checklist) {
 			const tick =
 				key === 'Enter' || (key === ' ' && !this.#query) || (key === 'Tab' && !event.shiftKey);
-			const target = this.#target;
-			if (tick && target) {
-				target.item.toggle?.();
+			const target = this.activeRow;
+			if (tick && target?.item.toggle) {
+				target.item.toggle();
 				// After a search, the next search starts, the cursor staying on the row ticked.
 				this.query = '';
 				this.#active = target.key;
@@ -491,29 +491,6 @@ export class PaletteController {
 		const after = this.rows;
 		if (at >= 0 && after.length) this.#active = after[Math.min(at, after.length - 1)].key;
 		return true;
-	}
-
-	/**
-	 * The value a tick key ticks: with a search, its best match, read from the search itself
-	 * (typed fast, the cursor may still sit on a row from before); else the row in the cursor.
-	 * A Create row only when nothing else matches.
-	 */
-	#checklistTarget(): PaletteRow | null {
-		const q = this.#query.trim();
-		if (!q) return this.activeRow?.item.toggle ? this.activeRow : null;
-		let best: PaletteRow | null = null;
-		let create: PaletteRow | null = null;
-		let top = 0;
-		for (const row of this.rows) {
-			if (!row.item.toggle || row.item.disabled) continue;
-			if (row.item.create) {
-				create = row;
-				continue;
-			}
-			const score = searchScore(q, row.item.label, row.item.keywords);
-			if (score > top) [best, top] = [row, score];
-		}
-		return best ?? create;
 	}
 
 	// ---- The rows ------------------------------------------------------------------------

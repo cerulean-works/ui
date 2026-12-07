@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { near, parseSearch, searchScore } from './search.js';
+import { enterDefault, near, parseSearch, searchScore, spelledIn } from './search.js';
 
 describe('parseSearch', () => {
 	it('splits words and quoted phrases', () => {
@@ -63,5 +63,51 @@ describe('edge cases', () => {
 		expect(searchScore('bxnk', 'bank')).toBeGreaterThan(0);
 		expect(searchScore('chekcpiont', 'checkpoint')).toBeGreaterThan(0);
 		expect(near('abc', 'abcdef', 2)).toBe(false);
+	});
+});
+
+describe('spelledIn', () => {
+	it('finds each word inside the name or a keyword, separators ignored', () => {
+		expect(spelledIn('base', 'baseline')).toBe(true);
+		expect(spelledIn('bankeval', 'bank-eval')).toBe(true);
+		expect(spelledIn('eval bank', 'bank-eval')).toBe(true);
+		expect(spelledIn('128k', 'long-context', ['128k'])).toBe(true);
+		expect(spelledIn('"bank eval"', 'bank-eval')).toBe(true);
+		expect(spelledIn('', 'anything')).toBe(true);
+	});
+
+	it('refuses a typo, or letters scattered through the name', () => {
+		expect(spelledIn('bnak', 'bank')).toBe(false);
+		expect(spelledIn('gpu2', 'gpu-node-2')).toBe(false);
+		expect(spelledIn('baseline-v2', 'baseline')).toBe(false);
+	});
+});
+
+describe('enterDefault', () => {
+	const row = (label: string, more: { disabled?: boolean; create?: boolean } = {}) => ({
+		label,
+		...more
+	});
+	const create = row('Create', { create: true });
+
+	it('takes the best match spelled out in what is typed, before Create', () => {
+		const bank = row('bank');
+		expect(enterDefault('ban', [bank, create])).toBe(bank);
+		expect(enterDefault('ban', [bank])).toBe(bank);
+	});
+
+	it('leaves a typo or a scattered match to Create, when Create is offered', () => {
+		const bank = row('bank');
+		expect(enterDefault('bnak', [bank, create])).toBe(create);
+		expect(enterDefault('bnak', [bank])).toBe(bank);
+		expect(enterDefault('gpu2', [row('gpu-node-2'), create])).toBe(create);
+	});
+
+	it('skips rows that cannot be chosen', () => {
+		const second = row('bank-2');
+		expect(enterDefault('bank', [row('bank', { disabled: true }), second, create])).toBe(second);
+		expect(enterDefault('bank', [row('bank', { disabled: true }), create])).toBe(create);
+		expect(enterDefault('bank', [row('bank', { disabled: true })])).toBeNull();
+		expect(enterDefault('', [])).toBeNull();
 	});
 });

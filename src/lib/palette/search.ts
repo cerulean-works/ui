@@ -98,3 +98,39 @@ export function searchScore(search: string, label: string, keywords: string[] = 
 		)
 	);
 }
+
+/**
+ * Whether each word typed is spelled out in the name or one of its keywords, separators
+ * ignored ("bankeval" is in "bank-eval"): a sure match, unlike one only a typo or a few letters
+ * scattered through the name away ("bnak", "gpu2" for "gpu-node-2").
+ */
+export function spelledIn(search: string, label: string, keywords: string[] = []): boolean {
+	const { phrases, words } = parseSearch(search);
+	const names = [label, ...keywords].map(compact);
+	return [...phrases, ...words].every((typed) =>
+		names.some((name) => name.includes(compact(typed)))
+	);
+}
+
+/** A row as `enterDefault` reads it. */
+export interface Choice {
+	label: string;
+	keywords?: string[];
+	disabled?: boolean;
+	/** Makes what was typed. */
+	create?: boolean;
+}
+
+/**
+ * The row Enter takes before the cursor is moved, of rows listed best match first: the best
+ * that can be chosen, unless what's typed isn't spelled out in it (see `spelledIn`) and a
+ * Create row is offered. Then Create: a new name typed, Enter makes it. The palette and the
+ * picker both start their cursor here.
+ */
+export function enterDefault<T extends Choice>(search: string, rows: readonly T[]): T | null {
+	const open = rows.filter((row) => !row.disabled);
+	const best = open.find((row) => !row.create);
+	const create = open.find((row) => row.create);
+	if (best && (!create || spelledIn(search, best.label, best.keywords))) return best;
+	return create ?? null;
+}

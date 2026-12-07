@@ -404,6 +404,29 @@ describe('rows', () => {
 		expect(palette.primary).toEqual({ label: 'Create', keys: '↵' });
 	});
 
+	it('puts the cursor on Create over a match only a typo away', () => {
+		const open = vi.fn();
+		const make = vi.fn();
+		const palette = new PaletteController({ navigate: vi.fn() });
+		palette.source({
+			id: 'tags',
+			items: (q) => [
+				item('bank', 'Tags', { run: open }),
+				item('create', 'Tags', { label: `Create ${q}`, create: true, run: make })
+			]
+		});
+		palette.show();
+		palette.query = 'ban';
+		expect(active(palette)).toBe('bank');
+		palette.query = 'bnak';
+		expect(labels(palette)).toEqual(['bank', 'Create bnak']);
+		expect(active(palette)).toBe('Create bnak');
+		expect(palette.primary.label).toBe('Create');
+		press(palette, 'Enter');
+		expect(make).toHaveBeenCalledOnce();
+		expect(open).not.toHaveBeenCalled();
+	});
+
 	it('caps each section, counting the rest', () => {
 		const palette = new PaletteController({ navigate: vi.fn(), perSection: 3 });
 		palette.source({
@@ -568,6 +591,48 @@ describe('checklists', () => {
 		expect(on.has('failed')).toBe(true);
 		expect(palette.query).toBe('');
 		expect(active(palette)).toBe('failed');
+	});
+
+	it('ticks the row the cursor was moved to, over the best match', () => {
+		const { palette, on } = states();
+		palette.query = 'f';
+		expect(active(palette)).toBe('finished');
+		press(palette, 'ArrowDown');
+		expect(palette.primary.label).toBe('Tick');
+		press(palette, 'Enter');
+		expect([...on]).toEqual(['running', 'failed']);
+	});
+
+	it('creates a new name that only a typo matches, unless the cursor moves onto the match', () => {
+		const on = new SvelteSet<string>();
+		const created: string[] = [];
+		const level: Level = {
+			id: 'tags',
+			label: 'Tags',
+			checklist: true,
+			items: (q) => [
+				{ id: 'bank', label: 'bank', group: 'Tags', toggle: () => on.add('bank') },
+				{
+					id: 'new',
+					label: `Create ${q}`,
+					group: 'Tags',
+					create: true,
+					toggle: () => created.push(q)
+				}
+			]
+		};
+		const palette = new PaletteController({ navigate: vi.fn() });
+		palette.show(level);
+		palette.query = 'bnak';
+		expect(palette.primary.label).toBe('Create');
+		press(palette, 'Enter');
+		expect(created).toEqual(['bnak']);
+		palette.query = 'bnak';
+		press(palette, 'ArrowUp');
+		expect(active(palette)).toBe('bank');
+		press(palette, 'Enter');
+		expect([...on]).toEqual(['bank']);
+		expect(created).toEqual(['bnak']);
 	});
 
 	it('takes Space as text while something is typed', () => {
