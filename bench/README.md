@@ -12,7 +12,7 @@ Needs Go (`go version`), Google Chrome, and the repo's dependencies (`pnpm insta
 ```sh
 node bench/run.ts        # 5 runs; `node bench/run.ts 1` for a quick look
 BENCH_DPR=1 node bench/run.ts   # a non-Retina screen
-BENCH_ENGINES=uplot,webgl-thick,timechart BENCH_DATA=loss-8x250k BENCH_OUT=try node bench/run.ts 1
+BENCH_ENGINES=uplot,webgl-thick,timechart BENCH_DATA=loss-8x250k,slurm-utilization BENCH_OUT=2026-12-07-fenced node bench/run.ts
 ```
 
 `BENCH_ENGINES` and `BENCH_DATA` pick a subset; `BENCH_OUT` names the results files (default
@@ -39,18 +39,26 @@ until the run ends) and writes:
   next `requestAnimationFrame` and the GPU fence (below), so at a painted frame: the GPU's upload
   and first draw count. Loading the engine (for Go, fetching and instantiating the .wasm) is
   timed apart as `prepareMs`. (Before 2026-12-07-matched it stopped at the rAF.)
+- **Full upload**: from the same start until every copy of the data is on the GPU, fenced. For
+  TimeChart, whose first view uploads only a thinned copy, the harness waits for its idle
+  upload of the rest (the engine's `uploaded()`); for the others it is the first draw. Pan and
+  zoom start after it. (Since 2026-12-07-fenced.)
 - **Pan and zoom**: 120 steps, one per frame: 40 zooming in to 2% of the range, 40 panning, 40
-  zooming back out. Three readings per step:
-  - _Frame_: time between successive `requestAnimationFrame`s, with Chrome's frame cap and vsync
-    off, so it is the frame's cost rather than the display's refresh.
-  - _Work_: script time of the step (the call plus its microtasks).
-  - _GPU-fenced_: in a second pass, the step plus a fence that waits for the GPU to finish the
-    chart (the canvas copied into another WebGL context's texture and one pixel read back). Read
-    as is: the fence's own cost is in every engine's number, and nothing is subtracted (the
-    JSON keeps `fenceMs`, the fence on an idle canvas, for reference only; it is not the
-    fence's cost inside a step). Frame and work miss GPU work done after the script returns,
-    which is where webgl-plot does all of its.
-  - p50 and p95 per run; the table shows the median of the 5 runs and the least and greatest.
+  zooming back out. Every step is followed by the GPU fence (since 2026-12-07-fenced; before,
+  WebGL engines could queue GPU work ahead of the frames and their frame times were
+  script-side only). Readings per step:
+  - _Frame_: time between successive `requestAnimationFrame`s, the step fenced, with Chrome's
+    frame cap and vsync off, so it is the frame's cost rather than the display's refresh.
+  - _Script_: script time of the step (the call plus its microtasks); step 0 and the max are
+    reported, as that is where a deferred upload would land.
+  - _GPU-fenced_: in a second pass after a warm-up fence, the step plus a fence that waits for
+    the GPU to finish the chart (the canvas copied into another WebGL context's texture and
+    one pixel read back). Read as is: the fence's own cost is in every engine's number, and
+    nothing is subtracted (the JSON keeps `fenceMs`, the fence on an idle canvas, for reference
+    only). The fence covers the chart's canvas only: TimeChart's SVG axes, grid and readout are
+    not in it (their layout and paint recording are in Frame, on the main thread).
+  - p50, p95 and max per run; the table shows the median of the 5 runs and, for some columns,
+    the least and greatest.
 - **Bundle**: each engine's module built alone by Vite (library, adapter, CSS; for Go the
   `wasm_exec.js` glue and the .wasm), gzip -9 and brotli 11. TimeChart's is its JS (the theme
   CSS is the app's); `timechart-own` leaves out what every @cerulean/ui component already
