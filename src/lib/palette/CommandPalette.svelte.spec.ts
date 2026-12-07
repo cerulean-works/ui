@@ -211,6 +211,21 @@ describe('CommandPalette, for a screen reader', () => {
 	});
 });
 
+describe('CommandPalette, motion', () => {
+	it("holds its box at the list's height, so a change of rows eases", async () => {
+		const { palette } = flock();
+		await show(palette);
+		const list = page.getByRole('listbox').element();
+		const sized = list.closest<HTMLElement>('[style*="height"]')!;
+		const settled = () => `${sized.firstElementChild!.getBoundingClientRect().height}px`;
+		await expect.poll(() => sized.style.height).toBe(settled());
+		const before = sized.style.height;
+		await userEvent.keyboard('home');
+		await expect.poll(() => sized.style.height).not.toBe(before);
+		expect(sized.style.height).toBe(settled());
+	});
+});
+
 describe('CommandPalette, keys', () => {
 	it('opens with ⌘ K, through the keyboard layer', async () => {
 		flock();

@@ -38,6 +38,7 @@
 	/* Motion: only menus growing from their trigger and a few confirmations use it */
 	--motion-fast: 120ms;
 	--motion-base: 160ms;
+	--motion-slow: 250ms;
 	--motion-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
