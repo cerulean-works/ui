@@ -1,4 +1,4 @@
-# @cerulean-works/ui
+<p align="center"><img src=".github/assets/banner.png" alt="UI" width="100%"></p>
 
 Cerulean's shared Svelte 5 components: tokens, primitives, page composites, keyboard
 shortcuts, the command palette and charts. One package for flock, breadcrumbs, canopy, the nest
