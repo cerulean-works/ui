@@ -109,4 +109,41 @@ describe('Picker', () => {
 		await userEvent.keyboard('swepe');
 		expect(rowLabels()).toEqual(['sweep']);
 	});
+
+	it('leaves Enter to Create when the best match is a different name', async () => {
+		render(PickerFixture, { creates: true, start: [{ value: 'gpu-node-2', label: 'gpu-node-2' }] });
+		await page.getByRole('button', { name: 'Tag' }).click();
+		await userEvent.keyboard('gpu2');
+		expect(rowLabels()).toEqual(['gpu-node-2', 'Create “gpu2”']);
+		await userEvent.keyboard('{Enter}');
+		await expect.element(page.getByRole('status')).toHaveTextContent('gpu2');
+	});
+
+	it('puts the keys on the best row that can be chosen', async () => {
+		const start = [
+			{ value: 'bank', label: 'bank', disabled: true },
+			{ value: 'bank-2', label: 'bank-2' }
+		];
+		render(PickerFixture, { start });
+		await page.getByRole('button', { name: 'Tag' }).click();
+		await userEvent.keyboard('bank');
+		await expect
+			.element(page.getByRole('option', { name: 'bank-2' }))
+			.toHaveAttribute('aria-selected', 'true');
+		await userEvent.keyboard('{Enter}');
+		await expect.element(page.getByRole('status')).toHaveTextContent('bank-2');
+	});
+
+	it('opens afresh when opened from elsewhere', async () => {
+		render(PickerFixture, { multiple: true });
+		const elsewhere = page.getByRole('button', { name: 'From elsewhere' });
+		await elsewhere.click();
+		await page.getByRole('option', { name: 'bf16' }).click();
+		await filterBox('Tags').fill('swe');
+		await elsewhere.click();
+		await expect.element(filterBox('Tags')).not.toBeInTheDocument();
+		await elsewhere.click();
+		await expect.element(filterBox('Tags')).toHaveValue('');
+		expect(rowLabels()).toEqual(['bf16', 'sweep', 'baseline', 'long-context']);
+	});
 });

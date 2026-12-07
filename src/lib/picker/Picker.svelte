@@ -1,6 +1,6 @@
 <script lang="ts" module>
 	import { Command } from 'bits-ui';
-	import { searchScore } from '../palette/search.js';
+	import { enterDefault, searchScore } from '../palette/search.js';
 	import type { Snippet } from 'svelte';
 	import type { ButtonProps } from '../button/Button.svelte';
 	import type { IconName } from '../icon/icons.js';
@@ -108,24 +108,27 @@
 		search.trim() ? 0 : ordered.filter((i) => pinned.has(i.value)).length
 	);
 
-	// A new search puts the keys on its best match, or on Create when the best is only a typo
-	// away (a typo match scores under 0.5): typing a new name and Enter creates it. Set after the
-	// rows render, or the list, not finding a Create row yet, falls back to its first row.
+	// A new search puts the keys where the palette's would be (`enterDefault`): on its best match,
+	// or on Create when that is only a typo away, so typing a new name and Enter creates it. Set
+	// after the rows render, or the list, not finding a Create row yet, falls back to its first.
 	$effect(() => {
 		void search;
-		const best = untrack(() => shown[0]);
-		const close = best && filter(search.trim(), best.label, best.keywords ?? []) >= 0.5;
-		const next = untrack(() => (creates && !close ? CREATE : (best?.value ?? '')));
+		const next = untrack(() => {
+			const create = { value: CREATE, label: search, create: true };
+			return enterDefault(search, creates ? [...shown, create] : shown)?.value ?? '';
+		});
 		void tick().then(() => (active = next));
 	});
 
-	function setOpen(next: boolean) {
-		if (next) {
+	// Opening, however it is opened (the trigger, or `bind:open` from elsewhere), starts afresh:
+	// the chosen rows first and nothing typed. Before the list draws, so it never shows the old.
+	$effect.pre(() => {
+		if (!open) return;
+		untrack(() => {
 			pinned = new Set(chosen);
 			search = '';
-		}
-		open = next;
-	}
+		});
+	});
 
 	function commit(next: PickerValue) {
 		value = next as V;
@@ -139,14 +142,14 @@
 			);
 		} else {
 			commit(item.value);
-			setOpen(false);
+			open = false;
 		}
 	}
 
 	function create() {
 		oncreate?.(search.trim());
 		search = '';
-		if (!multiple) setOpen(false);
+		if (!multiple) open = false;
 	}
 
 	/** A click on a row leaves focus in the filter box, so typing goes on filtering. */
@@ -273,7 +276,7 @@
 {#if inline}
 	{@render list()}
 {:else}
-	<Popover.Root bind:open={() => open, setOpen}>
+	<Popover.Root bind:open>
 		{#if trigger}
 			<Popover.Trigger>
 				{#snippet child({ props })}{@render trigger({ props, selected })}{/snippet}
