@@ -15,8 +15,7 @@
 		variants: {
 			variant: {
 				primary: 'bg-primary text-primary-foreground hover:bg-primary/85',
-				outline:
-					'border-border bg-background hover:bg-muted aria-expanded:bg-muted dark:bg-muted/40 dark:hover:bg-muted',
+				outline: 'border-border bg-background hover:bg-muted aria-expanded:bg-muted',
 				secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/70',
 				ghost: 'hover:bg-muted aria-expanded:bg-muted',
 				destructive: 'bg-destructive/10 text-destructive hover:bg-destructive/20',
