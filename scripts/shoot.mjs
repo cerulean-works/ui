@@ -25,12 +25,13 @@ const routes = asked.length
 
 for (const route of [...new Set(routes)]) {
 	for (const mode of ['light', 'dark']) {
-		await page.goto(base + route);
+		await page.goto(base + route, { waitUntil: 'networkidle' });
 		await page.evaluate((m) => {
 			localStorage.setItem('cui-mode', m);
 			document.documentElement.classList.toggle('dark', m === 'dark');
 		}, mode);
-		await page.waitForTimeout(150);
+		// Charts measure themselves a frame or two after hydrating.
+		await page.waitForTimeout(600);
 		const name = route === '/' ? 'tokens' : route.slice(1).replaceAll('/', '-');
 		await page.locator('main').screenshot({ path: `${outDir}/${name}-${mode}.png` });
 	}
