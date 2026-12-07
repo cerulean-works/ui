@@ -13,6 +13,7 @@ export * from './icon/index.js';
 export * from './keys/index.js';
 export * from './palette/index.js';
 export * from './utils/index.js';
+export * from './motion/index.js';
 export * from './label/index.js';
 export * from './separator/index.js';
 export * from './input/index.js';
