@@ -6,6 +6,7 @@
 		Keymap,
 		Keys,
 		PaletteController,
+		ceruleanSites,
 		setKeymap,
 		setPalette,
 		type Level
@@ -74,6 +75,9 @@
 				}));
 		}
 	});
+
+	// Cerulean's other sites, found by name once something is typed.
+	palette.source(ceruleanSites('flock'));
 
 	palette.source({
 		id: 'actions',
