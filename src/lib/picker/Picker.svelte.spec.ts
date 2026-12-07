@@ -86,8 +86,9 @@ describe('Picker', () => {
 		await userEvent.keyboard('line');
 		expect(rowLabels()).toEqual(['baseline']);
 
+		// "baseline" is a typo away: still listed, but Enter creates the new name.
 		await userEvent.keyboard('-v2');
-		expect(rowLabels()).toEqual(['Create “baseline-v2”']);
+		expect(rowLabels()).toEqual(['baseline', 'Create “baseline-v2”']);
 		await userEvent.keyboard('{Enter}');
 		await expect
 			.element(page.getByRole('status'))
@@ -100,5 +101,12 @@ describe('Picker', () => {
 		await expect.element(filterBox('Tags')).toBeVisible();
 		await page.getByRole('option', { name: 'bf16' }).click();
 		await expect.element(page.getByRole('status')).toHaveTextContent('sweep,bf16|');
+	});
+
+	it('forgives a typo, as the palette does', async () => {
+		render(PickerFixture);
+		await page.getByRole('button', { name: 'Tag' }).click();
+		await userEvent.keyboard('swepe');
+		expect(rowLabels()).toEqual(['sweep']);
 	});
 });

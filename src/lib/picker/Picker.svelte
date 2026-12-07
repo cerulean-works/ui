@@ -1,5 +1,6 @@
 <script lang="ts" module>
-	import { Command, computeCommandScore } from 'bits-ui';
+	import { Command } from 'bits-ui';
+	import { searchScore } from '../palette/search.js';
 	import type { Snippet } from 'svelte';
 	import type { ButtonProps } from '../button/Button.svelte';
 	import type { IconName } from '../icon/icons.js';
@@ -39,7 +40,7 @@
 		inline?: boolean;
 		/** Whether the popover is open; bind it to open it from elsewhere. */
 		open?: boolean;
-		/** Scores an item for the search; 0 hides it. Default: bits-ui's `computeCommandScore`. */
+		/** Scores an item for the search; 0 hides it. Default: the palette's typo-tolerant `searchScore`. */
 		filter?: PickerFilter;
 		/** Offers "Create …" last when no label matches the search exactly. */
 		oncreate?: (text: string) => void;
@@ -57,11 +58,11 @@
 	}
 
 	const scoreLabel: PickerFilter = (search, label, keywords) =>
-		computeCommandScore(label, search, keywords);
+		searchScore(search, label, keywords);
 </script>
 
 <script lang="ts" generics="V extends PickerValue">
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import Avatar from '../avatar/Avatar.svelte';
 	import Icon from '../icon/Icon.svelte';
 	import * as Popover from '../popover/index.js';
@@ -107,10 +108,15 @@
 		search.trim() ? 0 : ordered.filter((i) => pinned.has(i.value)).length
 	);
 
-	// A new search puts the keys on its best match.
+	// A new search puts the keys on its best match, or on Create when the best is only a typo
+	// away (a typo match scores under 0.5): typing a new name and Enter creates it. Set after the
+	// rows render, or the list, not finding a Create row yet, falls back to its first row.
 	$effect(() => {
 		void search;
-		untrack(() => (active = shown[0]?.value ?? (creates ? CREATE : '')));
+		const best = untrack(() => shown[0]);
+		const close = best && filter(search.trim(), best.label, best.keywords ?? []) >= 0.5;
+		const next = untrack(() => (creates && !close ? CREATE : (best?.value ?? '')));
+		void tick().then(() => (active = next));
 	});
 
 	function setOpen(next: boolean) {
