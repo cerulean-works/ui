@@ -14,7 +14,11 @@
 
 @source '../';
 
-/* Dark, unless a `.light` scope sits between (a light panel on a dark page). */
+/*
+ * Inside `.dark`, and never inside `.light`: a light panel on a dark page stays light, but a
+ * `.dark` re-nested inside a `.light` gets no `dark:` styles (its tokens still flip). The
+ * library's own components use no `dark:`; roles flip instead.
+ */
 @custom-variant dark (&:where(.dark, .dark *):not(:where(.light, .light *)));
 
 @theme {
