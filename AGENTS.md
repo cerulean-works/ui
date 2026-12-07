@@ -46,7 +46,16 @@ All four gates (`check`, `lint`, `test`, `build`) pass before a commit.
   `focus-visible:ring-*` of your own; use `focus-ring` only where an outline is clipped.
 - **Motion** only where it confirms or orients: menus and popovers `animate-pop-in/out` with
   `origin-(--bits-…-content-transform-origin)`, dialogs `animate-rise-in/out`, overlays
-  `animate-fade-in/out`, sheets `animate-sheet-in/out`. No page-enter animations, no pulses.
+  `animate-fade-in/out`, sheets `animate-sheet-in/out`.
+- **Layout changes ease, never snap.** Content that grows and shrinks sits in `HeightBox`;
+  an enter or exit that opens or closes space uses `transition:collapse`; keyed rows that
+  reorder use `animate:reorder`, and a box growing into another `flipFrom`; content that swaps
+  in place sits in `Swap`; lines draw in with `Spark`'s `draw` or `drawIn`; a reading moving to
+  a new value eases over `--motion-data`. Apps call these and keep no copies. Durations come
+  from the `--motion-*` tokens (`MOTION` in scripts); reduced motion ends everything at once.
+- A landing page may play one arrival on its first load (`animate-arrive`, `StatTile`'s
+  `arrive`). No other page-enter animation. The one pulse is `animate-breathe`, for something
+  running right now (`Spark`'s `live`).
 - **Icons** through `<Icon name="…" size="xs|sm|md|lg" />` only; add a missing icon to
   `icon/icons.ts` by its current Lucide name.
 - **Hints**, not `title=`: `{@attach hint('Text  ⌘ K')}`. Every icon-only button has one.
