@@ -649,6 +649,20 @@ describe('inline', () => {
 // ---- Keys -------------------------------------------------------------------------------
 
 describe('keys', () => {
+	it('leaves every key to an IME while it composes', () => {
+		const run = vi.fn();
+		const palette = new PaletteController({ navigate: vi.fn() });
+		palette.source({ id: 'a', items: () => [{ id: 'home', label: 'Home', group: 'Go to', run }] });
+		palette.show();
+		palette.query = 'ㄏ';
+		for (const key of ['Enter', 'Escape', 'ArrowDown', 'Tab'])
+			expect(press(palette, key, { isComposing: true })).toBe(false);
+		expect(press(palette, 'Enter', { keyCode: 229 })).toBe(false);
+		expect(run).not.toHaveBeenCalled();
+		expect(palette.query).toBe('ㄏ');
+		expect(palette.open).toBe(true);
+	});
+
 	it("lists the keymap's places under Go to, with their keys", () => {
 		const navigate = vi.fn();
 		const keymap = new Keymap({

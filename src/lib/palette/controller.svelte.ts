@@ -406,6 +406,8 @@ export class PaletteController {
 	// ---- Keys ----------------------------------------------------------------------------
 
 	#key(event: KeyboardEvent): boolean {
+		// A key choosing an IME's candidate (Zhuyin, Pinyin) is the field's, Enter and Escape too.
+		if (event.isComposing || event.keyCode === 229) return false;
 		const { key } = event;
 		const field = event.target as Partial<HTMLInputElement> | null;
 		const caret = typeof field?.selectionStart === 'number' ? field : null;
