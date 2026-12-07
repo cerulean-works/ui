@@ -26,8 +26,9 @@
 		/** Where the whole tile leads: the full view, another app. */
 		href?: string;
 		/**
-		 * Its place in a landing page's arrival: the tile rises in, staggered by this index, and
-		 * its bar grows from the left after it. Unset, it shows at once.
+		 * Its place on a landing page: its bar grows from the left, staggered by this index, and
+		 * inside a `data-arriving` box (the page's first load) the tile rises in before it. Unset,
+		 * it shows at once.
 		 */
 		arrive?: number;
 		class?: string;
@@ -93,7 +94,7 @@
 	class={cn(
 		'flex min-w-0 flex-col gap-1 rounded-lg bg-card p-4 text-card-foreground',
 		href && 'transition-colors hover:bg-muted',
-		arrive != null && 'animate-arrive',
+		arrive != null && '[[data-arriving]_&]:animate-arrive',
 		className
 	)}
 	style:--arrive-i={arrive}
@@ -144,7 +145,7 @@
 			aria-valuenow={share}
 			aria-valuetext="{Math.round(share * 100)}%"
 		>
-			<!-- A new reading eases to its width; on arrival the bar grows in after its tile. -->
+			<!-- A new reading eases to its width; on a landing page the bar grows in after its tile. -->
 			<div
 				class={[
 					'h-full rounded-full transition-[width] duration-(--motion-data) ease-(--motion-ease)',

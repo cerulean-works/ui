@@ -8,7 +8,7 @@
 <div class="grid gap-3">
 	<Button class="w-fit" onclick={() => take++}>Replay</Button>
 	{#key take}
-		<div class="grid gap-3">
+		<div class="grid gap-3" data-arriving>
 			<h3 class="animate-arrive text-title" style="--arrive-delay: 180ms; --arrive-duration: 500ms">
 				Good evening
 			</h3>
