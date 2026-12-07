@@ -101,6 +101,48 @@ describe('listKeys', () => {
 		if (typeof stop === 'function') stop();
 	});
 
+	it('leaves Enter and the arrows to a control focused outside the list', () => {
+		const ul = list(2);
+		const stop = listKeys()(ul);
+		const open = vi.fn((e: Event) => e.preventDefault());
+		ul.querySelector('a')!.addEventListener('click', open);
+		const button = document.createElement('button');
+		document.body.append(button);
+		press('j');
+		button.focus();
+		expect(press('Enter', button)).toBe(true);
+		expect(press('ArrowDown', button)).toBe(true);
+		expect(open).not.toHaveBeenCalled();
+		expect(cursor(ul)).toBe(0);
+		// A row's own control is the list's.
+		ul.querySelector<HTMLElement>('[role="checkbox"]')!.focus();
+		press('Enter', document.activeElement!);
+		expect(open).toHaveBeenCalledOnce();
+		if (typeof stop === 'function') stop();
+	});
+
+	it('keeps the cursor on its row as rows are added above it, and lets go of one removed', () => {
+		const ul = list(3);
+		const stop = listKeys()(ul);
+		const opened: string[] = [];
+		ul.addEventListener('click', (e) => {
+			e.preventDefault();
+			opened.push((e.target as HTMLAnchorElement).getAttribute('href')!);
+		});
+		press('j');
+		press('j');
+		ul.prepend(list(1).firstElementChild!);
+		press('Enter');
+		expect(opened).toEqual(['#row-1']);
+		expect(cursor(ul)).toBe(2);
+		ul.children[2].remove();
+		press('Enter');
+		expect(opened).toEqual(['#row-1']);
+		press('j');
+		expect(cursor(ul)).toBe(0);
+		if (typeof stop === 'function') stop();
+	});
+
 	it('lets go when the pointer moves', () => {
 		const ul = list(2);
 		const stop = listKeys()(ul);

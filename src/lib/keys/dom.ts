@@ -33,9 +33,11 @@ export function layerOpen(): boolean {
 
 /**
  * J and K (and the arrows, once a row is picked) move a cursor over a list's rows, those marked
- * `data-keyrow` inside the element; Enter opens the row (its `[data-row-open]` or first link), X clicks its checkbox,
- * ⇧ and the arrows tick the rows they pass, Esc lets go. The row in the cursor carries
- * `data-cursor`, for its style (`data-cursor:bg-muted`). The pointer takes over from the keys.
+ * `data-keyrow` inside the element; Enter opens the row (its `[data-row-open]` or first link),
+ * X clicks its checkbox, ⇧ and the arrows tick the rows they pass, Esc lets go. Enter and the
+ * arrows are the list's only while focus is in it or nowhere: a focused button keeps its Enter.
+ * The cursor stays on its row as rows come and go. The row in the cursor carries `data-cursor`,
+ * for its style (`data-cursor:bg-muted`). The pointer takes over from the keys.
  *
  *   <ul {@attach listKeys()}>
  *     {#each runs as run (run.id)}<li data-keyrow><a href={run.href}>{run.name}</a></li>{/each}
@@ -43,13 +45,14 @@ export function layerOpen(): boolean {
  */
 export function listKeys(): Attachment<HTMLElement> {
 	return (node) => {
-		let cursor = -1;
+		// The row itself, not its place: rows added, removed or sorted under it don't move it.
+		let cursor: HTMLElement | null = null;
 		const rows = () => [...node.querySelectorAll<HTMLElement>('[data-keyrow]')];
 		const mark = (list: HTMLElement[]) => {
-			list.forEach((row, i) => row.toggleAttribute('data-cursor', i === cursor));
-			list[cursor]?.scrollIntoView({ block: 'nearest' });
+			for (const row of list) row.toggleAttribute('data-cursor', row === cursor);
+			cursor?.scrollIntoView({ block: 'nearest' });
 		};
-		const tick = (row: HTMLElement | undefined) => {
+		const tick = (row: HTMLElement | null) => {
 			const box = row?.querySelector<HTMLElement>('[role="checkbox"]');
 			if (box && box.getAttribute('aria-checked') !== 'true') box.click();
 		};
@@ -57,29 +60,33 @@ export function listKeys(): Attachment<HTMLElement> {
 			if (e.defaultPrevented || typing(e) || layerOpen()) return;
 			const list = rows();
 			if (!list.length) return;
-			const down = e.key === 'j' || (cursor >= 0 && e.key === 'ArrowDown');
-			const up = e.key === 'k' || (cursor >= 0 && e.key === 'ArrowUp');
+			if (cursor && !list.includes(cursor)) cursor = null;
+			// Enter and the arrows on a control outside the list (a toolbar's button, a tab) are its own.
+			const focus = document.activeElement;
+			const ours = !focus || focus === document.body || node.contains(focus);
+			const down = e.key === 'j' || (!!cursor && ours && e.key === 'ArrowDown');
+			const up = e.key === 'k' || (!!cursor && ours && e.key === 'ArrowUp');
 			if (down || up) {
 				e.preventDefault();
 				const from = cursor;
-				const next = cursor < 0 ? 0 : cursor + (down ? 1 : -1);
-				cursor = Math.max(0, Math.min(list.length - 1, next));
+				const at = cursor ? list.indexOf(cursor) + (down ? 1 : -1) : 0;
+				cursor = list[Math.max(0, Math.min(list.length - 1, at))];
 				// ⇧ and the arrows tick the rows passed over, as a shift-click does.
-				if (e.shiftKey) for (const i of [from, cursor]) tick(list[i]);
+				if (e.shiftKey) for (const row of [from, cursor]) tick(row);
 				mark(list);
-			} else if (cursor >= 0 && e.key === 'Enter') {
+			} else if (cursor && ours && e.key === 'Enter') {
 				e.preventDefault();
-				list[cursor]?.querySelector<HTMLElement>('[data-row-open], a[href]')?.click();
-			} else if (cursor >= 0 && e.key === 'x') {
-				list[cursor]?.querySelector<HTMLElement>('[role="checkbox"]')?.click();
-			} else if (cursor >= 0 && e.key === 'Escape') {
-				cursor = -1;
+				cursor.querySelector<HTMLElement>('[data-row-open], a[href]')?.click();
+			} else if (cursor && e.key === 'x') {
+				cursor.querySelector<HTMLElement>('[role="checkbox"]')?.click();
+			} else if (cursor && e.key === 'Escape') {
+				cursor = null;
 				mark(list);
 			}
 		};
 		const onpointermove = () => {
-			if (cursor < 0) return;
-			cursor = -1;
+			if (!cursor) return;
+			cursor = null;
 			mark(rows());
 		};
 		window.addEventListener('keydown', onkeydown);
