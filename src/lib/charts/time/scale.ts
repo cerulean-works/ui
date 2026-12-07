@@ -55,31 +55,41 @@ export function timeTicks(lo: number, hi: number, count = 4): Ticks {
 	return ticksEvery(lo, hi, step);
 }
 
+/** The viewer's clock: its offset from UTC at `t`, in minutes, as `Date.getTimezoneOffset`. */
+const localOffset = (t: number) => new Date(t).getTimezoneOffset();
+
 /**
- * Ticks for an axis of times, on round times of the viewer's clock: `tz` is its offset from UTC
- * in minutes as `Date.getTimezoneOffset` gives it (positive west of UTC), so hour ticks in
- * India land on the half hour of UTC and day ticks on local midnight.
+ * Ticks for an axis of times, on round times of the viewer's clock: `offset` gives its offset
+ * from UTC at a time, in minutes as `Date.getTimezoneOffset` does (positive west of UTC), so
+ * hour ticks in India land on the half hour of UTC and day ticks on local midnight. Ticks are
+ * placed on the clock, not every so many hours, so they stay on round hours across a daylight
+ * saving change; a time the clock skips gets no tick.
  */
-export function wallTicks(
-	lo: number,
-	hi: number,
-	count = 4,
-	tz = new Date(lo).getTimezoneOffset()
-): Ticks {
-	const shift = -tz * MINUTE;
-	const { values, step } = timeTicks(lo + shift, hi + shift, count);
-	return { values: values.map((v) => v - shift), step };
+export function wallTicks(lo: number, hi: number, count = 4, offset = localOffset): Ticks {
+	const wall = (t: number) => t - offset(t) * MINUTE;
+	const { values, step } = timeTicks(wall(lo), wall(hi), count);
+	const times: number[] = [];
+	for (const w of values) {
+		// The offset at the wall time is a guess; the one at the time it gives is the answer.
+		const t = w + offset(w + offset(w) * MINUTE) * MINUTE;
+		if (wall(t) === w && t >= lo && t <= hi) times.push(t);
+	}
+	return { values: times, step };
 }
 
-/** Ticks for a log10 axis whose domain is given in log10 units: on powers of ten. */
+/**
+ * Ticks for a log10 axis whose domain is given in log10 units: on powers of ten, at most six,
+ * on every decade, every second or every third... counted from 10^0, so they stay evenly spaced.
+ */
 export function logTicks(lo: number, hi: number): Ticks {
+	const first = Math.ceil(lo);
+	const last = Math.floor(hi);
+	if (last - first < 1) return niceTicks(lo, hi, 3);
+	const every = Math.ceil((last - first + 1) / 6);
 	const values: number[] = [];
-	for (let e = Math.ceil(lo); e <= Math.floor(hi); e++) values.push(e);
+	for (let e = Math.ceil(first / every) * every; e <= last; e += every) values.push(e);
 	if (values.length < 2) return niceTicks(lo, hi, 3);
-	while (values.length > 6) {
-		for (let i = values.length - 2; i > 0; i -= 2) values.splice(i, 1);
-	}
-	return { values, step: values[1] - values[0] };
+	return { values, step: every };
 }
 
 /** A data extent padded so lines never touch the plot's frame; a flat one opened up around it. */

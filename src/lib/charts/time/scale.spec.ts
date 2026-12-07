@@ -61,7 +61,7 @@ describe('wallTicks', () => {
 	it("falls on round times of the viewer's clock", () => {
 		// 2026-10-20 09:10 to 13:50 UTC, seen from UTC+5:30 (an offset of -330 minutes).
 		const lo = Date.UTC(2026, 9, 20, 9, 10);
-		const t = wallTicks(lo, lo + 280 * MINUTE, 4, -330);
+		const t = wallTicks(lo, lo + 280 * MINUTE, 4, () => -330);
 		expect(t.step).toBe(HOUR);
 		// 15:00, 16:00... local is 09:30, 10:30... UTC.
 		expect(t.values.map((v) => new Date(v).toISOString().slice(11, 16))).toEqual([
@@ -75,9 +75,42 @@ describe('wallTicks', () => {
 
 	it('puts day ticks on local midnight', () => {
 		const lo = Date.UTC(2026, 9, 20);
-		const t = wallTicks(lo, lo + 10 * DAY, 4, 480);
+		const t = wallTicks(lo, lo + 10 * DAY, 4, () => 480);
 		expect(t.step).toBe(2 * DAY);
 		expect(new Date(t.values[0]).getUTCHours()).toBe(8);
+	});
+
+	it('stays on round hours of the clock across a daylight saving change', () => {
+		// Berlin: UTC+1 (-60) until 2026-03-29 01:00 UTC, UTC+2 (-120) from then.
+		const change = Date.UTC(2026, 2, 29, 1);
+		const berlin = (t: number) => (t < change ? -60 : -120);
+		const clock = (t: number) => new Date(t - berlin(t) * MINUTE).toISOString().slice(5, 16);
+		const lo = Date.UTC(2026, 2, 27, 23);
+		const t = wallTicks(lo, Date.UTC(2026, 2, 30, 22), 12, berlin);
+		expect(t.step).toBe(6 * HOUR);
+		expect(t.values.map(clock)).toEqual([
+			'03-28T00:00',
+			'03-28T06:00',
+			'03-28T12:00',
+			'03-28T18:00',
+			'03-29T00:00',
+			'03-29T06:00',
+			'03-29T12:00',
+			'03-29T18:00',
+			'03-30T00:00',
+			'03-30T06:00',
+			'03-30T12:00',
+			'03-30T18:00',
+			'03-31T00:00'
+		]);
+	});
+
+	it('gives a time the clock skips no tick', () => {
+		const change = Date.UTC(2026, 2, 29, 1);
+		const berlin = (t: number) => (t < change ? -60 : -120);
+		// 01:00 to 04:00 local on the 29th: 02:00 never happens.
+		const t = wallTicks(Date.UTC(2026, 2, 29, 0), Date.UTC(2026, 2, 29, 2), 2, berlin);
+		expect(t.values).toEqual([Date.UTC(2026, 2, 29, 0), change, Date.UTC(2026, 2, 29, 2)]);
 	});
 });
 
@@ -86,10 +119,12 @@ describe('logTicks', () => {
 		expect(logTicks(-6.2, -3.1)).toEqual({ values: [-6, -5, -4], step: 1 });
 	});
 
-	it('thins many decades to at most six, saying how far apart they are', () => {
+	it('thins many decades to at most six, evenly, saying how far apart they are', () => {
 		const t = logTicks(-12, 0);
 		expect(t.values.length).toBeLessThanOrEqual(6);
 		expect(t.values[1] - t.values[0]).toBe(t.step);
+		expect(logTicks(-5, 2)).toEqual({ values: [-4, -2, 0, 2], step: 2 });
+		expect(logTicks(-9, 9)).toEqual({ values: [-8, -4, 0, 4, 8], step: 4 });
 	});
 
 	it('falls back to linear ticks inside one decade', () => {
