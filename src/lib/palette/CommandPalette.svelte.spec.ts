@@ -199,7 +199,9 @@ describe('CommandPalette, nesting', () => {
 describe('CommandPalette, keys', () => {
 	it('opens with ⌘ K, through the keyboard layer', async () => {
 		flock();
-		await userEvent.keyboard('{Meta>}k{/Meta}');
+		await userEvent.keyboard(
+			/Mac/.test(navigator.platform) ? '{Meta>}k{/Meta}' : '{Control>}k{/Control}'
+		);
 		await expect.element(page.getByRole('dialog', { name: 'Command palette' })).toBeVisible();
 		await expect.element(page.getByRole('combobox')).toHaveFocus();
 	});
