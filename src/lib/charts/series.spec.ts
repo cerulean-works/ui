@@ -17,11 +17,11 @@ describe('seriesColors', () => {
 		expect(colors.of('ann')).toBe('var(--series-1)');
 	});
 
-	it('wraps past the twelfth slot', () => {
+	it('greys keys past the twelfth slot rather than repeat a colour', () => {
 		const colors = seriesColors();
 		for (let i = 0; i < 12; i++) colors.of(`k${i}`);
-		expect(colors.of('k12')).toBe('var(--series-1)');
-		expect(colors.of('k13')).toBe('var(--series-2)');
+		expect(colors.of('k12')).toBe(SERIES_OTHER);
+		expect(colors.of('k0')).toBe('var(--series-1)');
 	});
 
 	it('keeps each chart its own slots', () => {

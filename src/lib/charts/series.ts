@@ -8,8 +8,9 @@ export const SERIES_OTHER = 'var(--series-other)';
 export interface SeriesColors {
 	/**
 	 * The colour of `key`, as a CSS variable reference. The first time a key is asked for it takes
-	 * the next free slot and keeps it for the chart's life, whatever comes and goes. Given `top`,
-	 * only the keys in it wear a colour; the rest are `var(--series-other)` and take no slot.
+	 * the next free slot and keeps it for the chart's life, whatever comes and goes; once the 12
+	 * slots are taken, later keys are `var(--series-other)` rather than repeating a colour. Given
+	 * `top`, only the keys in it wear a colour; the rest are grey and take no slot.
 	 */
 	of(key: string, top?: readonly string[]): string;
 }
@@ -28,8 +29,8 @@ export function seriesColors(): SeriesColors {
 		of(key, top) {
 			if (top && !top.includes(key)) return SERIES_OTHER;
 			let slot = slots.get(key);
-			if (slot === undefined) slots.set(key, (slot = slots.size));
-			return `var(--series-${(slot % SERIES_SLOTS) + 1})`;
+			if (slot === undefined && slots.size < SERIES_SLOTS) slots.set(key, (slot = slots.size));
+			return slot === undefined ? SERIES_OTHER : `var(--series-${slot + 1})`;
 		}
 	};
 }

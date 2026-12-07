@@ -16,8 +16,9 @@ export interface SparkScale {
 }
 
 /**
- * Past this many values a spark keeps each column's least and greatest value, in the order they
- * came, so a spike between columns still shows. 240 is a column per pixel at a wide tile's size.
+ * Past this many values a spark keeps each column's first, least, greatest and last value, in the
+ * order they came: a spike between columns still shows, and the line still ends on the newest
+ * value. 240 is a column per pixel at a wide tile's size.
  */
 export const SPARK_COLUMNS = 240;
 
@@ -46,7 +47,11 @@ export function sparkGeometry(
 		if (min == null) lo = Math.min(lo, v);
 		if (max == null) hi = Math.max(hi, v);
 	}
-	if (hi <= lo) [lo, hi] = [lo - 0.5, lo + 0.5];
+	if (hi <= lo) {
+		if (min == null && max == null) [lo, hi] = [lo - 0.5, lo + 0.5];
+		else if (min != null) hi = lo + 1;
+		else lo = hi - 1;
+	}
 
 	const points: Point[] = [];
 	if (span.length <= SPARK_COLUMNS) {
@@ -55,17 +60,23 @@ export function sparkGeometry(
 		for (let c = 0; c < SPARK_COLUMNS; c++) {
 			const from = Math.floor((c * span.length) / SPARK_COLUMNS);
 			const to = Math.floor(((c + 1) * span.length) / SPARK_COLUMNS);
+			let start: Point = null;
 			let least: Point = null;
 			let most: Point = null;
+			let end: Point = null;
 			for (let i = from; i < to; i++) {
 				const v = span[i];
 				if (!there(v)) continue;
+				start ??= [i, v];
 				if (!least || v < least[1]) least = [i, v];
 				if (!most || v > most[1]) most = [i, v];
+				end = [i, v];
 			}
-			if (!least || !most) points.push(null);
-			else if (least[0] === most[0]) points.push(least);
-			else points.push(...(least[0] < most[0] ? [least, most] : [most, least]));
+			if (!start) points.push(null);
+			else {
+				const kept = new Map([start, least, most, end].map((p) => [p![0], p!]));
+				points.push(...[...kept.values()].sort((a, b) => a[0] - b[0]));
+			}
 		}
 	}
 
@@ -79,7 +90,11 @@ export function sparkGeometry(
 	}
 
 	const xy = ([a, b]: [number, number]) => `${round(a)},${round(b)}`;
-	const line = runs.map((r) => 'M' + r.map(xy).join('L')).join('');
+	// A run of one point gets a hair's length, so its round cap draws a dot.
+	const line = runs
+		.filter((r) => r.length)
+		.map((r) => 'M' + r.map(xy).join('L') + (r.length === 1 ? 'h0.01' : ''))
+		.join('');
 	const area = runs
 		.filter((r) => r.length > 1)
 		.map((r) => `M${round(r[0][0])},100L${r.map(xy).join('L')}L${round(r.at(-1)![0])},100Z`)
