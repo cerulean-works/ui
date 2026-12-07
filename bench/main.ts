@@ -16,9 +16,17 @@ export interface BenchResult {
 	 * on the chart's canvas, so the GPU's upload and first draw count too.
 	 */
 	firstDrawMs: number;
-	/** Per pan/zoom step: ms between this step's frame and the next (rAF timestamps). */
+	/**
+	 * ms from handing the data over until every copy of it is on the GPU (fenced): the first
+	 * draw for most engines; later for one that uploads the rest when the browser is idle.
+	 */
+	fullUploadMs: number;
+	/**
+	 * Per pan/zoom step: ms between this step's frame and the next (rAF timestamps), the step
+	 * fenced so its GPU work is in it.
+	 */
 	frameMs: number[];
-	/** Per pan/zoom step: ms of script for the step, microtasks included. */
+	/** Per pan/zoom step: ms of script for the step, microtasks included; GPU work is not. */
 	workMs: number[];
 	/**
 	 * Per pan/zoom step, in a second pass: ms for the step plus a GPU fence (`gpuFence`), so work
@@ -100,7 +108,12 @@ async function run(): Promise<BenchResult> {
 	const canvas = el.querySelector('canvas')!;
 	gpuFence(canvas);
 	const firstDrawMs = performance.now() - t;
+	await chart.uploaded?.();
+	gpuFence(canvas);
+	const fullUploadMs = chart.uploaded ? performance.now() - t : firstDrawMs;
 
+	// Each step fenced, so a WebGL engine cannot queue GPU work ahead of the frames and look
+	// cheaper than it is; work is the script alone.
 	const frameMs: number[] = [];
 	const workMs: number[] = [];
 	let last = await frame();
@@ -109,11 +122,15 @@ async function run(): Promise<BenchResult> {
 		chart.setRange(min, max);
 		await null; // engines that batch into a microtask (uPlot) draw before this resumes
 		workMs.push(performance.now() - start);
+		gpuFence(canvas);
 		const now = await frame();
 		frameMs.push(now - last);
 		last = now;
 	}
 
+	// A warm-up fence, so the first fenced step does not carry anything left over.
+	await frame();
+	gpuFence(canvas);
 	const fencedMs: number[] = [];
 	for (const [min, max] of panZoomSteps(data.x)) {
 		await frame();
@@ -137,6 +154,7 @@ async function run(): Promise<BenchResult> {
 		points: data.x.length * data.ys.length,
 		prepareMs,
 		firstDrawMs,
+		fullUploadMs,
 		frameMs,
 		workMs,
 		fencedMs,

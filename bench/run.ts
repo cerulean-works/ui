@@ -167,14 +167,17 @@ const summary = DATASETS.flatMap((data) =>
 			prepareMs: per((r) => r.prepareMs),
 			firstDrawMs: per((r) => r.firstDrawMs),
 			firstDrawSpread: spread(these.map((r) => r.firstDrawMs)),
+			fullUploadMs: per((r) => r.fullUploadMs),
+			fullUploadSpread: spread(these.map((r) => r.fullUploadMs)),
 			frameP50: per((r) => quantile(r.frameMs, 0.5)),
 			frameP95: per((r) => quantile(r.frameMs, 0.95)),
-			workP50: per((r) => quantile(r.workMs, 0.5)),
-			workP95: per((r) => quantile(r.workMs, 0.95)),
+			frameMax: per((r) => Math.max(...r.frameMs)),
+			workStep0: per((r) => r.workMs[0]),
+			workMax: per((r) => Math.max(...r.workMs)),
 			fencedP50: per((r) => quantile(r.fencedMs, 0.5)),
 			fencedP95: per((r) => quantile(r.fencedMs, 0.95)),
+			fencedMax: per((r) => Math.max(...r.fencedMs)),
 			fencedP50Spread: spread(these.map((r) => quantile(r.fencedMs, 0.5))),
-			fencedP95Spread: spread(these.map((r) => quantile(r.fencedMs, 0.95))),
 			fenceMs: per((r) => r.fenceMs),
 			gzip: sizes[engine].gzip
 		};
@@ -204,14 +207,15 @@ const ms = (n: number) => (n < 10 ? n.toFixed(2) : n.toFixed(1));
 const kb = (n: number) => `${(n / 1024).toFixed(1)} KB`;
 const range = ([lo, hi]: [number, number]) => `${ms(lo)} to ${ms(hi)}`;
 const table = [
-	'| Engine | Dataset | Points | First draw | (runs) | Frame p50 | Frame p95 | Work p50 | Work p95 | GPU-fenced p50 | (runs) | GPU-fenced p95 | (runs) | Bundle (gzip) |',
-	'| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
+	'| Engine | Dataset | Points | First draw | (runs) | Full upload | (runs) | Frame p50 | Frame p95 | Frame max | Script step 0 | Script max | Fenced p50 | (runs) | Fenced p95 | Fenced max | Bundle (gzip) |',
+	'| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
 	...summary.map(
 		(s) =>
 			`| ${s.engine} | ${s.data} | ${s.points.toLocaleString('en')} | ${ms(s.firstDrawMs)} | ` +
-			`${range(s.firstDrawSpread)} | ${ms(s.frameP50)} | ${ms(s.frameP95)} | ` +
-			`${ms(s.workP50)} | ${ms(s.workP95)} | ${ms(s.fencedP50)} | ${range(s.fencedP50Spread)} | ` +
-			`${ms(s.fencedP95)} | ${range(s.fencedP95Spread)} | ${kb(s.gzip)} |`
+			`${range(s.firstDrawSpread)} | ${ms(s.fullUploadMs)} | ${range(s.fullUploadSpread)} | ` +
+			`${ms(s.frameP50)} | ${ms(s.frameP95)} | ${ms(s.frameMax)} | ${ms(s.workStep0)} | ` +
+			`${ms(s.workMax)} | ${ms(s.fencedP50)} | ${range(s.fencedP50Spread)} | ` +
+			`${ms(s.fencedP95)} | ${ms(s.fencedMax)} | ${kb(s.gzip)} |`
 	)
 ];
 const sizeRows = Object.entries(sizes).map(
@@ -227,7 +231,11 @@ writeFileSync(
 			`${env.devicePixelRatio}. WebGL renderer: \`${env.renderer}\`. Chart ${env.chart}, ` +
 			`lines ${env.lineWidth}. Medians of ${RUNS} runs, with the least and greatest run ` +
 			`beside them; times in ms. First draw ends at a painted frame (a rAF, then the GPU ` +
-			`fence); fenced times include the fence, nothing subtracted.`,
+			`fence); full upload when every copy of the data is on the GPU (fenced). Every pan ` +
+			`and zoom step is fenced in both passes; frame is rAF to rAF, script the step's ` +
+			`script alone. Fenced times include the fence, nothing subtracted. The fence waits ` +
+			`for the chart's canvas only: TimeChart's SVG axes, grid and readout are not in ` +
+			`fenced times (their layout and paint recording are in frame, on the main thread).`,
 		'',
 		...table,
 		'',

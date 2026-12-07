@@ -3,6 +3,11 @@ import type { Dataset } from '../data.js';
 /** A mounted chart: the benchmark only ever moves its visible x range. */
 export interface Chart {
 	setRange(min: number, max: number): void;
+	/**
+	 * Resolves once every copy of the data is on the GPU, for an engine that uploads part of it
+	 * after the first draw (TimeChart); without it, the first draw put everything up.
+	 */
+	uploaded?(): Promise<void>;
 }
 
 /** One time-series engine behind the same two calls. */
