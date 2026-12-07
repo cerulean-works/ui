@@ -28,7 +28,7 @@ export function layerOpen(): boolean {
 
 /**
  * J and K (and the arrows, once a row is picked) move a cursor over a list's rows, those marked
- * `data-keyrow` inside the element; Enter opens the row's first link, X clicks its checkbox,
+ * `data-keyrow` inside the element; Enter opens the row (its `[data-row-open]` or first link), X clicks its checkbox,
  * ⇧ and the arrows tick the rows they pass, Esc lets go. The row in the cursor carries
  * `data-cursor`, for its style (`data-cursor:bg-muted`). The pointer takes over from the keys.
  *
@@ -64,7 +64,7 @@ export function listKeys(): Attachment<HTMLElement> {
 				mark(list);
 			} else if (cursor >= 0 && e.key === 'Enter') {
 				e.preventDefault();
-				list[cursor]?.querySelector<HTMLElement>('a[href]')?.click();
+				list[cursor]?.querySelector<HTMLElement>('[data-row-open], a[href]')?.click();
 			} else if (cursor >= 0 && e.key === 'x') {
 				list[cursor]?.querySelector<HTMLElement>('[role="checkbox"]')?.click();
 			} else if (cursor >= 0 && e.key === 'Escape') {

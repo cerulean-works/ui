@@ -75,6 +75,20 @@ describe('listKeys', () => {
 		if (typeof stop === 'function') stop();
 	});
 
+	it('opens a row through its [data-row-open] cover before any link', () => {
+		const ul = list(1);
+		const open = document.createElement('button');
+		open.dataset.rowOpen = '';
+		const click = vi.fn();
+		open.addEventListener('click', click);
+		ul.querySelector('li')!.prepend(open);
+		const stop = listKeys()(ul);
+		press('j');
+		press('Enter');
+		expect(click).toHaveBeenCalledOnce();
+		if (typeof stop === 'function') stop();
+	});
+
 	it('ticks the row with x, and the rows passed with ⇧ and the arrows', () => {
 		const ul = list(3);
 		const stop = listKeys()(ul);
