@@ -6,7 +6,7 @@
 	/** Each side's edge, size and where it slides in from. */
 	const sheetVariants = tv({
 		base: [
-			'fixed z-50 flex flex-col gap-4 bg-popover p-5 text-body text-popover-foreground',
+			'fixed z-50 flex flex-col gap-4 overflow-y-auto bg-popover p-5 text-body text-popover-foreground',
 			'shadow-popover outline-none',
 			'data-[state=closed]:animate-sheet-out data-[state=open]:animate-sheet-in'
 		],

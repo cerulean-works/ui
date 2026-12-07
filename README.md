@@ -31,6 +31,9 @@ pnpm add @cerulean/ui
 <HintLayer />
 ```
 
+Mount `<HintLayer />` and `<Toaster />` once in the root layout, and import `toast` from
+`@cerulean/ui` (not from `svelte-sonner`), so every toast reaches the one Toaster.
+
 Dark mode is the `dark` class on `<html>`. Without Tailwind, link `@cerulean/ui/tokens.css`
 for the colour, type and motion tokens alone.
 
