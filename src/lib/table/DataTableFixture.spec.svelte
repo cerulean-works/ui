@@ -27,22 +27,29 @@
 	let widths = $state<Record<string, number>>({});
 	let hidden = $state<string[]>([]);
 	let opened = $state<string | null>(null);
+
+	/** `clickable: false` leaves rows unopenable (a selection-only table); `inPanel` puts the
+	 * table in a focusable panel, as a tab panel is. */
+	let { clickable = true, inPanel = false }: { clickable?: boolean; inPanel?: boolean } = $props();
 </script>
 
 <button type="button">Before</button>
-<DataTable
-	class="w-[600px]"
-	rows={runs}
-	key={(r) => r.id}
-	rowLabel={(r) => r.name}
-	{columns}
-	label="Runs"
-	bind:sort
-	bind:selected
-	bind:widths
-	bind:hidden
-	onrowclick={(r) => (opened = r.id)}
-/>
+<!-- svelte-ignore a11y_no_noninteractive_tabindex -- a stand-in for a bits-ui tab panel -->
+<div tabindex={inPanel ? 0 : undefined} role={inPanel ? 'tabpanel' : undefined}>
+	<DataTable
+		class="w-[600px]"
+		rows={runs}
+		key={(r) => r.id}
+		rowLabel={(r) => r.name}
+		{columns}
+		label="Runs"
+		bind:sort
+		bind:selected
+		bind:widths
+		bind:hidden
+		onrowclick={clickable ? (r) => (opened = r.id) : undefined}
+	/>
+</div>
 <output data-testid="state">
 	{JSON.stringify({ opened, sort, selected: [...selected].sort(), widths, hidden })}
 </output>

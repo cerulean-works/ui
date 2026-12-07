@@ -166,9 +166,17 @@
 	/** A shift-click on a row selects the range to it, rather than opening it or marking text. */
 	function shiftClick(e: MouseEvent, k: string) {
 		if (!e.shiftKey || !selected) return;
-		// A control in a cell (or the row's checkbox) takes its own shift-click.
+		// A control in a cell (or the row's checkbox) takes its own shift-click; a focusable
+		// ancestor outside the row (a tab panel, a dialog) is not one.
+		const row = e.currentTarget as Element;
 		const control = (e.target as Element).closest(CONTROL);
-		if (control && !control.hasAttribute('data-row-open')) return;
+		if (
+			control &&
+			row.contains(control) &&
+			control !== row &&
+			!control.hasAttribute('data-row-open')
+		)
+			return;
 		e.preventDefault();
 		e.stopPropagation();
 		check(k, true);

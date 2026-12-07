@@ -61,6 +61,15 @@ describe('DataTable selection', () => {
 		expect(state().opened).toBeNull();
 	});
 
+	it('selects a range on a shift-click in a selection-only table inside a focusable panel', async () => {
+		render(DataTableFixture, { clickable: false, inPanel: true });
+		await box('Select sft-run-2').click();
+		await row('eval-run-3')
+			.getByText('eval-run-3')
+			.click({ modifiers: ['Shift'] });
+		expect(state().selected).toEqual(['r1', 'r2', 'r3', 'r4']);
+	});
+
 	it('shows some rows checked as indeterminate, and selects all, then none', async () => {
 		render(DataTableFixture);
 		const all = box('Select all rows');
