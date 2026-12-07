@@ -148,6 +148,15 @@ describe('DataTable columns menu', () => {
 		await expect.element(header('Project')).toBeVisible();
 	});
 
+	it('lets the sort go when the sorted column is hidden', async () => {
+		render(DataTableFixture);
+		await header('GPUs').getByRole('button').click();
+		expect(state().sort).toEqual({ id: 'gpus', desc: true });
+		await page.getByRole('button', { name: 'Columns' }).click();
+		await page.getByRole('menuitemcheckbox', { name: 'GPUs' }).click();
+		expect(state().sort).toBeNull();
+	});
+
 	it('leaves out columns that cannot be hidden', async () => {
 		render(DataTableFixture);
 		await page.getByRole('button', { name: 'Columns' }).click();

@@ -37,7 +37,10 @@
 		columns: readonly DataTableColumn<Row>[];
 		/** The column sorted on, or null for the rows as given. The table sorts them. */
 		sort?: DataTableSort | null;
-		/** The keys of the rows checked. Passing it adds the checkbox column. */
+		/**
+		 * The keys of the rows checked. Passing it adds the checkbox column. Keys of rows no longer
+		 * in `rows` (hidden by a filter) stay checked, so act on the ones still in your data.
+		 */
 		selected?: string[];
 		/** Widths dragged by the viewer, by column id. Passing it lets headers be dragged. */
 		widths?: Record<string, number>;
@@ -139,6 +142,8 @@
 	function setShown(id: string, on: boolean) {
 		const rest = (hidden ?? []).filter((h) => h !== id);
 		hidden = on ? rest : [...rest, id];
+		// A hidden column can't show or undo its sort, so hiding it lets the sort go.
+		if (!on && sort?.id === id) sort = null;
 	}
 
 	function cellText(c: DataTableColumn<Row>, row: Row): string {
@@ -160,11 +165,18 @@
 
 	/** A shift-click on a row selects the range to it, rather than opening it or marking text. */
 	function shiftClick(e: MouseEvent, k: string) {
-		if (!e.shiftKey || !selected || (e.target as Element).closest('[role="checkbox"]')) return;
+		if (!e.shiftKey || !selected) return;
+		// A control in a cell (or the row's checkbox) takes its own shift-click.
+		const control = (e.target as Element).closest(CONTROL);
+		if (control && !control.hasAttribute('data-row-open')) return;
 		e.preventDefault();
 		e.stopPropagation();
 		check(k, true);
 	}
+
+	/** What in a row is a control of its own, above the row's open cover. */
+	const CONTROL =
+		'a, button, input, select, textarea, label, summary, [role="button"], [role="checkbox"], [contenteditable], [tabindex]';
 
 	const cellClass = (c: DataTableColumn<Row>) => [
 		'flex min-w-0 items-center px-2.5 whitespace-nowrap',
@@ -320,9 +332,9 @@
 						'group/row relative h-8 items-center border-b border-divider',
 						'data-cursor:shadow-[inset_2px_0_0_var(--ring)]',
 						on ? 'bg-selection/50' : 'hover:bg-muted data-cursor:bg-muted',
-						// Controls in a cell sit above the row's link.
-						'[&_:is(a,button,input,[tabindex]):not([data-row-open])]:relative',
-						'[&_:is(a,button,input,[tabindex]):not([data-row-open])]:z-1'
+						// Controls in a cell sit above the row's link (the same list as CONTROL).
+						'[&_:is(a,button,input,select,textarea,label,summary,[role=button],[contenteditable],[tabindex]):not([data-row-open])]:relative',
+						'[&_:is(a,button,input,select,textarea,label,summary,[role=button],[contenteditable],[tabindex]):not([data-row-open])]:z-1'
 					]}
 					data-keyrow
 					role="row"

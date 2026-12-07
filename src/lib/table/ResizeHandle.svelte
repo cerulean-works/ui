@@ -17,11 +17,15 @@
 	let { label, width, min, onresize, onreset }: Props = $props();
 
 	let dragging = $state(false);
+	/** The header cell's drawn width, read when the handle is focused or grabbed. */
+	let drawn = $state<number>();
 
-	/** The column's width now: the one set, or the header cell's as drawn. */
-	const current = (el: HTMLElement) =>
-		width ?? Math.round(el.parentElement?.getBoundingClientRect().width ?? min);
 	const clamp = (px: number) => Math.max(min, Math.round(px));
+	/** The column's width now, as drawn: the one set (held to `min`), else the cell's own. */
+	function current(el: HTMLElement) {
+		drawn = Math.round(el.parentElement?.getBoundingClientRect().width ?? min);
+		return width === undefined ? drawn : clamp(width);
+	}
 
 	function onpointerdown(e: PointerEvent) {
 		if (e.button !== 0) return;
@@ -60,7 +64,7 @@
 	role="separator"
 	aria-orientation="vertical"
 	aria-label="Resize {label}"
-	aria-valuenow={width}
+	aria-valuenow={width === undefined ? drawn : clamp(width)}
 	aria-valuemin={min}
 	tabindex="0"
 	{@attach hint('Drag to resize, double-click to reset')}
@@ -68,6 +72,7 @@
 	{onpointerdown}
 	{onkeydown}
 	ondblclick={onreset}
+	onfocus={(e) => current(e.currentTarget)}
 >
 	<div
 		class={[
