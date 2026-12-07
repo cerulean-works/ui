@@ -33,6 +33,7 @@
 </script>
 
 <script lang="ts">
+	import { tick, untrack } from 'svelte';
 	import * as AlertDialog from '../alert-dialog/index.js';
 	import FormError from '../form-error/FormError.svelte';
 	import Input from '../input/Input.svelte';
@@ -55,6 +56,16 @@
 	let typed = $state('');
 	let field = $state<HTMLInputElement | null>(null);
 	let cancel = $state<HTMLElement | null>(null);
+	let action = $state<HTMLElement | null>(null);
+
+	// Opened again, from here or by the parent, it starts clean.
+	$effect(() => {
+		if (!open) return;
+		untrack(() => {
+			error = null;
+			typed = '';
+		});
+	});
 
 	const typedRight = $derived(confirmText === undefined || typed.trim() === confirmText);
 
@@ -62,10 +73,6 @@
 	function setOpen(next: boolean) {
 		if (pending) return;
 		open = next;
-		if (!next) {
-			error = null;
-			typed = '';
-		}
 	}
 
 	async function confirm(e: SubmitEvent) {
@@ -80,6 +87,9 @@
 		} catch (failure) {
 			pending = false;
 			error = failureMessage(failure);
+			// The action was disabled while it ran, which dropped focus; give it back for a retry.
+			await tick();
+			(field ?? action)?.focus();
 		}
 	}
 </script>
@@ -144,6 +154,7 @@
 			<AlertDialog.Footer>
 				<AlertDialog.Cancel bind:ref={cancel} disabled={pending}>{cancelLabel}</AlertDialog.Cancel>
 				<AlertDialog.Action
+					bind:ref={action}
 					type="submit"
 					variant={danger ? 'destructive' : 'primary'}
 					{pending}

@@ -51,6 +51,7 @@ describe('ConfirmDialog', () => {
 			.toHaveTextContent('Run is still writing checkpoints');
 		await expect.element(page.getByRole('alertdialog')).toBeVisible();
 		await expect.element(confirm).not.toHaveAttribute('aria-busy');
+		await expect.element(confirm).toHaveFocus();
 
 		await confirm.click();
 		await expect.poll(() => calls).toBe(2);
