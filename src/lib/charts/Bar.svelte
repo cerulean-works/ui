@@ -47,7 +47,7 @@
 <div class={cn('h-1 w-full overflow-hidden rounded-full bg-border', className)} {...aria}>
 	<!-- The width eases so a new reading is seen to move, not just to be different. -->
 	<div
-		class="h-full rounded-full transition-[width] duration-(--motion-base) ease-(--motion-ease)"
+		class="h-full rounded-full transition-[width] duration-(--motion-data) ease-(--motion-ease)"
 		style:width="{fraction * 100}%"
 		style:background="var(--state-{state})"
 	></div>

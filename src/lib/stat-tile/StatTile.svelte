@@ -25,6 +25,11 @@
 		failed?: boolean | string;
 		/** Where the whole tile leads: the full view, another app. */
 		href?: string;
+		/**
+		 * Its place in a landing page's arrival: the tile rises in, staggered by this index, and
+		 * its bar grows from the left after it. Unset, it shows at once.
+		 */
+		arrive?: number;
 		class?: string;
 	}
 
@@ -51,6 +56,7 @@
 		chart,
 		failed = false,
 		href,
+		arrive,
 		class: className
 	}: StatTileProps = $props();
 
@@ -87,8 +93,10 @@
 	class={cn(
 		'flex min-w-0 flex-col gap-1 rounded-lg bg-card p-4 text-card-foreground',
 		href && 'transition-colors hover:bg-muted',
+		arrive != null && 'animate-arrive',
 		className
 	)}
+	style:--arrive-i={arrive}
 	role={href ? undefined : 'group'}
 	aria-label={href ? undefined : title}
 >
@@ -136,7 +144,16 @@
 			aria-valuenow={share}
 			aria-valuetext="{Math.round(share * 100)}%"
 		>
-			<div class={['h-full rounded-full', BAR[tone]]} style:width="{share * 100}%"></div>
+			<!-- A new reading eases to its width; on arrival the bar grows in after its tile. -->
+			<div
+				class={[
+					'h-full rounded-full transition-[width] duration-(--motion-data) ease-(--motion-ease)',
+					arrive != null && 'origin-left animate-grow-x',
+					BAR[tone]
+				]}
+				style:width="{share * 100}%"
+				style:--grow-delay={arrive == null ? undefined : `${360 + arrive * 45}ms`}
+			></div>
 		</div>
 	{/if}
 </svelte:element>
