@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Sheet } from '@cerulean/ui';
+	import { Sheet } from '@cerulean-works/ui';
 
 	const sides = ['top', 'right', 'bottom', 'left'] as const;
 </script>

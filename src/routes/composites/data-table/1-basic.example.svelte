@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { DataTable } from '@cerulean/ui';
+	import { DataTable } from '@cerulean-works/ui';
 
 	const checkpoints = [
 		{ step: 12000, path: 'ckpt/step-12000', size: 16.1, saved: new Date('2026-12-06T21:40') },

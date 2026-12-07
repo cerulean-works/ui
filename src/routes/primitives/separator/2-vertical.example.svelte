@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Separator } from '@cerulean/ui';
+	import { Separator } from '@cerulean-works/ui';
 </script>
 
 <div class="flex h-5 items-center gap-3 text-body text-subtle">

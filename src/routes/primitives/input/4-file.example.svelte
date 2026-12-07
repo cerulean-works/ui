@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Input } from '@cerulean/ui';
+	import { Input } from '@cerulean-works/ui';
 
 	let files = $state<FileList>();
 </script>

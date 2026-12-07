@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Avatar, Chip, CopyButton, Properties, Property, StateMark } from '@cerulean/ui';
+	import { Avatar, Chip, CopyButton, Properties, Property, StateMark } from '@cerulean-works/ui';
 </script>
 
 <div class="max-w-xs">

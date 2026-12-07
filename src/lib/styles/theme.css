@@ -2,7 +2,7 @@
  * The Tailwind 4 layer over the tokens. An app's stylesheet is:
  *
  *   @import 'tailwindcss';
- *   @import '@cerulean/ui/theme.css';
+ *   @import '@cerulean-works/ui/theme.css';
  *   :root { --theme-accent: #8db8e4; }   (optional: the app's accent)
  *
  * It loads the tokens and fonts, tells Tailwind to scan the package's components, maps every

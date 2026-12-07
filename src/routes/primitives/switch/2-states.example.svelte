@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Switch } from '@cerulean/ui';
+	import { Switch } from '@cerulean-works/ui';
 </script>
 
 <div class="flex items-center gap-4">

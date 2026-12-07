@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { TimeChart } from '@cerulean/ui';
+	import { TimeChart } from '@cerulean-works/ui';
 	import { slurmUtilization } from '../../../gallery/data.js';
 </script>
 

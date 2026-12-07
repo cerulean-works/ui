@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Checkbox, Label, Sheet } from '@cerulean/ui';
+	import { Checkbox, Label, Sheet } from '@cerulean-works/ui';
 
 	const states = $state([
 		{ name: 'Running', on: true },

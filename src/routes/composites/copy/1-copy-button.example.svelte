@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { CopyButton } from '@cerulean/ui';
+	import { CopyButton } from '@cerulean-works/ui';
 </script>
 
 <div class="flex items-center gap-1 text-body">

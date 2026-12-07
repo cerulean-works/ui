@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button, toast } from '@cerulean/ui';
+	import { Button, toast } from '@cerulean-works/ui';
 
 	function archive() {
 		toast('Archived 3 runs', {

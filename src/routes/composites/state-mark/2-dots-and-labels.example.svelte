@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { StateMark } from '@cerulean/ui';
+	import { StateMark } from '@cerulean-works/ui';
 
 	const nodes = [
 		{ name: 'gn1101', state: 'ALLOCATED' },

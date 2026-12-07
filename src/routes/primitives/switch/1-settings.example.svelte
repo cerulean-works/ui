@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Label, Switch } from '@cerulean/ui';
+	import { Label, Switch } from '@cerulean-works/ui';
 
 	const settings = $state([
 		{ id: 'fail', label: 'Email me when a run fails', on: true },

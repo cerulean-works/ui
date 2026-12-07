@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button, Popover, Textarea } from '@cerulean/ui';
+	import { Button, Popover, Textarea } from '@cerulean-works/ui';
 
 	let open = $state(false);
 	let note = $state('');

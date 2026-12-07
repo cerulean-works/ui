@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Properties, Property } from '@cerulean/ui';
+	import { Properties, Property } from '@cerulean-works/ui';
 </script>
 
 <div class="max-w-xs">

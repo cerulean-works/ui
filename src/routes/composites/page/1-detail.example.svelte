@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button, Page, Property, Properties, Section, StateMark } from '@cerulean/ui';
+	import { Button, Page, Property, Properties, Section, StateMark } from '@cerulean-works/ui';
 </script>
 
 <div class="flex h-80 flex-col overflow-hidden rounded-lg border">

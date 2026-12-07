@@ -1,5 +1,12 @@
 <script lang="ts">
-	import { Button, KeyboardLayer, Keymap, Keys, ShortcutSheet, setKeymap } from '@cerulean/ui';
+	import {
+		Button,
+		KeyboardLayer,
+		Keymap,
+		Keys,
+		ShortcutSheet,
+		setKeymap
+	} from '@cerulean-works/ui';
 
 	let open = $state(false);
 

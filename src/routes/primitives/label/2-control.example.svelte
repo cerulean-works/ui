@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Checkbox, Label, Switch } from '@cerulean/ui';
+	import { Checkbox, Label, Switch } from '@cerulean-works/ui';
 </script>
 
 <div class="grid gap-3">

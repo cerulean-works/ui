@@ -1,7 +1,7 @@
-# AGENTS.md: @cerulean/ui
+# AGENTS.md: @cerulean-works/ui
 
 Cerulean's shared Svelte 5 library: tokens, primitives, composites, keys, the command palette
-and charts, published as `@cerulean/ui` (npm). Its SvelteKit routes are the gallery.
+and charts, published as `@cerulean-works/ui` (npm). Its SvelteKit routes are the gallery.
 
 ## Commands
 
@@ -19,7 +19,7 @@ All four gates (`check`, `lint`, `test`, `build`) pass before a commit.
 ## Layout
 
 - `src/lib/<folder>/`: one folder per component or family, with an `index.ts` listing what it
-  exports. `src/lib/index.ts` re-exports every folder; apps import only from `@cerulean/ui`.
+  exports. `src/lib/index.ts` re-exports every folder; apps import only from `@cerulean-works/ui`.
 - `src/lib/styles/`: `tokens.css` (plain CSS, framework-free), `theme.css` (Tailwind layer),
   `fonts.css`.
 - `src/routes/<group>/<slug>/`: a gallery page. `+page.svelte` renders `<Examples>` over the

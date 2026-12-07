@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { DataTable } from '@cerulean/ui';
+	import { DataTable } from '@cerulean-works/ui';
 
 	const runs: { id: string; name: string; gpus: number }[] = [];
 </script>

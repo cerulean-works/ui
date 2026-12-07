@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Breadcrumbs } from '@cerulean/ui';
+	import { Breadcrumbs } from '@cerulean-works/ui';
 </script>
 
 <Breadcrumbs

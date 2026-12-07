@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Bar } from '@cerulean/ui';
+	import { Bar } from '@cerulean-works/ui';
 
 	const crawls = [
 		{ name: 'news-tw', done: 812, of: 1000, state: 'running' },

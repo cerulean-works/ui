@@ -1,5 +1,5 @@
 {
-	"name": "@cerulean/ui",
+	"name": "@cerulean-works/ui",
 	"version": "0.1.0",
 	"description": "Cerulean's shared Svelte components, tokens and command palette",
 	"license": "MIT",

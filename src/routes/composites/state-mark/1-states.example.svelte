@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { StateMark } from '@cerulean/ui';
+	import { StateMark } from '@cerulean-works/ui';
 </script>
 
 <div class="flex flex-wrap gap-x-5 gap-y-2">

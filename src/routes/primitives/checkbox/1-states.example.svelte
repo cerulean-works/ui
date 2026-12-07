@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Checkbox } from '@cerulean/ui';
+	import { Checkbox } from '@cerulean-works/ui';
 </script>
 
 <div class="flex items-center gap-4">

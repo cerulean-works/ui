@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Select } from '@cerulean/ui';
+	import { Select } from '@cerulean-works/ui';
 
 	const models = {
 		Llama: ['llama-3-8b', 'llama-3-70b'],

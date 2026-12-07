@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Popover } from '@cerulean/ui';
+	import { Popover } from '@cerulean-works/ui';
 </script>
 
 <Popover.Root>

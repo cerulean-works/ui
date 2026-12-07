@@ -9,7 +9,7 @@
 		setKeymap,
 		setPalette,
 		type Level
-	} from '@cerulean/ui';
+	} from '@cerulean-works/ui';
 
 	const PROJECTS = [
 		{ name: 'pretrain-350m', prefix: 'lr-sweep', runs: 64 },

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Legend, Spark, seriesColors } from '@cerulean/ui';
+	import { Legend, Spark, seriesColors } from '@cerulean-works/ui';
 
 	const colors = seriesColors();
 	const loss = {

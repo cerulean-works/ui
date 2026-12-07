@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { CopyBlock } from '@cerulean/ui';
+	import { CopyBlock } from '@cerulean-works/ui';
 </script>
 
 <div class="grid gap-3">

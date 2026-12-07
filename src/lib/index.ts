@@ -1,9 +1,9 @@
 /**
- * @cerulean/ui: every component, action and type, from one import.
+ * @cerulean-works/ui: every component, action and type, from one import.
  *
- *   import { Button, Dialog, CommandPalette, hint } from '@cerulean/ui';
+ *   import { Button, Dialog, CommandPalette, hint } from '@cerulean-works/ui';
  *
- * Styles come separately: `@cerulean/ui/theme.css` (Tailwind apps) or `@cerulean/ui/tokens.css`.
+ * Styles come separately: `@cerulean-works/ui/theme.css` (Tailwind apps) or `@cerulean-works/ui/tokens.css`.
  * Each folder's `index.ts` lists what it exports; keep this file a list of those folders.
  */
 export * from './button/index.js';

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { DropdownMenu } from '@cerulean/ui';
+	import { DropdownMenu } from '@cerulean-works/ui';
 
 	const projects = ['baselines', 'llama-3-8b-sft', 'qwen-evals'];
 </script>

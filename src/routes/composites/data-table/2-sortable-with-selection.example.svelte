@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button, DataTable, type DataTableSort } from '@cerulean/ui';
+	import { Button, DataTable, type DataTableSort } from '@cerulean-works/ui';
 
 	const nodes = [
 		{ name: 'gn1104', partition: 'gp1d', free: 0, load: 0.97 },

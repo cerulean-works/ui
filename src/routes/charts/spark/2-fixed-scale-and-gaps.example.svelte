@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Spark } from '@cerulean/ui';
+	import { Spark } from '@cerulean-works/ui';
 
 	// GPUs in use on the cluster, out of 256; the exporter was down for an hour (nulls).
 	const gpus = [

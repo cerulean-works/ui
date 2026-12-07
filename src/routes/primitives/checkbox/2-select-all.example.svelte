@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Checkbox, Label } from '@cerulean/ui';
+	import { Checkbox, Label } from '@cerulean-works/ui';
 
 	let runs = $state([
 		{ name: 'sweep-17-lr1e-4', on: true },

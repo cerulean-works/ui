@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Input, Label } from '@cerulean/ui';
+	import { Input, Label } from '@cerulean-works/ui';
 
 	let name = $state('');
 </script>

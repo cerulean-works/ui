@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Bar } from '@cerulean/ui';
+	import { Bar } from '@cerulean-works/ui';
 </script>
 
 <div class="grid w-64 gap-2 rounded-lg border bg-card p-3">

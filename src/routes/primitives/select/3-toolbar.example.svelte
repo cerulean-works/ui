@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button, Select } from '@cerulean/ui';
+	import { Button, Select } from '@cerulean-works/ui';
 
 	const groups = [
 		{ value: 'none', label: 'No grouping' },

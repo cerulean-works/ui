@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Spark, seriesColors } from '@cerulean/ui';
+	import { Spark, seriesColors } from '@cerulean-works/ui';
 
 	const colors = seriesColors();
 	const runs = ['run-0410', 'run-0411', 'run-0412'].map((name, r) => ({

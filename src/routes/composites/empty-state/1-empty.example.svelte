@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button, EmptyState } from '@cerulean/ui';
+	import { Button, EmptyState } from '@cerulean-works/ui';
 </script>
 
 <EmptyState

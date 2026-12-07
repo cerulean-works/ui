@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Avatar } from '@cerulean/ui';
+	import { Avatar } from '@cerulean-works/ui';
 
 	const people = [
 		'Andrew Kuo',

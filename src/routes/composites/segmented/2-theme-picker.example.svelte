@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Segmented } from '@cerulean/ui';
+	import { Segmented } from '@cerulean-works/ui';
 
 	let theme = $state<'light' | 'dark' | 'system'>('system');
 </script>

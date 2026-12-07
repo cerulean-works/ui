@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button, Dialog } from '@cerulean/ui';
+	import { Button, Dialog } from '@cerulean-works/ui';
 
 	let open = $state(false);
 </script>

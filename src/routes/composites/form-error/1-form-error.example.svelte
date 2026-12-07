@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button, FormError, Input, Label } from '@cerulean/ui';
+	import { Button, FormError, Input, Label } from '@cerulean-works/ui';
 
 	let budget = $state(-200);
 	const error = $derived(budget < 0 ? 'a budget is zero or more' : null);

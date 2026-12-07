@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Segmented } from '@cerulean/ui';
+	import { Segmented } from '@cerulean-works/ui';
 
 	let range = $state('7d');
 </script>

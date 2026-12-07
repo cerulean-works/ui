@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Picker, type PickerItem } from '@cerulean/ui';
+	import { Picker, type PickerItem } from '@cerulean-works/ui';
 
 	const items: PickerItem[] = [
 		{ value: 'state', label: 'State', icon: 'circle-dot' },

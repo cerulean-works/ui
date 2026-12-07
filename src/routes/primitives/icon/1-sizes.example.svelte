@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Icon } from '@cerulean/ui';
+	import { Icon } from '@cerulean-works/ui';
 </script>
 
 <div class="flex items-end gap-4 text-subtle">

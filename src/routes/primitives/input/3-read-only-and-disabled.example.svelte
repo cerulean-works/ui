@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Input } from '@cerulean/ui';
+	import { Input } from '@cerulean-works/ui';
 </script>
 
 <div class="grid max-w-xs gap-2">

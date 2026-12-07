@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button, ConfirmDialog, toast } from '@cerulean/ui';
+	import { Button, ConfirmDialog, toast } from '@cerulean-works/ui';
 
 	let open = $state(false);
 

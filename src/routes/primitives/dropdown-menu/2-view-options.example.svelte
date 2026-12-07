@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { DropdownMenu } from '@cerulean/ui';
+	import { DropdownMenu } from '@cerulean-works/ui';
 
 	let sort = $state('created');
 	let showArchived = $state(false);

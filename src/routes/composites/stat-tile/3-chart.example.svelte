@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { StatTile } from '@cerulean/ui';
+	import { StatTile } from '@cerulean-works/ui';
 
 	// Stands in for a Spark, which the charts package draws.
 	const points = [12, 18, 15, 22, 30, 26, 34, 41, 38, 46, 44, 52];

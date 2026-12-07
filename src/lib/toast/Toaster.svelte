@@ -34,7 +34,7 @@
 	<Toaster />
 
 	<script>
-		import { toast } from '@cerulean/ui';
+		import { toast } from '@cerulean-works/ui';
 		toast.success('Run sweep-17 queued');
 		toast.error('Could not reach the cluster', { description: 'nchc-login-2 timed out' });
 	</script>

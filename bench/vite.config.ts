@@ -4,7 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
 
 const engine = process.env.BENCH_ENGINE;
-// `timechart-own`: TimeChart without what every @cerulean/ui component already brings (the
+// `timechart-own`: TimeChart without what every @cerulean-works/ui component already brings (the
 // Svelte runtime, clsx and tailwind-merge), which is what adding it to an app costs.
 const own = engine === 'timechart-own';
 const entry = engine?.startsWith('timechart') ? 'timechart.svelte' : engine;

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button } from '@cerulean/ui';
+	import { Button } from '@cerulean-works/ui';
 </script>
 
 <div class="flex flex-wrap items-center gap-2">

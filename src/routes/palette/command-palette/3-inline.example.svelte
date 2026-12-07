@@ -1,5 +1,10 @@
 <script lang="ts">
-	import { CommandPalette, PaletteController, setPalette, type CommandItem } from '@cerulean/ui';
+	import {
+		CommandPalette,
+		PaletteController,
+		setPalette,
+		type CommandItem
+	} from '@cerulean-works/ui';
 
 	let went = $state<string | null>(null);
 

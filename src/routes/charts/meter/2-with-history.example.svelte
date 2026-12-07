@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Meter } from '@cerulean/ui';
+	import { Meter } from '@cerulean-works/ui';
 
 	// GPUs in use across nchc-gpu-01..32, hourly.
 	const history = [

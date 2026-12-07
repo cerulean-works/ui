@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Picker, type PickerItem } from '@cerulean/ui';
+	import { Picker, type PickerItem } from '@cerulean-works/ui';
 
 	const people: PickerItem[] = [
 		{ name: 'Andrew Kuo', email: 'ak@cerulean.works' },

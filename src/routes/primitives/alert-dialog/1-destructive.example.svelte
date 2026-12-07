@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { AlertDialog } from '@cerulean/ui';
+	import { AlertDialog } from '@cerulean-works/ui';
 
 	let open = $state(false);
 	let deleting = $state(false);

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button, DataTable, type DataTableColumn, type DataTableSort } from '@cerulean/ui';
+	import { Button, DataTable, type DataTableColumn, type DataTableSort } from '@cerulean-works/ui';
 	import { runs, type Run, type RunState } from './runs.ts';
 
 	const DOT: Record<RunState, string> = {

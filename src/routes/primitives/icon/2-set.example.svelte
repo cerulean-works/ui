@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Icon, icons, type IconName } from '@cerulean/ui';
+	import { Icon, icons, type IconName } from '@cerulean-works/ui';
 
 	const names = Object.keys(icons) as IconName[];
 </script>

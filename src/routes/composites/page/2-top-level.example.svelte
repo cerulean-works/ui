@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button, EmptyState, Page, Tabs } from '@cerulean/ui';
+	import { Button, EmptyState, Page, Tabs } from '@cerulean-works/ui';
 
 	let view = $state('active');
 </script>

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button, hint } from '@cerulean/ui';
+	import { Button, hint } from '@cerulean-works/ui';
 
 	let grouped = $state(true);
 </script>

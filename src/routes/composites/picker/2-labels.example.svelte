@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { nameColor, Picker, type PickerItem } from '@cerulean/ui';
+	import { nameColor, Picker, type PickerItem } from '@cerulean-works/ui';
 
 	let items = $state<PickerItem[]>(
 		['baseline', 'long-context', 'sweep', 'dpo', 'ablation', 'release'].map((tag) => ({

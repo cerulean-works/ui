@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Textarea } from '@cerulean/ui';
+	import { Textarea } from '@cerulean-works/ui';
 
 	let config = $state('{ "lr": 3e-4, ');
 </script>

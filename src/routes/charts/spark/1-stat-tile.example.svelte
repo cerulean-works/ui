@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Spark } from '@cerulean/ui';
+	import { Spark } from '@cerulean-works/ui';
 
 	// run-0412's train loss, one value per 500 steps.
 	const loss = Array.from(

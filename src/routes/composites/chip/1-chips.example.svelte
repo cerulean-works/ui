@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Chip } from '@cerulean/ui';
+	import { Chip } from '@cerulean-works/ui';
 
 	let tags = $state(['baseline', 'long-context', 'sweep', 'dpo']);
 </script>

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { KeyboardLayer, Keymap, Keys, setKeymap } from '@cerulean/ui';
+	import { KeyboardLayer, Keymap, Keys, setKeymap } from '@cerulean-works/ui';
 
 	let ran = $state<string | null>(null);
 	let selected = $state(0);

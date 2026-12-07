@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Select } from '@cerulean/ui';
+	import { Select } from '@cerulean-works/ui';
 
 	const ranges = [
 		{ value: '24h', label: 'Last 24 hours' },

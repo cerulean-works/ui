@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Label, Textarea } from '@cerulean/ui';
+	import { Label, Textarea } from '@cerulean-works/ui';
 
 	let notes = $state('');
 </script>

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Label, Select } from '@cerulean/ui';
+	import { Label, Select } from '@cerulean-works/ui';
 
 	const partitions = [
 		{ value: 'gp1d', label: 'gp1d (H100, 1 day)' },

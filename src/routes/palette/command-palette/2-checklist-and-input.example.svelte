@@ -7,7 +7,7 @@
 		setPalette,
 		type CommandItem,
 		type Level
-	} from '@cerulean/ui';
+	} from '@cerulean-works/ui';
 
 	const known = new SvelteSet(['baseline', 'ablation', 'long-context', 'paper', 'rerun']);
 	const tags = new SvelteSet(['baseline']);

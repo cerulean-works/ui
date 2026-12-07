@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Tabs } from '@cerulean/ui';
+	import { Tabs } from '@cerulean-works/ui';
 
 	let tab = $state('overview');
 </script>

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button, Dialog, Input, Label } from '@cerulean/ui';
+	import { Button, Dialog, Input, Label } from '@cerulean-works/ui';
 
 	let open = $state(false);
 	let name = $state('sweep-17-lr3e-4');

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button, Section, StateMark } from '@cerulean/ui';
+	import { Button, Section, StateMark } from '@cerulean-works/ui';
 
 	const checkpoints = [
 		{ step: 'step-12000', state: 'finished' },

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button, Legend, TimeChart, seriesColors, type TimeChartRange } from '@cerulean/ui';
+	import { Button, Legend, TimeChart, seriesColors, type TimeChartRange } from '@cerulean-works/ui';
 	import { lossCurves } from '../../../gallery/data.js';
 
 	// 8 runs of 40,000 steps: 320,000 points.

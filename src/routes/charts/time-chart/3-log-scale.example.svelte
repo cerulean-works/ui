@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { TimeChart } from '@cerulean/ui';
+	import { TimeChart } from '@cerulean-works/ui';
 
 	// Learning-rate schedules: linear warmup, then cosine decay over five decades.
 	const steps = 20_000;

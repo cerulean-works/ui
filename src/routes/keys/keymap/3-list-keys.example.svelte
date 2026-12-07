@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { listKeys } from '@cerulean/ui';
+	import { listKeys } from '@cerulean-works/ui';
 
 	const runs = [
 		{ id: 'r1', name: 'lr-sweep-1', state: 'Finished', project: 'pretrain-350m' },

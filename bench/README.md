@@ -61,7 +61,7 @@ until the run ends) and writes:
     the least and greatest.
 - **Bundle**: each engine's module built alone by Vite (library, adapter, CSS; for Go the
   `wasm_exec.js` glue and the .wasm), gzip -9 and brotli 11. TimeChart's is its JS (the theme
-  CSS is the app's); `timechart-own` leaves out what every @cerulean/ui component already
+  CSS is the app's); `timechart-own` leaves out what every @cerulean-works/ui component already
   brings (the Svelte runtime, clsx, tailwind-merge, tailwind-variants).
 - **Chart**: 1200 x 400 CSS px, at device pixel ratio 2 by default, lines 1.5 CSS px.
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { DataTable, type DataTableColumn } from '@cerulean/ui';
+	import { DataTable, type DataTableColumn } from '@cerulean-works/ui';
 
 	interface Crawl {
 		id: string;

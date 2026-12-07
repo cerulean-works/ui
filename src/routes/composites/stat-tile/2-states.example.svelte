@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { StatTile } from '@cerulean/ui';
+	import { StatTile } from '@cerulean-works/ui';
 </script>
 
 <div class="grid grid-cols-2 gap-3">

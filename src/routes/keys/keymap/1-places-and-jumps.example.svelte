@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Icon, KeyboardLayer, Keymap, Keys, setKeymap } from '@cerulean/ui';
+	import { Icon, KeyboardLayer, Keymap, Keys, setKeymap } from '@cerulean-works/ui';
 
 	let went = $state<string | null>(null);
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button, PageHeader } from '@cerulean/ui';
+	import { Button, PageHeader } from '@cerulean-works/ui';
 </script>
 
 <div class="overflow-hidden rounded-lg border">

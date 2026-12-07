@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Dialog } from '@cerulean/ui';
+	import { Dialog } from '@cerulean-works/ui';
 </script>
 
 <Dialog.Root>

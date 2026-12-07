@@ -1,7 +1,7 @@
 /**
  * Sample data for the chart pages, the same the TimeChart benchmark draws (`bench/data.ts`).
  */
-import type { TimeChartSeries } from '@cerulean/ui';
+import type { TimeChartSeries } from '@cerulean-works/ui';
 
 /** mulberry32: a small seeded generator, so every load draws the same curves. */
 function random(seed: number) {

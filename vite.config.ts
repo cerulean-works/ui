@@ -20,7 +20,7 @@ export default defineConfig({
 	],
 	resolve: {
 		// Gallery examples import the package by its published name, so they read as an app's.
-		alias: { '@cerulean/ui': fileURLToPath(new URL('./src/lib/index.ts', import.meta.url)) }
+		alias: { '@cerulean-works/ui': fileURLToPath(new URL('./src/lib/index.ts', import.meta.url)) }
 	},
 	test: {
 		expect: { requireAssertions: true },

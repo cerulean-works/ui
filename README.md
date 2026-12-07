@@ -1,4 +1,4 @@
-# @cerulean/ui
+# @cerulean-works/ui
 
 Cerulean's shared Svelte 5 components: tokens, primitives, page composites, keyboard
 shortcuts, the command palette and charts. One package for flock, breadcrumbs, canopy, the nest
@@ -7,13 +7,13 @@ console and granary.
 ## Use it
 
 ```sh
-pnpm add @cerulean/ui
+pnpm add @cerulean-works/ui
 ```
 
 ```css
 /* src/routes/layout.css */
 @import 'tailwindcss';
-@import '@cerulean/ui/theme.css';
+@import '@cerulean-works/ui/theme.css';
 
 :root {
 	--theme-accent: #8db8e4; /* your app's accent; every other colour derives from it */
@@ -22,7 +22,7 @@ pnpm add @cerulean/ui
 
 ```svelte
 <script lang="ts">
-	import { Button, HintLayer, hint } from '@cerulean/ui';
+	import { Button, HintLayer, hint } from '@cerulean-works/ui';
 </script>
 
 <Button variant="primary" icon="plus">New run</Button>
@@ -32,9 +32,9 @@ pnpm add @cerulean/ui
 ```
 
 Mount `<HintLayer />` and `<Toaster />` once in the root layout, and import `toast` from
-`@cerulean/ui` (not from `svelte-sonner`), so every toast reaches the one Toaster.
+`@cerulean-works/ui` (not from `svelte-sonner`), so every toast reaches the one Toaster.
 
-Dark mode is the `dark` class on `<html>`. Without Tailwind, link `@cerulean/ui/tokens.css`
+Dark mode is the `dark` class on `<html>`. Without Tailwind, link `@cerulean-works/ui/tokens.css`
 for the colour, type and motion tokens alone.
 
 ## Develop
