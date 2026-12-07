@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { layerOpen, listKeys, typeInto, typing } from './dom.js';
+import { inField, layerOpen, listKeys, typeInto, typing } from './dom.js';
 
 function list(n: number) {
 	const ul = document.createElement('ul');
@@ -171,6 +171,22 @@ describe('listKeys', () => {
 		dialog.dataset.state = 'closed';
 		expect(layerOpen()).toBe(false);
 		if (typeof stop === 'function') stop();
+	});
+});
+
+describe('inField', () => {
+	it('counts fields typed into, not checkboxes, buttons or sliders', () => {
+		const make = (html: string) => {
+			const box = document.createElement('div');
+			box.innerHTML = html;
+			return box.firstElementChild;
+		};
+		for (const field of ['<input>', '<input type="search">', '<textarea></textarea>'])
+			expect(inField(make(field))).toBe(true);
+		expect(inField(make('<div contenteditable><b></b></div>')!.firstElementChild)).toBe(true);
+		for (const type of ['checkbox', 'radio', 'button', 'range', 'color'])
+			expect(inField(make(`<input type="${type}">`))).toBe(false);
+		expect(inField(make('<div contenteditable="false"></div>'))).toBe(false);
 	});
 });
 

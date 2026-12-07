@@ -1,11 +1,20 @@
 import type { Attachment } from 'svelte/attachments';
 
+/** Fields keys are typed into: not a checkbox, a radio, a button or a slider. */
+const FIELDS = [
+	'input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="reset"],' +
+		' [type="range"], [type="color"], [type="file"], [type="image"])',
+	'textarea',
+	'select',
+	'[contenteditable]:not([contenteditable="false"])'
+].join(', ');
+
 /** Whether the element is a field, or inside one: keys pressed there are text. */
 export function inField(target: EventTarget | null): boolean {
 	// A field in a layer that is closing (⌘ K animating out) keeps focus a moment: not a field.
 	return (
 		target instanceof Element &&
-		!!target.closest('input, textarea, select, [contenteditable]') &&
+		!!target.closest(FIELDS) &&
 		!target.closest('[data-state="closed"]')
 	);
 }
