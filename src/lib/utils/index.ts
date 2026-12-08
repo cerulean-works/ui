@@ -10,7 +10,7 @@ const twMergeConfig = {
 	extend: {
 		theme: {
 			text: ['micro', 'small', 'body', 'large', 'title', 'display'],
-			shadow: ['popover']
+			shadow: ['popover', 'glow']
 		}
 	}
 };

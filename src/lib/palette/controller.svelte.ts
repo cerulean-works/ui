@@ -190,8 +190,17 @@ export class PaletteController {
 	/** An input level's way of applying, as shown beside the chips (`≥`). */
 	readonly opLabel = $derived(this.level?.input?.ops[this.#op] ?? null);
 
-	/** The sections to draw, matched and ordered, each capped. */
-	readonly sections: PaletteSection[] = $derived.by(() => this.#sectionsNow());
+	/**
+	 * The sections to draw, matched and ordered, each capped. While the inline list folds it keeps
+	 * the rows it last showed: ending the peek would otherwise swap in the whole list for the
+	 * frames the height takes to close (a tall snap).
+	 */
+	readonly sections: PaletteSection[] = $derived.by(() => {
+		if (this.variant === 'inline' && !this.visible) return this.#lastShown;
+		this.#lastShown = this.#sectionsNow();
+		return this.#lastShown;
+	});
+	#lastShown: PaletteSection[] = [];
 	/** Every row drawn, in order. */
 	readonly rows: PaletteRow[] = $derived(this.sections.flatMap((s) => s.rows));
 	/**

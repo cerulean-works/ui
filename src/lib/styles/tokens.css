@@ -35,11 +35,19 @@
 	--size-title: 20px;
 	--size-display: 28px;
 
-	/* Motion: only menus growing from their trigger and a few confirmations use it */
+	/* Motion: layout changes ease, never snap. Mirrored for scripts in `motion/motion.ts`. */
 	--motion-fast: 120ms;
 	--motion-base: 160ms;
 	--motion-slow: 250ms;
+	/* A landing page's one arrival: its parts rise in, staggered. */
+	--motion-arrive: 420ms;
+	/* A reading moving to a new value: a bar's fill, a meter growing in. */
+	--motion-data: 700ms;
+	/* A line drawing itself in. */
+	--motion-draw: 900ms;
 	--motion-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+	/* Slower to settle than the interface's ease: data and lines arrive, they do not pop. */
+	--motion-ease-data: cubic-bezier(0.25, 0.8, 0.3, 1);
 }
 
 :root,
@@ -57,6 +65,10 @@
 	--elevation-popover:
 		0 0 0 1px oklch(0.2 0.012 265 / 0.06), 0 4px 12px -2px oklch(0.2 0.012 265 / 0.12),
 		0 12px 32px -8px oklch(0.2 0.012 265 / 0.14);
+	/* A field in focus on a landing page: a soft ring and glow in the link colour. */
+	--elevation-glow:
+		0 0 0 3px color-mix(in oklab, var(--link) 12%, transparent),
+		0 0 32px -4px color-mix(in oklab, var(--link) 30%, transparent);
 
 	/* States: fixed meanings, not themed */
 	--destructive: oklch(0.53 0.17 28);

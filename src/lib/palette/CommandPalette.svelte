@@ -20,6 +20,7 @@
 	import Icon from '../icon/Icon.svelte';
 	import Keys from '../keys/Keys.svelte';
 	import * as Dialog from '../dialog/index.js';
+	import HeightBox from '../motion/HeightBox.svelte';
 	import { cn } from '../utils/index.js';
 	import { getPalette } from './controller.svelte.js';
 	import type { CommandItem } from './types.js';
@@ -54,8 +55,11 @@
 		if (key) document.getElementById(optionId(key))?.scrollIntoView({ block: 'nearest' });
 	});
 
-	/** The list's own height, which the box around it eases to. */
-	let listHeight = $state(0);
+	/** The secondary hint last shown, kept while it fades out. */
+	let lastSecondary = $state(palette.secondary);
+	$effect(() => {
+		if (palette.secondary) lastSecondary = palette.secondary;
+	});
 
 	/** A press anywhere but the field keeps the field's focus, so its keys keep working. */
 	function keepFocus(event: PointerEvent) {
@@ -114,7 +118,8 @@
 		onfocus={palette.peek}
 		onblur={palette.variant === 'inline' ? palette.fold : undefined}
 	/>
-	{#if palette.loading && !sketching}
+	<!-- Inline, the beam across the field's top edge says it is loading instead. -->
+	{#if palette.loading && !sketching && palette.variant === 'dialog'}
 		<Icon name="loader-circle" size="sm" class="animate-spin text-muted-foreground" />
 	{/if}
 {/snippet}
@@ -143,11 +148,8 @@
 
 {#snippet list()}
 	<!-- The box eases to the list's height as rows come and go, so nothing snaps. -->
-	<div
-		class="overflow-hidden transition-[height] duration-(--motion-base) ease-(--motion-ease)"
-		style:height={listHeight ? `${listHeight}px` : undefined}
-	>
-		<div bind:offsetHeight={listHeight}>
+	<HeightBox>
+		<div>
 			<!-- An input level with no rows draws no list: only its field and footer. -->
 			<div
 				class="max-h-[min(60vh,28rem)] overflow-y-auto p-1.5"
@@ -247,7 +249,7 @@
 				</p>
 			</div>
 		</div>
-	</div>
+	</HeightBox>
 {/snippet}
 
 {#snippet footer()}
@@ -257,12 +259,27 @@
 		<span class="flex min-w-0 flex-1 items-center gap-1.5">
 			{#if palette.back}<Keys keys={palette.back.keys} />{palette.back.label}{/if}
 		</span>
-		{#if palette.secondary}
-			<span class="flex items-center gap-1.5">
+		<!-- Kept in place and faded, so the primary hint never jumps sideways as it comes and goes. -->
+		<span
+			class={[
+				'flex items-center gap-1.5 transition-opacity duration-(--motion-base)',
+				!palette.secondary && 'opacity-0'
+			]}
+			aria-hidden={!palette.secondary}
+		>
+			{#if palette.secondary}
 				{palette.secondary.label}<Keys keys={palette.secondary.keys} />
-			</span>
-			<span class="h-3.5 w-px bg-divider" aria-hidden="true"></span>
-		{/if}
+			{:else if lastSecondary}
+				{lastSecondary.label}<Keys keys={lastSecondary.keys} />
+			{/if}
+		</span>
+		<span
+			class={[
+				'h-3.5 w-px bg-divider transition-opacity duration-(--motion-base)',
+				!palette.secondary && 'opacity-0'
+			]}
+			aria-hidden="true"
+		></span>
 		<span class="flex items-center gap-1.5 text-foreground">
 			{palette.primary.label}<Keys keys={palette.primary.keys} />
 		</span>
@@ -293,13 +310,19 @@
 		<!-- The surface floats over the page as its rows open, so nothing below moves. -->
 		<div
 			role="presentation"
+			data-palette-surface
 			class={[
 				'absolute inset-x-0 top-0 z-10 overflow-hidden rounded-lg border bg-popover',
-				'text-popover-foreground transition-shadow',
-				palette.visible && 'shadow-popover'
+				'text-popover-foreground transition-[box-shadow,border-color] duration-300',
+				palette.visible ? 'shadow-popover' : 'focus-within:border-link/30 focus-within:shadow-glow'
 			]}
 			onpointerdown={keepFocus}
 		>
+			<!-- The top edge: a light crosses it once on focus, and keeps crossing while a level
+				loads. -->
+			<span class="edge" data-loading={palette.loading || undefined} aria-hidden="true">
+				<span class="beam"></span>
+			</span>
 			<label class="flex h-12 min-w-0 cursor-text items-center gap-2 px-3.5">
 				<Icon name="search" size="md" class="text-muted-foreground" />
 				{@render chips()}
@@ -337,6 +360,58 @@
 		reads as a jolt on a move this short. */
 	.slide {
 		animation: level-in var(--motion-fast) cubic-bezier(0.215, 0.61, 0.355, 1);
+	}
+	.edge {
+		position: absolute;
+		inset: 0 0 auto;
+		z-index: 1;
+		height: 1.5px;
+		overflow: hidden;
+		pointer-events: none;
+	}
+	.beam {
+		position: absolute;
+		inset-block: 0;
+		left: 0;
+		width: 35%;
+		opacity: 0;
+		background: linear-gradient(
+			90deg,
+			transparent,
+			var(--link) 45%,
+			color-mix(in oklab, var(--link) 55%, white) 55%,
+			transparent
+		);
+	}
+	/* Once per focus: it plays as focus comes in and resets when it leaves. */
+	[data-palette-surface]:focus-within .beam {
+		animation: cross 850ms cubic-bezier(0.25, 0.75, 0.35, 1) both;
+	}
+	/* While a level loads it keeps crossing, evenly, until the rows arrive. */
+	.edge[data-loading] .beam {
+		animation: cross 1300ms cubic-bezier(0.45, 0, 0.55, 1) infinite;
+	}
+	@keyframes cross {
+		0% {
+			transform: translateX(-100%);
+			opacity: 0;
+		}
+		15%,
+		80% {
+			opacity: 1;
+		}
+		100% {
+			transform: translateX(290%);
+			opacity: 0;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		/* Still says it is waiting, without the motion. */
+		.edge[data-loading] .beam {
+			animation: none;
+			width: 100%;
+			opacity: 0.5;
+		}
 	}
 	@keyframes level-in {
 		from {

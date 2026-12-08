@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	areaPath,
 	CHUNK,
 	Extents,
 	firstDescent,
@@ -173,5 +174,25 @@ describe('penOffsets', () => {
 		const dense = penOffsets(3);
 		expect(dense).toHaveLength(9);
 		expect(Math.max(...dense.map(([dx]) => dx))).toBe(1.75);
+	});
+});
+
+describe('areaPath', () => {
+	const id = (v: number) => v;
+	const x = [0, 1, 2, 3, 4];
+
+	it('closes each run between gaps down to the floor', () => {
+		const d = areaPath(x, [1, 2, NaN, 3, 4], { x0: 0, x1: 4, columns: 100 }, id, id, 10);
+		expect(d).toBe('M0,10L0,1L1,2L1,10ZM3,10L3,3L4,4L4,10Z');
+	});
+
+	it('draws nothing for a lone point or no room', () => {
+		expect(areaPath([0], [1], { x0: 0, x1: 1, columns: 100 }, id, id, 10)).toBe('');
+		expect(areaPath(x, [1, 2, 3, 4, 5], { x0: 0, x1: 4, columns: 0 }, id, id, 10)).toBe('');
+	});
+
+	it('keeps one point past each edge of the view and no more', () => {
+		const d = areaPath(x, [1, 2, 3, 4, 5], { x0: 1.5, x1: 2.5, columns: 100 }, id, id, 10);
+		expect(d).toBe('M1,10L1,2L2,3L3,4L3,10Z');
 	});
 });

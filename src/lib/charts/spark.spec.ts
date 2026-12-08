@@ -10,8 +10,9 @@ describe('sparkGeometry', () => {
 	});
 
 	it('draws nothing without a value', () => {
-		expect(sparkGeometry([])).toEqual({ line: '', area: '', end: null });
-		expect(sparkGeometry([null, undefined, NaN])).toEqual({ line: '', area: '', end: null });
+		const none = { line: '', tail: '', area: '', end: null };
+		expect(sparkGeometry([])).toEqual(none);
+		expect(sparkGeometry([null, undefined, NaN])).toEqual(none);
 	});
 
 	it('spans only the stretch that has values', () => {
@@ -60,5 +61,44 @@ describe('sparkGeometry', () => {
 		expect(ys).toContain(0);
 		expect(ys).toContain(100);
 		expect(ys.length).toBeLessThanOrEqual(SPARK_COLUMNS * 4);
+	});
+
+	it('draws in a box of any size', () => {
+		const g = sparkGeometry([0, 5, 10], { width: 200, height: 40 });
+		expect(g.line).toBe('M0,40L100,20L200,0');
+		expect(g.area).toBe('M0,40L0,40L100,20L200,0L200,40Z');
+		expect(g.end).toEqual([200, 0]);
+	});
+
+	it('places values along x by their own positions', () => {
+		expect(sparkGeometry([0, 5, 10], { x: [0, 90, 100] }).line).toBe('M0,100L90,50L100,0');
+		// x spans the stretch with values only.
+		expect(sparkGeometry([null, 0, 10], { x: [0, 50, 100] }).line).toBe('M0,100L100,0');
+	});
+
+	it('spaces values evenly when every x is the same', () => {
+		expect(sparkGeometry([0, 10], { x: [3, 3] }).line).toBe('M0,100L100,0');
+	});
+
+	it('splits the newest stretch off as a tail that joins the line', () => {
+		const g = sparkGeometry([0, 1, 2, 3, 4], { from: 3 });
+		expect(g.line).toBe('M0,100L25,75L50,50');
+		expect(g.tail).toBe('M50,50L75,25L100,0');
+		// The wash and the end still cover the whole line.
+		expect(g.end).toEqual([100, 0]);
+		expect(g.area).toBe('M0,100L0,100L25,75L50,50L75,25L100,0L100,100Z');
+	});
+
+	it('draws no tail when from covers nothing or everything', () => {
+		expect(sparkGeometry([0, 1, 2], { from: 0 }).tail).toBe('');
+		expect(sparkGeometry([0, 1, 2], { from: 1 }).tail).toBe('');
+		expect(sparkGeometry([0, 1, 2], { from: 3 }).tail).toBe('');
+		expect(sparkGeometry([0, 1, 2], { from: 2 }).tail).toBe('M50,50L100,0');
+	});
+
+	it('keeps gaps inside a tail', () => {
+		const g = sparkGeometry([0, 1, 2, null, 4], { from: 2 });
+		expect(g.line).toBe('M0,100L25,75');
+		expect(g.tail).toBe('M25,75L50,50M100,0h0.01');
 	});
 });

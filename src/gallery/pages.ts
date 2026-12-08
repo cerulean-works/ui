@@ -6,7 +6,7 @@ export interface GalleryPage {
 	href: string;
 }
 
-const GROUPS = ['primitives', 'composites', 'keys', 'palette', 'charts', 'pages'];
+const GROUPS = ['primitives', 'composites', 'motion', 'keys', 'palette', 'charts', 'pages'];
 
 const title = (slug: string) => slug.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase());
 

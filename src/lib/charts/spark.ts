@@ -1,10 +1,12 @@
-/** A spark's paths in a 100 by 100 box, y downwards, for an SVG stretched over its element. */
+/** A spark's paths in its box (`width` by `height`, y downwards), for an SVG drawn over it. */
 export interface SparkGeometry {
-	/** The line, one subpath per run of values between gaps. */
+	/** The line, one subpath per run of values between gaps; without the tail when one is asked. */
 	line: string;
+	/** The newest stretch, from the value before `from` to the end: drawn in on its own. */
+	tail: string;
 	/** The line's runs closed down to the bottom edge, for the wash under it. */
 	area: string;
-	/** The last point drawn, as percentages of the box. */
+	/** The last point drawn, in the box's units. */
 	end: [x: number, y: number] | null;
 }
 
@@ -13,6 +15,13 @@ export interface SparkScale {
 	min?: number;
 	/** The value at the top edge; unset, the greatest value drawn. */
 	max?: number;
+	/** Where each value sits along x (its step, its time); unset, evenly spaced. */
+	x?: readonly number[];
+	/** The box's width and height. Default 100 by 100. */
+	width?: number;
+	height?: number;
+	/** The index in `values` where the tail starts; unset, no tail. */
+	from?: number;
 }
 
 /**
@@ -31,11 +40,11 @@ type Point = [index: number, value: number] | null;
  */
 export function sparkGeometry(
 	values: readonly (number | null | undefined)[],
-	{ min, max }: SparkScale = {}
+	{ min, max, x: xs, width = 100, height = 100, from }: SparkScale = {}
 ): SparkGeometry {
 	const there = (v: number | null | undefined): v is number => v != null && Number.isFinite(v);
 	const first = values.findIndex(there);
-	if (first < 0) return { line: '', area: '', end: null };
+	if (first < 0) return { line: '', tail: '', area: '', end: null };
 	let last = values.length - 1;
 	while (!there(values[last])) last--;
 	const span = values.slice(first, last + 1);
@@ -81,25 +90,39 @@ export function sparkGeometry(
 	}
 
 	const n = span.length;
-	const x = (i: number) => (n > 1 ? (i / (n - 1)) * 100 : 50);
-	const y = (v: number) => (1 - (Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo)) * 100;
-	const runs: [number, number][][] = [[]];
-	for (const p of points) {
-		if (p) runs.at(-1)!.push([x(p[0]), y(p[1])]);
-		else if (runs.at(-1)!.length) runs.push([]);
-	}
-
+	const x0 = xs?.[first] ?? 0;
+	const x1 = xs?.[last] ?? 0;
+	const x = (i: number) =>
+		(xs && x1 > x0 ? (xs[first + i] - x0) / (x1 - x0) : n > 1 ? i / (n - 1) : 0.5) * width;
+	const y = (v: number) => (1 - (Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo)) * height;
+	// The tail starts one value early, so it joins the line where it left off.
+	const split = from == null ? Infinity : from - first - 1;
+	const runsOf = (part: Point[]) => {
+		const runs: [number, number][][] = [[]];
+		for (const p of part) {
+			if (p) runs.at(-1)!.push([x(p[0]), y(p[1])]);
+			else if (runs.at(-1)!.length) runs.push([]);
+		}
+		return runs.filter((r) => r.length);
+	};
 	const xy = ([a, b]: [number, number]) => `${round(a)},${round(b)}`;
 	// A run of one point gets a hair's length, so its round cap draws a dot.
-	const line = runs
-		.filter((r) => r.length)
-		.map((r) => 'M' + r.map(xy).join('L') + (r.length === 1 ? 'h0.01' : ''))
-		.join('');
+	const pathOf = (runs: [number, number][][]) =>
+		runs.map((r) => 'M' + r.map(xy).join('L') + (r.length === 1 ? 'h0.01' : '')).join('');
+
+	const runs = runsOf(points);
+	const tailed = split > 0 && split < n - 1;
+	const line = pathOf(tailed ? runsOf(points.filter((p) => !p || p[0] <= split)) : runs);
+	const tail = tailed ? pathOf(runsOf(points.filter((p) => !p || p[0] >= split))) : '';
 	const area = runs
 		.filter((r) => r.length > 1)
-		.map((r) => `M${round(r[0][0])},100L${r.map(xy).join('L')}L${round(r.at(-1)![0])},100Z`)
+		.map(
+			(r) =>
+				`M${round(r[0][0])},${round(height)}L${r.map(xy).join('L')}` +
+				`L${round(r.at(-1)![0])},${round(height)}Z`
+		)
 		.join('');
-	return { line, area, end: runs.at(-1)!.at(-1) ?? null };
+	return { line, tail, area, end: runs.at(-1)?.at(-1) ?? null };
 }
 
 const round = (n: number) => Math.round(n * 100) / 100;
