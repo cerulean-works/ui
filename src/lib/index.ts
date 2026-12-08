@@ -41,5 +41,6 @@ export * from './page/index.js';
 export * from './empty-state/index.js';
 export * from './confirm-dialog/index.js';
 export * from './stat-tile/index.js';
+export * from './stack/index.js';
 export * from './picker/index.js';
 export * from './table/index.js';
