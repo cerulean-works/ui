@@ -66,6 +66,36 @@ describe('Stack', () => {
 		await expect.poll(on, { timeout: 3000 }).toBe(0);
 	});
 
+	it('keeps taking turns while the same cards arrive as a new list', async () => {
+		const { container, rerender } = render(Stack<string>, {
+			items,
+			key: (name: string) => name,
+			card,
+			class: 'h-24',
+			interval: 300
+		});
+		// A fresh array far more often than the interval, as an app that polls passes one.
+		const feed = setInterval(() => void rerender({ items: [...items] }), 50);
+		const marks = () => [...container.querySelectorAll('[data-slot="stack-marks"] span')];
+		await expect
+			.poll(() => marks().findIndex((m) => (m as HTMLElement).dataset.on != null), {
+				timeout: 3000
+			})
+			.toBe(1);
+		clearInterval(feed);
+	});
+
+	it('holds while focus is inside, whatever the pointer does', async () => {
+		const { root, on } = stack({ interval: 100 });
+		root.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+		root.dispatchEvent(new PointerEvent('pointerenter'));
+		root.dispatchEvent(new PointerEvent('pointerleave'));
+		await new Promise((r) => setTimeout(r, 500));
+		expect(on()).toBe(0);
+		root.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+		await expect.poll(on, { timeout: 3000 }).toBe(1);
+	});
+
 	it('holds its card while the pointer is over it', async () => {
 		const { root, on } = stack({ interval: 100 });
 		root.dispatchEvent(new PointerEvent('pointerenter'));
@@ -84,6 +114,9 @@ describe('Stack', () => {
 			interval: 0,
 			at: 2
 		});
+		await rerender({ items: ['queue', 'run'] });
+		const marks = [...container.querySelectorAll('[data-slot="stack-marks"] span')];
+		expect(marks.filter((m) => (m as HTMLElement).dataset.on != null)).toHaveLength(1);
 		await rerender({ items: ['queue'] });
 		expect(container.querySelector('[data-slot="stack-marks"]')).toBeNull();
 		expect(container.querySelectorAll('[data-slot="stack-card"]')).toHaveLength(1);

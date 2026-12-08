@@ -6,7 +6,7 @@
 		items: T[];
 		/** A card's identity, so it keeps its place when the list changes. */
 		key: (item: T) => string;
-		/** The index of the card on show. Bind it to read which one that is. */
+		/** The index of the card on show, read from where the stack is scrolled: bind it to read. */
 		at?: number;
 		/** How long a card shows before the next takes its place, in ms. `0` never switches. */
 		interval?: number;
@@ -34,25 +34,11 @@
 	}: StackProps<T> = $props();
 
 	let scroller = $state<HTMLDivElement>();
-	/** A pointer over the stack, or focus inside it, holds its card. */
-	let held = $state(false);
-
-	// A list that got shorter leaves no card past its end on show.
-	$effect(() => {
-		if (at > items.length - 1) at = Math.max(0, items.length - 1);
-	});
-
-	// The next card after `interval`, the first after the last. A card that came on show by a
-	// scroll starts the wait again, as `at` changed.
-	$effect(() => {
-		if (!interval || held || items.length < 2) return;
-		const next = (at + 1) % items.length;
-		const timer = setTimeout(() => {
-			const to = scroller?.children[next] as HTMLElement | undefined;
-			scroller?.scrollTo({ top: to?.offsetTop, behavior: reducedMotion() ? 'instant' : 'smooth' });
-		}, interval);
-		return () => clearTimeout(timer);
-	});
+	/** A pointer over the stack holds its card, and so does focus inside it. */
+	let hovered = $state(false);
+	let focused = $state(false);
+	/** How many cards: a new list of the same cards does not start the wait again. */
+	const count = $derived(items.length);
 
 	/** The card nearest the top of the box is the one on show. */
 	function settle() {
@@ -61,6 +47,29 @@
 		const gaps = tops.map((top) => Math.abs(top - scroller!.scrollTop));
 		at = Math.max(0, gaps.indexOf(Math.min(...gaps)));
 	}
+
+	// `at` is read from where the box is scrolled, from the start and whenever the cards change.
+	$effect(() => {
+		if (count >= 0) settle();
+	});
+
+	// The next card after `interval`, the first after the last. A card that came on show by a
+	// scroll starts the wait again; a parent passing the same values anew does not, as the wait
+	// and the card are read through `$derived`.
+	const wait = $derived(hovered || focused || count < 2 ? 0 : interval);
+	const next = $derived((at + 1) % count);
+	$effect(() => {
+		if (!wait) return;
+		const to = next;
+		const timer = setTimeout(() => {
+			const card = scroller?.children[to] as HTMLElement | undefined;
+			scroller?.scrollTo({
+				top: card?.offsetTop,
+				behavior: reducedMotion() ? 'instant' : 'smooth'
+			});
+		}, wait);
+		return () => clearTimeout(timer);
+	});
 </script>
 
 <!--
@@ -74,7 +83,7 @@
 	<Stack items={cards} key={(c) => c.id} class="h-48">
 		{#snippet card(c)}<Summary {...c} />{/snippet}
 	</Stack>
-	<Stack items={cards} key={(c) => c.id} bind:at interval={20_000} label="Pipelines" />
+	<Stack items={cards} key={(c) => c.id} bind:at interval={20_000} label="Pipelines" {card} />
 	```
 -->
 <div
@@ -82,10 +91,10 @@
 	role="group"
 	aria-label={label}
 	class={cn('relative min-h-0', className)}
-	onpointerenter={() => (held = true)}
-	onpointerleave={() => (held = false)}
-	onfocusin={() => (held = true)}
-	onfocusout={() => (held = false)}
+	onpointerenter={() => (hovered = true)}
+	onpointerleave={() => (hovered = false)}
+	onfocusin={() => (focused = true)}
+	onfocusout={() => (focused = false)}
 >
 	<!-- Focusable while it scrolls, so the arrow keys move through the cards. -->
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
