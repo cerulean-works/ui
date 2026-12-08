@@ -85,6 +85,14 @@ describe('Stack', () => {
 		clearInterval(feed);
 	});
 
+	it('takes its next turn after one that moved nothing, as when it was hidden', async () => {
+		const { root, on } = stack({ interval: 100 });
+		root.style.display = 'none';
+		await new Promise((r) => setTimeout(r, 400));
+		root.style.display = '';
+		await expect.poll(on, { timeout: 3000 }).toBe(1);
+	});
+
 	it('holds while focus is inside, whatever the pointer does', async () => {
 		const { root, on } = stack({ interval: 100 });
 		root.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));

@@ -58,8 +58,10 @@
 	// and the card are read through `$derived`.
 	const wait = $derived(hovered || focused || count < 2 ? 0 : interval);
 	const next = $derived((at + 1) % count);
+	/** Counts the turns taken, so a turn that moved nothing (a hidden stack) still starts the next. */
+	let turn = $state(0);
 	$effect(() => {
-		if (!wait) return;
+		if (!wait || turn < 0) return;
 		const to = next;
 		const timer = setTimeout(() => {
 			const card = scroller?.children[to] as HTMLElement | undefined;
@@ -67,6 +69,7 @@
 				top: card?.offsetTop,
 				behavior: reducedMotion() ? 'instant' : 'smooth'
 			});
+			turn += 1;
 		}, wait);
 		return () => clearTimeout(timer);
 	});
