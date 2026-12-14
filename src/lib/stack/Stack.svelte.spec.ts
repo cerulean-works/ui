@@ -139,13 +139,15 @@ describe('Stack', () => {
 		expect(cards.scrollTop).toBe(0);
 	});
 
-	it('takes no turn by itself for a viewer who asked for less motion', async () => {
+	it('takes its turns at once for a viewer who asked for less motion', async () => {
 		vi.spyOn(window, 'matchMedia').mockImplementation(
 			(query: string) => ({ matches: query.includes('reduce') }) as MediaQueryList
 		);
-		const { on } = stack({ interval: 100 });
-		await new Promise((done) => setTimeout(done, 400));
-		expect(on()).toBe(0);
+		const { cards, on } = stack({ interval: 150 });
+		await expect.poll(on, { timeout: 3000 }).toBe(1);
+		await expect.poll(on, { timeout: 3000 }).toBe(2);
+		await expect.poll(on, { timeout: 3000 }).toBe(0);
+		expect(cards.getAnimations()).toHaveLength(0);
 	});
 
 	it('keeps a card on show when the list gets shorter', async () => {

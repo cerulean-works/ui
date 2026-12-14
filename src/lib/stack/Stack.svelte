@@ -8,7 +8,7 @@
 		key: (item: T) => string;
 		/** The index of the card on show, read from where the stack is scrolled: bind it to read. */
 		at?: number;
-		/** How long a card shows before the next takes its place, in ms. `0` never switches, nor does a viewer's request for less motion. */
+		/** How long a card shows before the next takes its place, in ms. `0` never switches. */
 		interval?: number;
 		/** Which way the cards lie and scroll: stacked (`y`) or side by side (`x`). */
 		axis?: 'x' | 'y';
@@ -63,8 +63,7 @@
 	// The next card after `interval`, the first after the last. A card that came on show by a
 	// scroll starts the wait again; a parent passing the same values anew does not, as the wait
 	// and the card are read through `$derived`.
-	// A viewer who asked for less motion moves the cards by hand only.
-	const wait = $derived(hovered || focused || count < 2 || reducedMotion() ? 0 : interval);
+	const wait = $derived(hovered || focused || count < 2 ? 0 : interval);
 	const next = $derived((at + 1) % count);
 	/** Counts the turns taken, so a turn that moved nothing (a hidden stack) still starts the next. */
 	let turn = $state(0);
@@ -74,7 +73,10 @@
 		const timer = setTimeout(async () => {
 			const card = scroller?.children[to] as HTMLElement | undefined;
 			const place = axis === 'x' ? { left: card?.offsetLeft } : { top: card?.offsetTop };
-			if (to === 0 && scroller) {
+			if (reducedMotion()) {
+				// Less motion: the next card at once, on the same clock.
+				scroller?.scrollTo({ ...place, behavior: 'instant' });
+			} else if (to === 0 && scroller) {
 				// Back to the first card: a fade in place, never a sweep back past every card.
 				const fade = { duration: MOTION.base, easing: EASE };
 				const out = scroller.animate([{ opacity: 1 }, { opacity: 0 }], {
@@ -97,8 +99,8 @@
 <!--
 	@component
 	Several cards in one place, one on show, like a phone's widget stack: they switch by
-	themselves every `interval` (unless the viewer asked for less motion; after the last card the
-	first fades back in place), and a wheel, a swipe or the up and down keys scroll through them,
+	themselves every `interval` (after the last card the first fades back in place; with less
+	motion asked for, each comes at once), and a wheel, a swipe or the up and down keys scroll through them,
 	landing on a card. With `axis="x"` the cards lie side by side: a sideways swipe, a wheel with
 	Shift and the left and right keys move them. A pointer over the stack or focus inside it holds
 	the card. Marks on the right edge (the bottom edge with `axis="x"`) say how many there are and
