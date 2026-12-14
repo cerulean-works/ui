@@ -3,6 +3,13 @@
 Cerulean's shared Svelte 5 library: tokens, primitives, composites, keys, the command palette
 and charts, published as `@cerulean-works/ui` (npm). Its SvelteKit routes are the gallery.
 
+## Design
+
+Every screen built on this library follows `docs/design.md`: Linear as the benchmark, the HCI
+principles by name, restraint, and an independent visual check. The `design` skill
+(`.claude/skills/design`, linked from `.agents/skills/design`) walks through it, and app repos
+fetch both from `main`.
+
 ## Commands
 
 ```sh
