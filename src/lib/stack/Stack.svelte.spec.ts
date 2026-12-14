@@ -113,6 +113,27 @@ describe('Stack', () => {
 		await expect.poll(on, { timeout: 3000 }).toBe(1);
 	});
 
+	it('lays the cards side by side with axis x, marks the one a scroll lands on, and moves on', async () => {
+		const { cards, on } = stack({ axis: 'x', class: 'h-24 w-64' });
+		for (const child of cards.children) {
+			expect(child.clientWidth).toBe(cards.clientWidth);
+			expect(child.clientHeight).toBe(cards.clientHeight);
+		}
+		expect((cards.children[1] as HTMLElement).offsetTop).toBe(
+			(cards.children[0] as HTMLElement).offsetTop
+		);
+		cards.scrollTo({ left: (cards.children[2] as HTMLElement).offsetLeft, behavior: 'instant' });
+		await expect.poll(on).toBe(2);
+		expect(cards.scrollWidth).toBeGreaterThan(cards.clientWidth);
+	});
+
+	it('takes its turns sideways with axis x', async () => {
+		const { cards, on } = stack({ axis: 'x', class: 'h-24 w-64', interval: 150 });
+		await expect.poll(on, { timeout: 3000 }).toBe(1);
+		expect(cards.scrollLeft).toBe((cards.children[1] as HTMLElement).offsetLeft);
+		expect(cards.scrollTop).toBe(0);
+	});
+
 	it('keeps a card on show when the list gets shorter', async () => {
 		const { container, rerender } = render(Stack<string>, {
 			items,
