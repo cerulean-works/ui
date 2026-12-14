@@ -37,6 +37,12 @@ Mount `<HintLayer />` and `<Toaster />` once in the root layout, and import `toa
 Dark mode is the `dark` class on `<html>`. Without Tailwind, link `@cerulean-works/ui/tokens.css`
 for the colour, type and motion tokens alone.
 
+## Design
+
+[`docs/design.md`](docs/design.md) is how Cerulean interfaces are designed: Linear as the
+benchmark, the HCI principles, restraint and the visual check. Agents load it through the `design`
+skill.
+
 ## Develop
 
 `pnpm dev` opens the gallery. See `AGENTS.md` for the conventions and gates.
