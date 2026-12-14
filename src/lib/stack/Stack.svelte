@@ -8,7 +8,7 @@
 		key: (item: T) => string;
 		/** The index of the card on show, read from where the stack is scrolled: bind it to read. */
 		at?: number;
-		/** How long a card shows before the next takes its place, in ms. `0` never switches. */
+		/** How long a card shows before the next takes its place, in ms. `0` never switches, nor does a viewer's request for less motion. */
 		interval?: number;
 		/** Which way the cards lie and scroll: stacked (`y`) or side by side (`x`). */
 		axis?: 'x' | 'y';
@@ -23,7 +23,7 @@
 
 <script lang="ts" generics="T">
 	import { cn } from '../utils/index.js';
-	import { reducedMotion } from '../motion/index.js';
+	import { EASE, MOTION, reducedMotion } from '../motion/index.js';
 
 	let {
 		items,
@@ -63,17 +63,31 @@
 	// The next card after `interval`, the first after the last. A card that came on show by a
 	// scroll starts the wait again; a parent passing the same values anew does not, as the wait
 	// and the card are read through `$derived`.
-	const wait = $derived(hovered || focused || count < 2 ? 0 : interval);
+	// A viewer who asked for less motion moves the cards by hand only.
+	const wait = $derived(hovered || focused || count < 2 || reducedMotion() ? 0 : interval);
 	const next = $derived((at + 1) % count);
 	/** Counts the turns taken, so a turn that moved nothing (a hidden stack) still starts the next. */
 	let turn = $state(0);
 	$effect(() => {
 		if (!wait || turn < 0) return;
 		const to = next;
-		const timer = setTimeout(() => {
+		const timer = setTimeout(async () => {
 			const card = scroller?.children[to] as HTMLElement | undefined;
 			const place = axis === 'x' ? { left: card?.offsetLeft } : { top: card?.offsetTop };
-			scroller?.scrollTo({ ...place, behavior: reducedMotion() ? 'instant' : 'smooth' });
+			if (to === 0 && scroller) {
+				// Back to the first card: a fade in place, never a sweep back past every card.
+				const fade = { duration: MOTION.base, easing: EASE };
+				const out = scroller.animate([{ opacity: 1 }, { opacity: 0 }], {
+					...fade,
+					fill: 'forwards'
+				});
+				await out.finished;
+				scroller.scrollTo({ ...place, behavior: 'instant' });
+				scroller.animate([{ opacity: 0 }, { opacity: 1 }], fade);
+				out.cancel();
+			} else {
+				scroller?.scrollTo({ ...place, behavior: 'smooth' });
+			}
 			turn += 1;
 		}, wait);
 		return () => clearTimeout(timer);
@@ -83,10 +97,12 @@
 <!--
 	@component
 	Several cards in one place, one on show, like a phone's widget stack: they switch by
-	themselves every `interval`, and a wheel, a swipe or the arrow keys scroll through them,
-	landing on a card. A pointer over the stack or focus inside it holds the card. Marks on the
-	right edge (on the bottom edge with `axis="x"`, where the cards lie side by side) say how many
-	there are and which is on show; one card alone shows none.
+	themselves every `interval` (unless the viewer asked for less motion; after the last card the
+	first fades back in place), and a wheel, a swipe or the up and down keys scroll through them,
+	landing on a card. With `axis="x"` the cards lie side by side: a sideways swipe, a wheel with
+	Shift and the left and right keys move them. A pointer over the stack or focus inside it holds
+	the card. Marks on the right edge (the bottom edge with `axis="x"`) say how many there are and
+	which is on show; one card alone shows none.
 
 	```svelte
 	<Stack items={cards} key={(c) => c.id} class="h-48">

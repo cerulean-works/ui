@@ -125,6 +125,11 @@ describe('Stack', () => {
 		cards.scrollTo({ left: (cards.children[2] as HTMLElement).offsetLeft, behavior: 'instant' });
 		await expect.poll(on).toBe(2);
 		expect(cards.scrollWidth).toBeGreaterThan(cards.clientWidth);
+		// The marks run along the bottom edge, in a row.
+		const marks = [...cards.parentElement!.querySelectorAll('[data-slot="stack-marks"] span')];
+		const [first, second] = marks.map((mark) => mark.getBoundingClientRect());
+		expect(second.left).toBeGreaterThan(first.right - 1);
+		expect(second.top).toBe(first.top);
 	});
 
 	it('takes its turns sideways with axis x', async () => {
@@ -132,6 +137,15 @@ describe('Stack', () => {
 		await expect.poll(on, { timeout: 3000 }).toBe(1);
 		expect(cards.scrollLeft).toBe((cards.children[1] as HTMLElement).offsetLeft);
 		expect(cards.scrollTop).toBe(0);
+	});
+
+	it('takes no turn by itself for a viewer who asked for less motion', async () => {
+		vi.spyOn(window, 'matchMedia').mockImplementation(
+			(query: string) => ({ matches: query.includes('reduce') }) as MediaQueryList
+		);
+		const { on } = stack({ interval: 100 });
+		await new Promise((done) => setTimeout(done, 400));
+		expect(on()).toBe(0);
 	});
 
 	it('keeps a card on show when the list gets shorter', async () => {
