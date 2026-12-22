@@ -23,8 +23,10 @@ What that means in practice:
 - Scope the chrome first (sidebar, header, view bar, panels). Page content comes after and inherits it.
 - Two planes: the sidebar is the base surface and the content is the plane lifted above it. Panels inside the content are the same plane, divided by a rule. Menus and dialogs lift once more.
 - Build layers from surface steps and rules, never from boxes. Linear's early concept boxed every pane, and the version it shipped removed the boxes.
-- One header row per pane, about 40px. The breadcrumb, view tabs and quiet controls all share its centre line, and the page title is the last crumb.
+- One header row per pane, 44px (Linear measures 44). The breadcrumb, view tabs and quiet controls all share its centre line, and the page title is the last crumb.
+- Two shared chromes: a Sidebar for apps with many places (Flock, Nest) and a BottomBar for dashboard-style apps (Granary, Breadcrumbs). Both reach the same palette.
 - One alignment grid: one left edge for icons and labels, one icon size and stroke, with counts and metadata aligned right.
+- Icon sizes: 16px in nav rows, 14px in 28px controls; 12px never in a control (only beside small text).
 
 **Density and type**
 
@@ -43,7 +45,9 @@ What that means in practice:
 **Motion and speed**
 
 - No loading screens. Data is local or prefetched, and a page appears complete.
-- Animate only what needs confirming or orienting: a menu growing from its trigger, a drag landing, a row settling into place. A page where everything moves reads as a Christmas tree.
+- Animate only what needs confirming or orienting: a drag landing, a row settling into place, a dialog rising. A page where everything moves reads as a Christmas tree.
+- Menus, submenus, pickers and popovers open in one frame, as Linear's do, and the sidebar hides fully and at once. The palette and dialogs keep a short fade; the palette's list eases to its rows' height as you type, while the rows themselves land in the key's frame.
+- Display dashboards (the office wall) are the one exception: they may rotate and roll their figures, because nobody is clicking them.
 - Layout changes ease and never snap (the motion primitives in `AGENTS.md`).
 - The feel can't be judged from a still. When the question is how something moves, build the options in code and compare them running.
 
