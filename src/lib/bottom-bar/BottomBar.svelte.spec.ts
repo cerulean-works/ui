@@ -251,7 +251,9 @@ describe('BottomBar', () => {
 			const open = (await frames()).at(-1)!;
 			palette.close();
 			const heights = await frames(10);
-			expect(Math.max(...heights)).toBeLessThanOrEqual(open + 1);
+			// Every frame the list is still there, it is its open height: never more, less or none.
+			expect(heights[0]).toBeGreaterThan(0);
+			for (const h of heights.filter(Boolean)) expect(Math.abs(h - open)).toBeLessThanOrEqual(1);
 		});
 
 		it('takes the height of an answer that comes later, rows or none, with nothing typed', async () => {

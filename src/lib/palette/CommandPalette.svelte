@@ -280,9 +280,9 @@
 
 {#snippet list()}
 	<!-- The list is as tall as its rows, up to its cap, and eases to each new height as typing
-		narrows it (Harry, 2026-12-22); the rows themselves paint in the key's frame. The bar keeps
-		one height while typing, taken anew (and eased to) on opening and on each level, and a short
-		one when none match. An input level with no rows draws no list. -->
+		narrows it (Harry, 2026-12-22); the rows themselves paint in the key's frame. The bar's height
+		is set in the script above: its rows', taken at once on opening, eased to on a level or a
+		later answer, held while typing (no match included). An input level draws no list. -->
 	<div
 		bind:this={scroller}
 		onscroll={() => (scrolled = true)}
@@ -464,8 +464,7 @@
 		</Dialog.Content>
 	</Dialog.Root>
 {:else if palette.variant === 'bar'}
-	<!-- One surface: the rows open above the 44px field row and fold back into it. The rows keep
-		their height while typing, so only opening and closing move it. -->
+	<!-- One surface: the rows open above the 44px field row and fold back into it. -->
 	<div
 		bind:this={shell}
 		role="presentation"
