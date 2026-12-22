@@ -22,6 +22,8 @@ export const CARD_GRACE = 120;
 export interface CardOptions {
 	/** A short summary screen readers hear as the element's description: `'$412, 3 parts'`. */
 	summary?: string;
+	/** Beside the element instead of under it: in a list, so the rows below stay in view. */
+	side?: boolean;
 }
 
 /** The card shown now, or pinned open as a popover. */
@@ -34,7 +36,9 @@ export const shown = $state<{
 	pinned: boolean;
 	/** The pointer is in the card. */
 	inside: boolean;
-}>({ owner: null, content: null, arg: '', pinned: false, inside: false });
+	/** Placed beside its element, not under it. */
+	side: boolean;
+}>({ owner: null, content: null, arg: '', pinned: false, inside: false, side: false });
 
 let grace: ReturnType<typeof setTimeout> | undefined;
 /** Focus coming back to an element from its closed card: not a reason to open it again. */
@@ -47,7 +51,13 @@ export function refocus(owner: HTMLElement) {
 	returning = null;
 }
 
-function open(owner: HTMLElement, content: Snippet<[string]>, arg: string, pinned = false) {
+function open(
+	owner: HTMLElement,
+	content: Snippet<[string]>,
+	arg: string,
+	side: boolean,
+	pinned = false
+) {
 	clearTimeout(grace);
 	// One layer at a time: the card takes over from a hint.
 	tip.owner = null;
@@ -56,6 +66,7 @@ function open(owner: HTMLElement, content: Snippet<[string]>, arg: string, pinne
 	shown.arg = arg;
 	shown.pinned = pinned;
 	shown.inside = false;
+	shown.side = side;
 }
 
 /** Closes the owner's card (any card without an owner given), and stops its wait. */
@@ -94,28 +105,41 @@ const CONTROL = 'a[href], button, input, select, textarea, summary, [role="butto
  * The listeners for one element with a card: `content` is read when it opens, so a live value
  * stays current.
  */
-function listen(node: HTMLElement, content: () => Snippet<[string]>, arg: () => string) {
+function listen(
+	node: HTMLElement,
+	content: () => Snippet<[string]>,
+	arg: () => string,
+	side = false
+) {
+	const show = (pinned = false) => open(node, content(), arg(), side, pinned);
 	const enter = (e: PointerEvent) => {
 		if (e.pointerType === 'touch') return;
-		// Warm: straight on from another card or a hint still showing, it opens at once.
-		if ((shown.owner && shown.owner !== node) || tip.owner) open(node, content(), arg());
-		else waitToShow(node, INFO_DELAY, () => open(node, content(), arg()));
+		// Warm: straight on from another card or a pointer's hint still showing, it opens at once
+		// (a focused control's hint stays up, and is no sign the pointer has been reading).
+		if ((shown.owner && shown.owner !== node) || (tip.owner && !tip.below)) show();
+		else waitToShow(node, INFO_DELAY, () => show());
 	};
 	const leave = () => leaveCard(node);
 	const focus = () => {
-		if (returning !== node && node.matches(':focus-visible')) open(node, content(), arg());
+		if (returning !== node && node.matches(':focus-visible')) show();
 	};
 	const blur = () => {
 		if (!shown.pinned) closeCard(node);
 	};
-	const pin = () => open(node, content(), arg(), true);
+	const pin = () => show(true);
 	// A control's press does its own thing (a link goes): its card goes. A mark's card stays.
 	const tap = () => {
 		if (node.matches(CONTROL)) closeCard(node);
 	};
 	const click = (e: MouseEvent) => {
+		if (node.matches(CONTROL)) return;
+		// A mouse click on a mark in an openable row opens the row, as it would without the card.
+		if ((e as PointerEvent).pointerType === 'mouse') {
+			const row = node.closest('[data-keyrow]')?.querySelector<HTMLElement>('[data-row-open]');
+			if (row && !row.contains(node)) row.click();
+			return;
+		}
 		// A tap on a plain mark: its card, as a popover (a click with a mouse already showed it).
-		if (node.matches(CONTROL) || (e as PointerEvent).pointerType === 'mouse') return;
 		pin();
 	};
 	const key = (e: KeyboardEvent) => {
@@ -153,7 +177,8 @@ export function card(
 		const on = listen(
 			node,
 			() => content,
-			() => ''
+			() => '',
+			options.side
 		);
 		node.addEventListener('pointerenter', on.enter);
 		node.addEventListener('pointerleave', on.leave);
@@ -182,6 +207,9 @@ export function card(
 export interface CardsOptions {
 	/** Each cell's summary for screen readers, by its `data-card` value: `'$412, by part'`. */
 	summary?: (key: string) => string;
+	/** Under the cell instead of beside it. Beside is the default: the cells below stay in view
+	 * and the pointer moves down the column without crossing the card. */
+	below?: boolean;
 }
 
 /**
@@ -228,7 +256,8 @@ export function cards(
 				? listen(
 						cell,
 						() => content,
-						() => cell.dataset.card ?? ''
+						() => cell.dataset.card ?? '',
+						!options.below
 					)
 				: undefined;
 			return true;

@@ -15,7 +15,8 @@
 	const EDGE = 8;
 
 	// Under the element, its left edges in line; above it when there is no room below (near the
-	// window's foot), and pulled in from the right edge. Placed in the frame it is drawn in.
+	// window's foot), and pulled in from the right edge. `side`: right of it, top edges in line
+	// (left of it without room), pulled up from the foot. Placed in the frame it is drawn in.
 	$effect(() => {
 		const owner = shown.owner;
 		if (!owner || shown.pinned || !box) return;
@@ -23,9 +24,19 @@
 		const at = owner.getBoundingClientRect();
 		const width = box.offsetWidth;
 		const height = box.offsetHeight;
+		const within = (value: number, size: number, room: number) =>
+			Math.max(EDGE, Math.min(value, room - EDGE - size));
+		if (shown.side) {
+			const right = at.right + GAP + width <= innerWidth - EDGE;
+			place = {
+				left: right ? at.right + GAP : Math.max(EDGE, at.left - GAP - width),
+				top: within(at.top - 4, height, innerHeight)
+			};
+			return;
+		}
 		const below = at.bottom + GAP + height <= innerHeight - EDGE;
 		place = {
-			left: Math.max(EDGE, Math.min(at.left, innerWidth - EDGE - width)),
+			left: within(at.left, width, innerWidth),
 			top: below ? at.bottom + GAP : Math.max(EDGE, at.top - GAP - height)
 		};
 	});
@@ -46,6 +57,34 @@
 		if (!shown.owner || shown.pinned) return;
 		const target = event.target as Node;
 		if (!box?.contains(target) && !shown.owner.contains(target)) closeCard();
+	}
+
+	/** Tab out of a pinned card: it closes and Tab goes on from its element, as if it had
+	 * never opened (the card holds nothing to stop at, or its last stop is passed). */
+	function ontab(event: KeyboardEvent) {
+		const owner = shown.owner;
+		if (event.key !== 'Tab' || !owner) return;
+		const stops = [
+			...(event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>(
+				'a[href], button, input, [tabindex="0"]'
+			)
+		];
+		const edge = event.shiftKey ? stops[0] : stops.at(-1);
+		if (stops.length && document.activeElement !== edge) return;
+		event.preventDefault();
+		const card = event.currentTarget as HTMLElement;
+		const page = [
+			...document.querySelectorAll<HTMLElement>(
+				'a[href], button:not(:disabled), input:not(:disabled), select, textarea, [tabindex="0"]'
+			)
+		].filter((el) => !card.contains(el) && el.getClientRects().length > 0);
+		const next = event.shiftKey ? null : page[page.indexOf(owner) + 1];
+		closeCard();
+		// Once the popover has gone: its focus scope holds focus while it is there.
+		tick().then(() => {
+			refocus(owner);
+			next?.focus();
+		});
 	}
 
 	/** Bound to the pinned popover: closing it closes the card, focus back on its element. */
@@ -102,12 +141,13 @@
 	{#if shown.owner && shown.content && shown.pinned}
 		<Popover.Content
 			customAnchor={shown.owner}
-			side="bottom"
+			side={shown.side ? 'right' : 'bottom'}
 			align="start"
 			sideOffset={GAP}
 			class="w-auto p-3"
 			data-slot="hover-card"
 			onCloseAutoFocus={(e) => e.preventDefault()}
+			onkeydowncapture={ontab}
 		>
 			{@render shown.content(shown.arg)}
 		</Popover.Content>

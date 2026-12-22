@@ -79,6 +79,17 @@ describe('card', () => {
 		expect(shown.owner).toBeNull();
 	});
 
+	it('lets Tab go on from its element when pinned', async () => {
+		render(Fixture);
+		const mark = page.getByTestId('mark').element() as HTMLElement;
+		mark.focus();
+		await userEvent.keyboard('{Enter}');
+		await expect.poll(() => shown.pinned).toBe(true);
+		await userEvent.keyboard('{Tab}');
+		await expect.poll(() => shown.owner).toBeNull();
+		await expect.poll(() => document.activeElement?.textContent).toBe('Pause');
+	});
+
 	it('closes on a scroll that moves its element, not on one elsewhere', async () => {
 		render(Fixture);
 		await userEvent.hover(page.getByTestId('mark').element());
@@ -133,6 +144,16 @@ describe('cards', () => {
 		await expect.poll(() => layer()?.textContent, { interval: 4 }).toContain('Row b');
 		expect(performance.now() - moved).toBeLessThan(100);
 		expect(shown.owner).toBe(b);
+	});
+
+	it('opens beside the cell, so the cells below stay in view', async () => {
+		render(Fixture);
+		const a = page.getByTestId('a').element() as HTMLElement;
+		await userEvent.hover(a);
+		await expect.poll(() => layer()?.textContent).toContain('Row a');
+		await expect
+			.poll(() => layer()!.getBoundingClientRect().left)
+			.toBeGreaterThanOrEqual(a.getBoundingClientRect().right);
 	});
 
 	it('shows a focused cell its card', async () => {
