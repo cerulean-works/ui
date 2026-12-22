@@ -1,2 +1,2 @@
-export { default as Page, type PageProps, type PageWidth } from './Page.svelte';
-export { default as PageHeader, type PageHeaderProps } from './PageHeader.svelte';
+export { default as Page, type PageProps } from './Page.svelte';
+export { default as PageHeader, type PageHeaderProps, type PageWidth } from './PageHeader.svelte';
