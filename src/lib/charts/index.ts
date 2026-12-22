@@ -1,4 +1,7 @@
 export { default as Bar, type BarProps } from './Bar.svelte';
+export { default as Breakdown, type BreakdownProps } from './Breakdown.svelte';
+export { default as StackBar, type StackBarProps } from './StackBar.svelte';
+export { OTHER, shownParts, type Part, type ShownPart } from './breakdown.js';
 export { default as Legend, type LegendProps } from './Legend.svelte';
 export { default as Meter, type MeterProps } from './Meter.svelte';
 export { default as Spark, type SparkProps } from './Spark.svelte';

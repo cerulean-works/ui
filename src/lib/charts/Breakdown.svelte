@@ -1,0 +1,94 @@
+<script lang="ts" module>
+	import type { Part } from './breakdown.js';
+	import type { SeriesColors } from './series.js';
+
+	export interface BreakdownProps {
+		/** What is broken down, over the bar: `Cost this month`. */
+		title: string;
+		/** The parts; at most five rows, the smallest folded into Other. */
+		parts: readonly Part[];
+		/** The whole, on the Total row; past the parts' sum the bar's track shows. Default their sum. */
+		total?: number;
+		/** Said after the total: `GPU h`. Money says its own in `format`. */
+		unit?: string;
+		/** Writes a value: `money`, `bytes`, `duration`. Default `num`. */
+		format?: (n: number) => string;
+		/** One muted line under the total: where the figures come from, what is left out. */
+		footnote?: string;
+		/** The chart's colours, so each part matches its series elsewhere. */
+		colors?: SeriesColors;
+		class?: string;
+	}
+</script>
+
+<script lang="ts">
+	import { num, percent } from '../format/format.js';
+	import { cn } from '../utils/index.js';
+	import { shownParts } from './breakdown.js';
+	import { seriesColors } from './series.js';
+	import StackBar from './StackBar.svelte';
+
+	let {
+		title,
+		parts,
+		total,
+		unit,
+		format = num,
+		footnote,
+		colors = seriesColors(),
+		class: className
+	}: BreakdownProps = $props();
+
+	const shown = $derived(shownParts(parts, colors, { total }));
+	const whole = $derived(total ?? shown.reduce((sum, p) => sum + p.value, 0));
+</script>
+
+<!--
+	@component
+	What a figure is made of: a title, a thin stacked bar, a row per part (largest first, its
+	value and share) and the total under a rule. Made for a hover card on the figure; nothing in
+	it moves.
+
+	```svelte
+	{#snippet cost()}
+		<Breakdown title="Cost this month" parts={costs} total={412} format={money} />
+	{/snippet}
+	<span {@attach card(cost, { summary: 'Cost $412: GPU $312, storage $88, egress $12' })}>
+		{money(412)}
+	</span>
+	```
+-->
+<div class={cn('grid w-64 gap-2.5 text-small', className)}>
+	<div class="grid gap-2">
+		<p class="font-medium text-foreground">{title}</p>
+		<StackBar {parts} {total} {colors} />
+	</div>
+	<table class="w-full border-collapse tabular-nums">
+		<tbody>
+			{#each shown as part (part.label)}
+				<tr class="h-6">
+					<td class="w-3 pr-2">
+						<span class="block size-2 rounded-xs" style:background={part.color}></span>
+					</td>
+					<td class={cn('max-w-0 truncate pr-3', part.other && 'text-muted-foreground')}>
+						{part.label}
+					</td>
+					<td class="pr-2 text-right whitespace-nowrap">{format(part.value)}</td>
+					<td class="w-9 text-right text-muted-foreground">{percent(part.share)}</td>
+				</tr>
+			{/each}
+		</tbody>
+		<tfoot>
+			<tr class="h-7 border-t border-divider font-medium">
+				<td></td>
+				<td class="pr-3">Total</td>
+				<td class="pr-2 text-right whitespace-nowrap" colspan="2">
+					{format(whole)}{#if unit}<span class="font-normal text-muted-foreground">
+							{unit}
+						</span>{/if}
+				</td>
+			</tr>
+		</tfoot>
+	</table>
+	{#if footnote}<p class="text-muted-foreground">{footnote}</p>{/if}
+</div>

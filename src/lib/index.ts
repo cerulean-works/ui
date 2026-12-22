@@ -8,7 +8,9 @@
  */
 export * from './button/index.js';
 export * from './charts/index.js';
+export * from './format/index.js';
 export * from './hint/index.js';
+export * from './hover-card/index.js';
 export * from './icon/index.js';
 export * from './keys/index.js';
 export * from './palette/index.js';
