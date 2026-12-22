@@ -1,6 +1,7 @@
 import type { PaletteSource } from './types.js';
 
-/** Cerulean's sites as people open them. Slurm and Burn are pages of Canopy. */
+/** Cerulean's sites as people open them. Slurm and Burn are pages of Canopy; the Nest Console
+ * lives under `/console`. Granary joins once it has a production address. */
 export const CERULEAN_SITES = [
 	{ id: 'canopy', app: 'canopy', label: 'Canopy', href: 'https://canopy.cerulean.works' },
 	{ id: 'slurm', app: 'canopy', label: 'Slurm', href: 'https://canopy.cerulean.works/slurm' },
@@ -12,7 +13,7 @@ export const CERULEAN_SITES = [
 		label: 'Breadcrumbs',
 		href: 'https://breadcrumbs.cerulean.works'
 	},
-	{ id: 'nest', app: 'nest', label: 'Nest Console', href: 'https://nest.cerulean.works' }
+	{ id: 'nest', app: 'nest', label: 'Nest Console', href: 'https://nest.cerulean.works/console' }
 ] as const;
 
 /** More words a site is found by. */

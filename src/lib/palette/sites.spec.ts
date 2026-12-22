@@ -35,4 +35,9 @@ describe('ceruleanSites', () => {
 		expect(new Set(hrefs).size).toBe(hrefs.length);
 		expect(hrefs.every((href) => href.startsWith('https://'))).toBe(true);
 	});
+
+	it('opens the Nest Console at its own path', () => {
+		const nest = CERULEAN_SITES.find((site) => site.id === 'nest');
+		expect(nest?.href).toBe('https://nest.cerulean.works/console');
+	});
 });
