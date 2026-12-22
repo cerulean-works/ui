@@ -263,4 +263,16 @@ describe('CommandPalette, keys', () => {
 		await expect.element(sheet.getByText('Search and run commands')).toBeVisible();
 		await expect.element(sheet.getByText('Runs', { exact: true }).first()).toBeVisible();
 	});
+
+	it('filters the sheet as you type in it', async () => {
+		flock();
+		await userEvent.keyboard('?');
+		const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+		await expect.element(sheet.getByRole('textbox', { name: 'Filter shortcuts' })).toHaveFocus();
+		await userEvent.keyboard('new');
+		await expect.element(sheet.getByText('New run')).toBeVisible();
+		await expect.element(sheet.getByText('Search and run commands')).not.toBeInTheDocument();
+		await userEvent.keyboard('zzqx');
+		await expect.element(sheet.getByText('No shortcut matches')).toBeVisible();
+	});
 });
