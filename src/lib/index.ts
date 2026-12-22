@@ -45,3 +45,4 @@ export * from './stack/index.js';
 export * from './picker/index.js';
 export * from './table/index.js';
 export * from './sidebar/index.js';
+export * from './progress/index.js';
