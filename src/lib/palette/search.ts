@@ -57,13 +57,32 @@ export function near(a: string, b: string, max: number): boolean {
 /** How many typos a word of this length may have: none under 4 letters. */
 const typos = (word: string) => (word.length >= 8 ? 2 : word.length >= 4 ? 1 : 0);
 
-/** One typed word against a row: 0 when it doesn't match. */
-function wordScore(word: string, label: string, keywords: string[], text: string): number {
+/**
+ * Keywords are cut to this many characters before scoring. A keyword is a name a row is also
+ * known by; a long one is prose (a description), and the scorer's cost grows with its length:
+ * one 8,800-character description cost Flock's palette up to half a second a key.
+ */
+export const KEYWORD_MAX = 200;
+
+/**
+ * A row found by its label scores at least this much, so it ranks above every row found only by
+ * a keyword or a typo; those score below it.
+ */
+const LABEL_FLOOR = 0.5;
+
+/** One typed word against a row: 0 when it doesn't match. Typos only when `forgive`. */
+function wordScore(
+	word: string,
+	label: string,
+	keywords: string[],
+	text: string,
+	forgive: boolean
+): number {
 	const fuzzy = computeCommandScore(label, word, keywords);
 	if (fuzzy > 0) return fuzzy;
 	const bare = compact(word);
 	if (bare && compact(text).includes(bare)) return 0.85;
-	const max = typos(bare);
+	const max = forgive ? typos(bare) : 0;
 	if (!max) return 0;
 	// A typo'd word matches a word of the row, or the start of one ("bnak" → "bank-eval").
 	for (const part of text.toLowerCase().split(SEPARATORS)) {
@@ -72,13 +91,14 @@ function wordScore(word: string, label: string, keywords: string[], text: string
 	return 0;
 }
 
-/**
- * A row's score for what's typed, 0 to 1 (0: hidden). Typed in the row's own order scores as
- * bits-ui's command score does; any other order a little lower; typos lowest.
- */
-export function searchScore(search: string, label: string, keywords: string[] = []): number {
-	const { phrases, words } = parseSearch(search);
-	if (!phrases.length && !words.length) return 1;
+/** What's typed against a label and keywords, 0 to 1: the score `searchScore` tiers. */
+function matchScore(
+	search: string,
+	{ phrases, words }: SearchTerms,
+	label: string,
+	keywords: string[],
+	forgive: boolean
+): number {
 	const text = [label, ...keywords].join(' ');
 	if (!phrases.length) {
 		const whole = computeCommandScore(label, search.trim(), keywords);
@@ -87,7 +107,7 @@ export function searchScore(search: string, label: string, keywords: string[] = 
 	// A phrase keeps its words together and in order; separators count as spaces.
 	const spaced = ` ${spaces(text)} `;
 	if (!phrases.every((p) => spaced.includes(spaces(p)))) return 0;
-	const each = words.map((w) => wordScore(w, label, keywords, text));
+	const each = words.map((w) => wordScore(w, label, keywords, text, forgive));
 	if (each.some((s) => s === 0)) return 0;
 	if (!each.length) return 0.9;
 	return (
@@ -97,6 +117,22 @@ export function searchScore(search: string, label: string, keywords: string[] = 
 			1 / each.length
 		)
 	);
+}
+
+/**
+ * A row's score for what's typed, 0 to 1 (0: hidden). The label is scored first and alone: a
+ * row it finds without a typo scores 0.5 to 1 and its keywords are never read. Otherwise the
+ * label and keywords (each cut to `KEYWORD_MAX`) are scored together, typos forgiven, at 0 to
+ * 0.5. Within a tier, typed in the row's own order scores as bits-ui's command score does; any
+ * other order a little lower; typos lowest.
+ */
+export function searchScore(search: string, label: string, keywords: string[] = []): number {
+	const terms = parseSearch(search);
+	if (!terms.phrases.length && !terms.words.length) return 1;
+	const byLabel = matchScore(search, terms, label, [], false);
+	if (byLabel > 0) return LABEL_FLOOR + (1 - LABEL_FLOOR) * byLabel;
+	const cut = keywords.map((k) => (k.length > KEYWORD_MAX ? k.slice(0, KEYWORD_MAX) : k));
+	return LABEL_FLOOR * matchScore(search, terms, label, cut, true);
 }
 
 /**
