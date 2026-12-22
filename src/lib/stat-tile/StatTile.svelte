@@ -3,10 +3,15 @@
 
 	export interface StatTileProps {
 		/**
-		 * What the figure is, for screen readers: the tile's accessible name, not drawn (the
-		 * figure and its unit say it).
+		 * What the figure is: the tile's accessible name, drawn only with `titled` (the figure and
+		 * its unit usually say it).
 		 */
 		title: string;
+		/**
+		 * Draws the title above the figure, for a figure its unit doesn't name: a metric's last
+		 * value (`eval/loss` `2.023`), a ratio.
+		 */
+		titled?: boolean;
 		/** The figure, formatted by the caller; `null` while there is none yet (a faint dash). */
 		value: string | number | null;
 		/** Beside the figure, muted: `NTD`, `GPUs`, `GB`. */
@@ -48,6 +53,7 @@
 
 	let {
 		title,
+		titled = false,
 		value,
 		unit,
 		total,
@@ -78,12 +84,14 @@
 <!--
 	@component
 	One figure, as big as the tile allows, with no visible title: the figure and its unit say what
-	it is (`1,204,880 NTD`), and `title` names it for screen readers.
+	it is (`1,204,880 NTD`), and `title` names it for screen readers. A figure no unit names (a
+	metric's value) shows its title: `titled`.
 
 	```svelte
 	<StatTile title="Credits left" value={1204880} unit="NTD" meter={0.42} />
 	<StatTile title="GPUs in use" value={213} total={256} unit="GPUs" delta="+12" />
 	<StatTile title="Records today" value="4.2M" failed />
+	<StatTile title="eval/loss" titled value="2.023" chart={spark} />
 	```
 -->
 <svelte:element
@@ -102,7 +110,9 @@
 	aria-label={href ? undefined : title}
 >
 	<!-- A link is named by its content, so its title leads it there (for screen readers only). -->
-	{#if href}<span class="sr-only">{title}:</span>{/if}
+	{#if titled}
+		<p class="truncate text-small text-muted-foreground" {title}>{title}</p>
+	{:else if href}<span class="sr-only">{title}:</span>{/if}
 	{#if failed}
 		<p class="flex h-8.5 items-center gap-2 text-body text-muted-foreground">
 			<span class="size-1.5 flex-none rounded-full bg-state-failed" aria-hidden="true"></span>

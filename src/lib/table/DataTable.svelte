@@ -35,6 +35,11 @@
 		from?: Breakpoint;
 		/** What the column holds, said on hovering its header (in place of an ⓘ). */
 		hint?: string;
+		/**
+		 * Hidden while every row (two or more) shows the same value: a site column on a page of
+		 * one site's rows says nothing.
+		 */
+		hideSame?: boolean;
 	}
 
 	/** Tailwind's breakpoints, as widths in px. */
@@ -70,9 +75,12 @@
 		label?: string;
 		/**
 		 * Drawn in place of the rows when there are none: a compact `EmptyState`. The header goes
-		 * too, so an empty table is one line.
+		 * too, so an empty table is one line. With `onclear`, an empty table says no rows match and
+		 * offers Clear filters instead.
 		 */
 		empty?: Snippet;
+		/** Filters (or a search) are in force: an empty table offers to clear them. */
+		onclear?: () => void;
 		/** Before the first column's content on each row: its icon. */
 		lead?: Snippet<[Row]>;
 		/** A row's menu items (`DropdownMenu.Item`s): a ⋯ at the row's end, shown on hover (always,
@@ -97,6 +105,8 @@
 	import * as DropdownMenu from '../dropdown-menu/index.js';
 	import Checkbox from '../checkbox/Checkbox.svelte';
 	import { cellHints, hint } from '../hint/hint.svelte.js';
+	import Button from '../button/Button.svelte';
+	import EmptyState from '../empty-state/EmptyState.svelte';
 	import Icon from '../icon/Icon.svelte';
 	import { cn } from '../utils/index.js';
 	import ResizeHandle from './ResizeHandle.svelte';
@@ -117,6 +127,7 @@
 		rowLabel = key,
 		label,
 		empty,
+		onclear,
 		lead,
 		menu,
 		hasMenu = () => true,
@@ -133,11 +144,19 @@
 
 	/** The table's own width; until measured (the server), a laptop's, so wide columns render. */
 	let tableWidth = $state(0);
+	/** Every row shows the same in it (and there are two or more rows). */
+	const same = (c: DataTableColumn<Row>) => {
+		if (rows.length < 2) return false;
+		const shows = (row: Row) => (c.format ? c.format(row) : String(c.value?.(row) ?? ''));
+		const first = shows(rows[0]);
+		return rows.every((row) => shows(row) === first);
+	};
 	const shown = $derived(
 		columns.filter(
 			(c) =>
 				!hidden?.includes(c.id) &&
-				(!c.from || (tableWidth || BREAKPOINTS.xl) >= BREAKPOINTS[c.from])
+				(!c.from || (tableWidth || BREAKPOINTS.xl) >= BREAKPOINTS[c.from]) &&
+				!(c.hideSame && same(c))
 		)
 	);
 	/** The column naming the row: the first that fills (no width, not right-aligned). */
@@ -300,7 +319,7 @@
 				'sticky top-0 z-3 h-9 border-b border-divider bg-background text-small text-muted-foreground'
 			]}
 			role="row"
-			hidden={!sorted.length && !!empty}
+			hidden={!sorted.length && !!(empty || onclear)}
 		>
 			{#if selected}
 				<div class="flex items-center pl-3" role="columnheader">
@@ -317,6 +336,7 @@
 				{@const on = sort?.id === c.id}
 				<div
 					class={['relative', cellClass(c)]}
+					data-column={c.id}
 					role="columnheader"
 					aria-sort={on ? (sort?.desc ? 'descending' : 'ascending') : undefined}
 					{@attach hint(c.hint ?? null)}
@@ -504,7 +524,17 @@
 					</div>
 				{/if}
 			{:else}
-				{#if empty}
+				{#if onclear}
+					<div class={ROW} role="row">
+						<div class="col-span-full" role="cell">
+							<EmptyState compact title="No rows match these filters">
+								{#snippet actions()}
+									<Button variant="outline" size="sm" onclick={onclear}>Clear filters</Button>
+								{/snippet}
+							</EmptyState>
+						</div>
+					</div>
+				{:else if empty}
 					<div class={ROW} role="row">
 						<div class="col-span-full" role="cell">{@render empty()}</div>
 					</div>

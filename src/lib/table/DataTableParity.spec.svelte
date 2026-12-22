@@ -13,14 +13,23 @@
 		rows,
 		dense = false,
 		width = 1100,
-		menuFor
-	}: { rows: Host[]; dense?: boolean; width?: number; menuFor?: string } = $props();
+		menuFor,
+		hideSame = false,
+		onclear
+	}: {
+		rows: Host[];
+		dense?: boolean;
+		width?: number;
+		menuFor?: string;
+		hideSame?: boolean;
+		onclear?: () => void;
+	} = $props();
 
-	const columns: DataTableColumn<Host>[] = [
+	const columns: DataTableColumn<Host>[] = $derived([
 		{ id: 'name', label: 'Host', value: (h) => h.name, hint: 'The host crawled' },
-		{ id: 'site', label: 'Site', value: (h) => h.site, from: 'lg' },
+		{ id: 'site', label: 'Site', value: (h) => h.site, from: 'lg', hideSame },
 		{ id: 'passes', label: 'Passes', value: (h) => h.passes, align: 'end' }
-	];
+	]);
 	let expanded = $state<string[]>([]);
 	let picked = $state('');
 </script>
@@ -32,6 +41,7 @@
 		rowLabel={(h) => h.name}
 		{columns}
 		{dense}
+		{onclear}
 		bind:expanded
 		hasMenu={(h) => !menuFor || h.id === menuFor}
 	>

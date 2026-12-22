@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import Fixture from './DataTableParity.spec.svelte';
@@ -73,5 +73,25 @@ describe('DataTable, as the apps use it', () => {
 		const header = document.querySelector('[role="columnheader"]')!.parentElement!;
 		expect(header.hidden).toBe(true);
 		await expect.element(page.getByTestId('footer')).toBeVisible();
+	});
+
+	it('hides a column every row shows the same in, when asked', async () => {
+		const { rerender } = render(Fixture, { rows: HOSTS, hideSame: true });
+		await expect.poll(headers).not.toContain('Site');
+		await rerender({
+			rows: [...HOSTS, { id: 'c', name: 'pypi.org', site: 'pypi', passes: 1 }],
+			hideSame: true
+		});
+		await expect.poll(headers).toContain('Site');
+	});
+
+	it('offers Clear filters when the filters leave no rows', async () => {
+		const onclear = vi.fn();
+		render(Fixture, { rows: [], onclear });
+		await expect.element(page.getByText('No rows match these filters')).toBeVisible();
+		await page.getByRole('button', { name: 'Clear filters' }).click();
+		expect(onclear).toHaveBeenCalled();
+		const head = document.querySelector('[role="columnheader"]')?.closest('[role="row"]');
+		expect(head?.hasAttribute('hidden')).toBe(true);
 	});
 });
