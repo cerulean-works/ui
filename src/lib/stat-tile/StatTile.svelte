@@ -51,6 +51,7 @@
 	import { hint } from '../hint/index.js';
 	import Icon from '../icon/Icon.svelte';
 	import { cn } from '../utils/index.js';
+	import { num } from '../format/format.js';
 
 	let {
 		title,
@@ -68,14 +69,11 @@
 		class: className
 	}: StatTileProps = $props();
 
-	const shown = $derived(typeof value === 'number' ? value.toLocaleString('en-US') : value);
+	const shown = $derived(typeof value === 'number' ? num(value) : value);
 	const falling = $derived(delta?.trim().startsWith('-') || delta?.trim().startsWith('−'));
 	/** What follows the figure, muted: `of 256 GPUs`. */
 	const after = $derived(
-		[
-			total != null && `of ${typeof total === 'number' ? total.toLocaleString('en-US') : total}`,
-			unit
-		]
+		[total != null && `of ${typeof total === 'number' ? num(total) : total}`, unit]
 			.filter(Boolean)
 			.join(' ')
 	);

@@ -17,8 +17,6 @@
 		onsize?: (size: number) => void;
 		class?: string;
 	}
-
-	const fmt = (n: number) => n.toLocaleString('en-US');
 </script>
 
 <script lang="ts">
@@ -28,6 +26,7 @@
 	import { hint } from '../hint/index.js';
 	import { cn } from '../utils/index.js';
 
+	import { num } from '../format/format.js';
 	let {
 		page,
 		size,
@@ -44,7 +43,7 @@
 	const from = $derived(total ? (page - 1) * size + 1 : 0);
 	const to = $derived(Math.min(total, page * size));
 	// Digits are one width (tabular figures): the widest range has the most digits.
-	const widest = $derived(fmt(Number('8'.repeat(String(Math.max(1, total)).length))));
+	const widest = $derived(num(Number('8'.repeat(String(Math.max(1, total)).length))));
 	let open = $state(false);
 
 	function resize(value: string) {
@@ -71,7 +70,7 @@
 	aria-label="{label} pages"
 >
 	<span class="mr-1 inline-grid text-right">
-		<span class="col-start-1 row-start-1">{fmt(from)}–{fmt(to)}</span>
+		<span class="col-start-1 row-start-1">{num(from)}–{num(to)}</span>
 		<!-- Drawn by CSS, so the copy isn't in the page's text. -->
 		<span
 			class="invisible col-start-1 row-start-1 before:content-[attr(data-widest)]"
@@ -79,7 +78,7 @@
 			aria-hidden="true"
 		></span>
 	</span>
-	<span class="mr-1 text-muted-foreground">of {fmt(total)}</span>
+	<span class="mr-1 text-muted-foreground">of {num(total)}</span>
 	{#if pages > 1}
 		{#each [{ to: page - 1, name: 'Previous page', icon: 'chevron-left', off: page <= 1 }, { to: page + 1, name: 'Next page', icon: 'chevron-right', off: page >= pages }] as const as arrow (arrow.name)}
 			<Button

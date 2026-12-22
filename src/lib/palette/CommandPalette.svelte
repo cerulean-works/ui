@@ -30,6 +30,7 @@
 	import { cn } from '../utils/index.js';
 	import { getPalette } from './controller.svelte.js';
 	import type { CommandItem } from './types.js';
+	import { num } from '../format/format.js';
 
 	let { controller, above, start, end, class: className }: CommandPaletteProps = $props();
 	// Read once: a palette view draws one controller for its life.
@@ -348,7 +349,7 @@
 										onpointerdown={(e) => e.preventDefault()}
 										onclick={() => palette.showAll(section.name)}
 									>
-										Show all {(section.rows.length + section.more).toLocaleString()}
+										Show all {num(section.rows.length + section.more)}
 									</button>
 								{/if}
 							</div>

@@ -114,6 +114,7 @@
 	import { scrollFade } from './scroll-fade.js';
 	import { clickSelect, toggleAll } from './selection.js';
 	import { nextSort, sortRows } from './sort.js';
+	import { date, num } from '../format/format.js';
 
 	let {
 		rows,
@@ -234,8 +235,8 @@
 		if (c.format) return c.format(row);
 		const v = c.value?.(row);
 		if (v === null || v === undefined) return '';
-		if (typeof v === 'number') return v.toLocaleString();
-		if (v instanceof Date) return v.toLocaleDateString();
+		if (typeof v === 'number') return num(v);
+		if (v instanceof Date) return date(v);
 		return String(v);
 	}
 
