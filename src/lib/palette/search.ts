@@ -138,11 +138,12 @@ export function searchScore(search: string, label: string, keywords: string[] = 
 /**
  * Whether each word typed is spelled out in the name or one of its keywords, separators
  * ignored ("bankeval" is in "bank-eval"): a sure match, unlike one only a typo or a few letters
- * scattered through the name away ("bnak", "gpu2" for "gpu-node-2").
+ * scattered through the name away ("bnak", "gpu2" for "gpu-node-2"). Keywords are cut to
+ * `KEYWORD_MAX`, as for the score.
  */
 export function spelledIn(search: string, label: string, keywords: string[] = []): boolean {
 	const { phrases, words } = parseSearch(search);
-	const names = [label, ...keywords].map(compact);
+	const names = [label, ...keywords.map((k) => k.slice(0, KEYWORD_MAX))].map(compact);
 	return [...phrases, ...words].every((typed) =>
 		names.some((name) => name.includes(compact(typed)))
 	);

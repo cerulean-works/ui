@@ -1,7 +1,7 @@
 import { createContext, untrack } from 'svelte';
 import { latest, type Keymap } from '../keys/keymap.svelte.js';
 import { LruCache } from './lru.js';
-import { enterDefault, searchScore } from './search.js';
+import { enterDefault, searchScore, spelledIn } from './search.js';
 import type {
 	CommandItem,
 	Level,
@@ -638,7 +638,13 @@ export class PaletteController {
 					: Math.min(1, searchScore(q, c.item.label, c.item.keywords) * c.boost)
 			}))
 			.filter((c) => c.score > 0 || c.answered || c.item.create);
-		const groups = groupBy(scored, (c) => c.item.group).map((rows) => {
+		// Rows that spell out what's typed hide those only scattered letters or a typo find
+		// ("pts" is not Settings): the loose ones show only when nothing is spelled out.
+		const sure = scored.filter(
+			(c) => c.answered || c.item.create || spelledIn(q, c.item.label, c.item.keywords)
+		);
+		const kept = sure.some((c) => !c.item.create) ? sure : scored;
+		const groups = groupBy(kept, (c) => c.item.group).map((rows) => {
 			const found = rows.filter((c) => !c.item.create);
 			if (sort) found.sort((a, b) => b.score - a.score);
 			const createOnly = !found.length;

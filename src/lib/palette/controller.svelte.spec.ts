@@ -927,6 +927,35 @@ describe('keys', () => {
 
 // ---- Writes and reading ahead -----------------------------------------------------------
 
+describe('loose matches', () => {
+	function rows(...labels: string[]) {
+		const palette = new PaletteController();
+		palette.source({
+			id: 'rows',
+			items: () => labels.map((label) => ({ id: label, label, group: 'Rows', run: vi.fn() }))
+		});
+		palette.show();
+		return palette;
+	}
+
+	it('hides rows only scattered letters find while another spells out what is typed', () => {
+		const palette = rows('Settings', 'Theme: system', 'pts-ablation');
+		palette.query = 'pts';
+		expect(labels(palette)).toEqual(['pts-ablation']);
+		const evals = rows('Does synthetic tc help the w2 mix?', 'chinchilla scaling');
+		evals.query = 'chin';
+		expect(labels(evals)).toEqual(['chinchilla scaling']);
+	});
+
+	it('still finds by scattered letters or a typo when nothing is spelled out', () => {
+		const palette = rows('Settings', 'Members');
+		palette.query = 'stngs';
+		expect(labels(palette)).toEqual(['Settings']);
+		palette.query = 'membres';
+		expect(labels(palette)).toEqual(['Members']);
+	});
+});
+
 describe('write rows', () => {
 	function ask() {
 		const send = vi.fn();
