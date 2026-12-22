@@ -99,6 +99,11 @@
 		footer?: Snippet;
 		/** 32px rows for one-line content; default 36px, Linear's. */
 		dense?: boolean;
+		/**
+		 * The rows are on their way: this many placeholder rows in the columns' own tracks, shown
+		 * once the wait has run past 400 ms (nothing before; no empty state meanwhile).
+		 */
+		loading?: number;
 	};
 </script>
 
@@ -115,6 +120,8 @@
 	import { clickSelect, toggleAll } from './selection.js';
 	import { nextSort, sortRows } from './sort.js';
 	import { date, num } from '../format/format.js';
+	import Skeleton from '../skeleton/Skeleton.svelte';
+	import { Late } from '../skeleton/late.svelte.js';
 
 	let {
 		rows,
@@ -138,11 +145,15 @@
 		head,
 		footer,
 		dense = false,
+		loading,
 		class: className,
 		...rest
 	}: DataTableProps<Row> = $props();
 
 	const MIN_WIDTH = 64;
+	const late = new Late(() => !!loading);
+	/** Placeholder widths, varied so the rows read as text, not as a grid of bars. */
+	const SKELETON_WIDTHS = ['w-3/4', 'w-1/2', 'w-2/3', 'w-5/6', 'w-2/5'];
 
 	/** The table's own width; until measured (the server), a laptop's, so wide columns render. */
 	let tableWidth = $state(0);
@@ -316,7 +327,13 @@
 	bind:clientWidth={tableWidth}
 	{...rest}
 >
-	<div class="grid min-w-min" style:grid-template-columns={tracks} role="table" aria-label={label}>
+	<div
+		class="grid min-w-min"
+		style:grid-template-columns={tracks}
+		role="table"
+		aria-label={label}
+		aria-busy={loading ? true : undefined}
+	>
 		<div
 			class={[
 				ROW,
@@ -426,127 +443,151 @@
 			onpointerovercapture={describeCut}
 			{@attach cellHints}
 		>
-			{#each sorted as row (key(row))}
-				{@const k = key(row)}
-				{@const on = checked.has(k)}
-				{@const link = href?.(row)}
-				<!-- A shift-click selects a range; the row's checkbox is the focusable way to select. -->
-				<!-- svelte-ignore a11y_interactive_supports_focus -->
-				<div
-					class={[
-						ROW,
-						'group/row relative items-center border-b border-divider',
-						dense ? 'h-8' : 'h-9',
-						'data-cursor:shadow-[inset_2px_0_0_var(--ring)]',
-						on ? 'bg-selection/50' : 'hover:bg-muted data-cursor:bg-muted',
-						// Controls in a cell sit above the row's link (the same list as CONTROL).
-						'[&_:is(a,button,input,select,textarea,label,summary,[role=button],[contenteditable],[tabindex]):not([data-row-open])]:relative',
-						'[&_:is(a,button,input,select,textarea,label,summary,[role=button],[contenteditable],[tabindex]):not([data-row-open])]:z-1'
-					]}
-					data-keyrow
-					role="row"
-					aria-selected={selected ? on : undefined}
-					onmousedown={(e) => e.shiftKey && selected && e.preventDefault()}
-					onclickcapture={(e) => shiftClick(e, k)}
-				>
-					{#if selected}
-						<div class="flex items-center pl-3" role="cell">
-							<Checkbox
-								bind:checked={() => on, () => {}}
-								aria-label="Select {rowLabel(row)}"
-								onclick={(e) => check(k, e.shiftKey)}
-							/>
-						</div>
-					{/if}
-					{#each shown as c, i (c.id)}
-						<div class={['overflow-hidden', cellClass(c), i === 0 && 'gap-2']} role="cell">
-							{#if i === 0 && expand}
-								<button
-									type="button"
-									class="-ml-1 grid size-5 flex-none place-items-center rounded-xs text-muted-foreground hover:bg-muted hover:text-foreground"
-									aria-expanded={open.has(k)}
-									aria-label="{open.has(k) ? 'Close' : 'Open'} {rowLabel(row)}"
-									onclick={() => toggleOpen(k)}
-								>
-									<Icon
-										name="chevron-right"
-										size="xs"
-										class={['transition-transform', open.has(k) && 'rotate-90']}
+			{#if loading}
+				{#if late.current}
+					{#each { length: loading }, r (r)}
+						<div
+							class={[ROW, 'items-center border-b border-divider', dense ? 'h-8' : 'h-9']}
+							role="row"
+						>
+							{#if selected}<div role="cell"></div>{/if}
+							{#each shown as c, i (c.id)}
+								<div class={cellClass(c)} role="cell">
+									<Skeleton
+										class={c.align === 'end'
+											? 'ml-auto w-10'
+											: SKELETON_WIDTHS[(r + i) % SKELETON_WIDTHS.length]}
 									/>
-								</button>
-							{/if}
-							{#if i === 0 && lead}
-								<span class="flex flex-none items-center text-muted-foreground">
-									{@render lead(row)}
-								</span>
-							{/if}
-							{#if c.cell}
-								{@render c.cell(row)}
-							{:else}
-								<span class="min-w-0 truncate" data-cell-hint>{cellText(c, row)}</span>
-							{/if}
-							<!-- In the first cell, covering the row (the cells don't position it). -->
-							{#if i === 0 && link !== undefined}
-								<!-- eslint-disable svelte/no-navigation-without-resolve -- callers pass resolved paths -->
-								<a
-									class="absolute inset-0 focus-visible:-outline-offset-2"
-									href={link}
-									data-row-open
-									aria-label={rowLabel(row)}
-									onclick={onrowclick && ((e) => onrowclick(row, e))}
-								></a>
-								<!-- eslint-enable svelte/no-navigation-without-resolve -->
-							{:else if i === 0 && onrowclick}
-								<button
-									type="button"
-									class="absolute inset-0 focus-visible:-outline-offset-2"
-									data-row-open
-									aria-label={rowLabel(row)}
-									onclick={(e) => onrowclick(row, e)}
-								></button>
-							{/if}
+								</div>
+							{/each}
+							{#if !fills}<div></div>{/if}
+							{#if hidden || menu}<div></div>{/if}
 						</div>
 					{/each}
-					{#if menu}
-						{#if !fills}<div aria-hidden="true"></div>{/if}
-						<div class="flex items-center justify-center" role="cell">
-							{#if hasMenu(row)}
-								<DropdownMenu.Root>
-									<DropdownMenu.Trigger
-										variant="quiet"
-										size="icon-xs"
-										icon="ellipsis"
-										class="opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100"
-										aria-label="Actions for {rowLabel(row)}"
-									/>
-									<DropdownMenu.Content align="end">{@render menu(row)}</DropdownMenu.Content>
-								</DropdownMenu.Root>
-							{/if}
-						</div>
-					{/if}
-				</div>
-				{#if expand && open.has(k)}
-					<div class={[ROW, 'border-b border-divider bg-muted/40']} role="row">
-						<div class="col-span-full px-3 py-2" role="cell">{@render expand(row)}</div>
-					</div>
 				{/if}
 			{:else}
-				{#if onclear}
-					<div class={ROW} role="row">
-						<div class="col-span-full" role="cell">
-							<EmptyState compact title="No rows match these filters">
-								{#snippet actions()}
-									<Button variant="outline" size="sm" onclick={onclear}>Clear filters</Button>
-								{/snippet}
-							</EmptyState>
+				{#each sorted as row (key(row))}
+					{@const k = key(row)}
+					{@const on = checked.has(k)}
+					{@const link = href?.(row)}
+					<!-- A shift-click selects a range; the row's checkbox is the focusable way to select. -->
+					<!-- svelte-ignore a11y_interactive_supports_focus -->
+					<div
+						class={[
+							ROW,
+							'group/row relative items-center border-b border-divider',
+							dense ? 'h-8' : 'h-9',
+							'data-cursor:shadow-[inset_2px_0_0_var(--ring)]',
+							on ? 'bg-selection/50' : 'hover:bg-muted data-cursor:bg-muted',
+							// Controls in a cell sit above the row's link (the same list as CONTROL).
+							'[&_:is(a,button,input,select,textarea,label,summary,[role=button],[contenteditable],[tabindex]):not([data-row-open])]:relative',
+							'[&_:is(a,button,input,select,textarea,label,summary,[role=button],[contenteditable],[tabindex]):not([data-row-open])]:z-1'
+						]}
+						data-keyrow
+						role="row"
+						aria-selected={selected ? on : undefined}
+						onmousedown={(e) => e.shiftKey && selected && e.preventDefault()}
+						onclickcapture={(e) => shiftClick(e, k)}
+					>
+						{#if selected}
+							<div class="flex items-center pl-3" role="cell">
+								<Checkbox
+									bind:checked={() => on, () => {}}
+									aria-label="Select {rowLabel(row)}"
+									onclick={(e) => check(k, e.shiftKey)}
+								/>
+							</div>
+						{/if}
+						{#each shown as c, i (c.id)}
+							<div class={['overflow-hidden', cellClass(c), i === 0 && 'gap-2']} role="cell">
+								{#if i === 0 && expand}
+									<button
+										type="button"
+										class="-ml-1 grid size-5 flex-none place-items-center rounded-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+										aria-expanded={open.has(k)}
+										aria-label="{open.has(k) ? 'Close' : 'Open'} {rowLabel(row)}"
+										onclick={() => toggleOpen(k)}
+									>
+										<Icon
+											name="chevron-right"
+											size="xs"
+											class={['transition-transform', open.has(k) && 'rotate-90']}
+										/>
+									</button>
+								{/if}
+								{#if i === 0 && lead}
+									<span class="flex flex-none items-center text-muted-foreground">
+										{@render lead(row)}
+									</span>
+								{/if}
+								{#if c.cell}
+									{@render c.cell(row)}
+								{:else}
+									<span class="min-w-0 truncate" data-cell-hint>{cellText(c, row)}</span>
+								{/if}
+								<!-- In the first cell, covering the row (the cells don't position it). -->
+								{#if i === 0 && link !== undefined}
+									<!-- eslint-disable svelte/no-navigation-without-resolve -- callers pass resolved paths -->
+									<a
+										class="absolute inset-0 focus-visible:-outline-offset-2"
+										href={link}
+										data-row-open
+										aria-label={rowLabel(row)}
+										onclick={onrowclick && ((e) => onrowclick(row, e))}
+									></a>
+									<!-- eslint-enable svelte/no-navigation-without-resolve -->
+								{:else if i === 0 && onrowclick}
+									<button
+										type="button"
+										class="absolute inset-0 focus-visible:-outline-offset-2"
+										data-row-open
+										aria-label={rowLabel(row)}
+										onclick={(e) => onrowclick(row, e)}
+									></button>
+								{/if}
+							</div>
+						{/each}
+						{#if menu}
+							{#if !fills}<div aria-hidden="true"></div>{/if}
+							<div class="flex items-center justify-center" role="cell">
+								{#if hasMenu(row)}
+									<DropdownMenu.Root>
+										<DropdownMenu.Trigger
+											variant="quiet"
+											size="icon-xs"
+											icon="ellipsis"
+											class="opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100"
+											aria-label="Actions for {rowLabel(row)}"
+										/>
+										<DropdownMenu.Content align="end">{@render menu(row)}</DropdownMenu.Content>
+									</DropdownMenu.Root>
+								{/if}
+							</div>
+						{/if}
+					</div>
+					{#if expand && open.has(k)}
+						<div class={[ROW, 'border-b border-divider bg-muted/40']} role="row">
+							<div class="col-span-full px-3 py-2" role="cell">{@render expand(row)}</div>
 						</div>
-					</div>
-				{:else if empty}
-					<div class={ROW} role="row">
-						<div class="col-span-full" role="cell">{@render empty()}</div>
-					</div>
-				{/if}
-			{/each}
+					{/if}
+				{:else}
+					{#if onclear}
+						<div class={ROW} role="row">
+							<div class="col-span-full" role="cell">
+								<EmptyState compact title="No rows match these filters">
+									{#snippet actions()}
+										<Button variant="outline" size="sm" onclick={onclear}>Clear filters</Button>
+									{/snippet}
+								</EmptyState>
+							</div>
+						</div>
+					{:else if empty}
+						<div class={ROW} role="row">
+							<div class="col-span-full" role="cell">{@render empty()}</div>
+						</div>
+					{/if}
+				{/each}
+			{/if}
 		</div>
 		{#if footer}
 			<div class="col-span-full">{@render footer()}</div>

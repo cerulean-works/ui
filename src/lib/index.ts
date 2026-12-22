@@ -59,5 +59,6 @@ export * from './notice/index.js';
 export * from './pager/index.js';
 export * from './radio-group/index.js';
 export * from './saved-tick/index.js';
+export * from './skeleton/index.js';
 export * from './slider/index.js';
 export * from './swatch/index.js';
