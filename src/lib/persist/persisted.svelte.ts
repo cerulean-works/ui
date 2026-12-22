@@ -100,7 +100,9 @@ export class Persisted<T> {
 		if (raw === null) return this.#initial;
 		try {
 			const value = JSON.parse(raw);
-			return (this.#parse ? this.#parse(value) : value) ?? this.#initial;
+			const kept = this.#parse ? this.#parse(value) : value;
+			// Only `undefined` means nothing usable: a kept `null` (a sort cleared) is a value.
+			return kept === undefined ? this.#initial : kept;
 		} catch {
 			return this.#initial;
 		}

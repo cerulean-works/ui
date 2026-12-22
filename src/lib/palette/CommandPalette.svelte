@@ -86,8 +86,13 @@
 	 */
 	function keydown(event: KeyboardEvent) {
 		// The bar closed with focus left in its field: Escape again gives the page its keys back.
-		if (event.key === 'Escape' && palette.variant === 'bar' && !palette.open) {
-			input?.blur();
+		if (palette.variant === 'bar' && !palette.open) {
+			if (event.key === 'Escape') input?.blur();
+			// A key in the closed bar's field opens it first: nothing acts on a list not shown.
+			else if (['ArrowDown', 'ArrowUp', 'Enter'].includes(event.key)) {
+				event.preventDefault();
+				palette.show();
+			} else if (event.key.length === 1 && !event.metaKey && !event.ctrlKey) palette.show();
 			return;
 		}
 		const before = palette.activeKey;

@@ -98,6 +98,10 @@ function announce(row: HTMLElement) {
 const USES_ARROWS =
 	'input, textarea, select, [contenteditable="true"], [role="tablist"], [role="toolbar"], [role="menu"], [role="menubar"], [role="radiogroup"], [role="listbox"], [role="grid"], [role="tree"], [role="slider"], [role="spinbutton"], [role="combobox"]';
 
+/** A focused region that scrolls (a pane, a log): its arrows scroll it. */
+const scrolls = (el: Element) =>
+	el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY);
+
 /** Every list with keys on the page: one answers a key at a time. */
 const lists = new Set<HTMLElement>();
 
@@ -215,7 +219,7 @@ export function listKeys(options: ListKeysOptions = {}): Attachment<HTMLElement>
 			// Up, Down, Home and End are the list's too from a control that has no use for them
 			// (a toolbar's plain button), not from one that moves with them (tabs, a menu, a field).
 			const moving = ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(key);
-			const free = moving && !!focus && !focus.closest(USES_ARROWS);
+			const free = moving && !!focus && !focus.closest(USES_ARROWS) && !scrolls(focus);
 			if (!ours && !letter && !free && e.key !== 'x') return;
 			const move = (to: HTMLElement) => {
 				e.preventDefault();
@@ -275,6 +279,12 @@ export function listKeys(options: ListKeysOptions = {}): Attachment<HTMLElement>
 			focusedRow = (e.target as Element).closest('[data-keyrow]');
 			focusedAt = focusedRow ? rows().indexOf(focusedRow as HTMLElement) : -1;
 		};
+		// Focus gone on elsewhere: a row removed later (a poll) is no reason for a cursor. Focus
+		// dropped to nothing (its row taken away under it) keeps the row in mind.
+		const onfocusout = (e: FocusEvent) => {
+			const to = e.relatedTarget as Node | null;
+			if (to && !node.contains(to)) focusedRow = null;
+		};
 		const gone = new MutationObserver(() => {
 			const list = rows();
 			const one = list.length === count - 1;
@@ -288,6 +298,7 @@ export function listKeys(options: ListKeysOptions = {}): Attachment<HTMLElement>
 			mark(list);
 		});
 		node.addEventListener('focusin', onfocusin);
+		node.addEventListener('focusout', onfocusout);
 		gone.observe(node, { childList: true, subtree: true });
 		lists.add(node);
 		window.addEventListener('keydown', onkeydown);
@@ -296,6 +307,7 @@ export function listKeys(options: ListKeysOptions = {}): Attachment<HTMLElement>
 		return () => {
 			gone.disconnect();
 			node.removeEventListener('focusin', onfocusin);
+			node.removeEventListener('focusout', onfocusout);
 			lists.delete(node);
 			window.removeEventListener('keydown', onkeydown);
 			window.removeEventListener('keydown', onactions, true);

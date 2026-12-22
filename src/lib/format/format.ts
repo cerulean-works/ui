@@ -35,6 +35,12 @@ const formats = {
 		minute: '2-digit',
 		hourCycle: 'h23'
 	}),
+	dateUtc: new Intl.DateTimeFormat(LOCALE, {
+		month: 'short',
+		day: 'numeric',
+		year: 'numeric',
+		timeZone: 'UTC'
+	}),
 	dateTimeUtc: new Intl.DateTimeFormat(LOCALE, {
 		month: 'short',
 		day: 'numeric',
@@ -166,11 +172,11 @@ export interface DateOptions {
 	utc?: boolean;
 }
 
-/** A day (`Dec 22, 2026`), with its time when asked (`Dec 22, 2026, 14:05`), in local time. */
+/** A day (`Dec 22, 2026`), with its time when asked (`Dec 22, 2026, 14:05`), local or UTC. */
 export function date(value: TimeValue | null | undefined, options: DateOptions = {}): string {
 	const ms = timeOf(value);
 	if (!Number.isFinite(ms)) return MISSING;
-	if (options.utc) return formats.dateTimeUtc.format(ms);
+	if (options.utc) return (options.time ? formats.dateTimeUtc : formats.dateUtc).format(ms);
 	return (options.time ? formats.dateTime : formats.date).format(ms);
 }
 

@@ -60,6 +60,14 @@ describe('DataTable selection', () => {
 		expect(state().selected).toEqual(['r1', 'r2', 'r3']);
 		(box('Select sft-run-2').element() as HTMLElement).click();
 		await expect.poll(() => state().selected).toEqual(['r2', 'r3']);
+		// ⇧ with another key on the box (⇧ Tab, ⇧ ↓) is no shift-tick later.
+		const first = box('Select sft-run-2').element() as HTMLElement;
+		first.focus();
+		await userEvent.keyboard('{Shift>}{ArrowDown}{/Shift}');
+		first.click();
+		await expect.poll(() => state().selected).toEqual(['r1', 'r2', 'r3']);
+		(box('Select dpo-run-1').element() as HTMLElement).click();
+		await expect.poll(() => state().selected).toEqual(['r1', 'r2']);
 	});
 
 	it('checks a row and all rows with Space', async () => {

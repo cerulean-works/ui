@@ -67,4 +67,11 @@ describe('persisted', () => {
 		await sleep(PERSIST_DEBOUNCE + 50);
 		expect(localStorage.getItem('t:reset')).toBeNull();
 	});
+
+	it('gives back a kept null, not the default', () => {
+		localStorage.setItem('test:null', 'null');
+		const sort = persisted<{ id: string } | null>('test:null', { id: 'name' });
+		expect(sort.current).toBeNull();
+		localStorage.removeItem('test:null');
+	});
 });

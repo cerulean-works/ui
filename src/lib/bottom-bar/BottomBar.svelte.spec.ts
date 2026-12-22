@@ -134,6 +134,10 @@ describe('BottomBar', () => {
 		await userEvent.click(field());
 		await vi.waitFor(() => expect(palette.open).toBe(true));
 		await userEvent.keyboard('{Escape}');
+		// Closed with focus in the field: Enter opens it, rather than running a row not shown.
+		await userEvent.keyboard('{Enter}');
+		await vi.waitFor(() => expect(palette.open).toBe(true));
+		await userEvent.keyboard('{Escape}');
 		await userEvent.keyboard('{Escape}');
 		expect(document.activeElement).not.toBe(field());
 	});

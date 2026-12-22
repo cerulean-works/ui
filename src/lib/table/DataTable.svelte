@@ -153,7 +153,8 @@
 
 	const MIN_WIDTH = 64;
 	const late = new Late(() => !!loading);
-	/** ⇧ held as a row's checkbox is pressed (click or Space): it ticks the run of rows between. */
+	/** ⇧ with the press that ticks a row's checkbox (its click, or Space): the run of rows
+	 * between. Read from that press alone, so no earlier key can leave it set. */
 	let shiftHeld = false;
 	/** Placeholder widths, varied so the rows read as text, not as a grid of bars. */
 	const SKELETON_WIDTHS = ['w-3/4', 'w-1/2', 'w-2/3', 'w-5/6', 'w-2/5'];
@@ -512,8 +513,8 @@
 										}
 									}
 									aria-label="Select {rowLabel(row)}"
-									onpointerdown={(e) => (shiftHeld = e.shiftKey)}
-									onkeydown={(e) => (shiftHeld = e.shiftKey)}
+									onclickcapture={(e: MouseEvent) => (shiftHeld = e.shiftKey)}
+									onkeydowncapture={(e: KeyboardEvent) => (shiftHeld = e.key === ' ' && e.shiftKey)}
 								/>
 							</div>
 						{/if}

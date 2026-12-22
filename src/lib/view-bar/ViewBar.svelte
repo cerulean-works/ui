@@ -66,6 +66,7 @@
 	}: ViewBarProps = $props();
 
 	let bar = $state<HTMLElement | null>(null);
+	let watching: MutationObserver | null = null;
 
 	/**
 	 * Runs a change from the keyboard without losing focus: once the focused control has gone
@@ -89,7 +90,12 @@
 				(next ?? root.querySelector<HTMLElement>('[data-filter-button]'))?.focus();
 				return true;
 			};
-			const watch = new MutationObserver(() => settle() && watch.disconnect());
+			// One watch at a time: a new press ends the last.
+			watching?.disconnect();
+			const watch = new MutationObserver(() => {
+				if (settle() || root.contains(document.activeElement)) watch.disconnect();
+			});
+			watching = watch;
 			watch.observe(root, { childList: true, subtree: true });
 			// Long enough for a filter picked from a palette or menu to land; it stops with the
 			// first change that leaves focus in the bar.

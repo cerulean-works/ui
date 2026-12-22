@@ -145,7 +145,8 @@ describe('date', () => {
 
 	it('writes the day, and in UTC its time', () => {
 		expect(date(new Date(2026, 11, 22, 9))).toBe('Dec 22, 2026');
-		expect(date(noon, { utc: true })).toBe('Dec 22, 2026, 12:05');
+		expect(date(noon, { utc: true, time: true })).toBe('Dec 22, 2026, 12:05');
+		expect(date(noon, { utc: true })).toBe('Dec 22, 2026');
 	});
 
 	it('takes a Date, milliseconds or an ISO string alike', () => {

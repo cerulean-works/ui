@@ -32,14 +32,17 @@
 	const text = $derived(ago(ms, typeof window === 'undefined' ? Date.now() : clock.now));
 	// Local first, its zone named, then UTC: one hover answers "when, for me and for the server".
 	const detail = $derived(
-		valid ? `${date(ms, { time: true })} ${zoneName()}\n${date(ms, { utc: true })} UTC` : ''
+		valid
+			? `${date(ms, { time: true })} ${zoneName()}\n${date(ms, { utc: true, time: true })} UTC`
+			: ''
 	);
 </script>
 
 <!--
 	@component
 	A time as people say it (`3h ago`, `in 12m`, `Nov 2`), kept current by one shared clock that
-	ticks less often as times age. Hovered or focused, it gives the exact time, local and UTC.
+	ticks less often as times age. Hovered, it gives the exact time, local and UTC (a screen
+	reader hears it as the description).
 
 	```svelte
 	Started <Time value={run.started_at} />

@@ -238,6 +238,21 @@ describe('listKeys', () => {
 		if (typeof stop === 'function') stop();
 	});
 
+	it('leaves the arrows to a focused region that scrolls', () => {
+		const ul = list(2);
+		const stop = listKeys()(ul);
+		const pane = document.createElement('div');
+		pane.tabIndex = 0;
+		pane.style.cssText = 'height: 40px; overflow-y: auto';
+		pane.innerHTML = '<div style="height: 400px"></div>';
+		document.body.append(pane);
+		pane.focus();
+		press('ArrowDown', pane);
+		expect(cursor(ul)).toBe(-1);
+		pane.remove();
+		if (typeof stop === 'function') stop();
+	});
+
 	it('hands the cursor to the row in its place when its row is taken away', async () => {
 		const ul = list(3);
 		const stop = listKeys()(ul);

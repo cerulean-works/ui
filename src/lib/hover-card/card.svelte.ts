@@ -123,9 +123,19 @@ function listen(
 	const focus = () => {
 		if (returning !== node && node.matches(':focus-visible')) show();
 	};
-	const blur = () => {
+	const blur = (e?: FocusEvent) => {
+		// Focus going into the card (a click on its link) is no leaving: the grace handles that.
+		const to = e?.relatedTarget;
+		if (
+			shown.pinned ||
+			shown.inside ||
+			(to instanceof Node &&
+				to.isConnected &&
+				!!to.parentElement?.closest('[data-slot="hover-card"]'))
+		)
+			return;
 		// After the update that blurred it (a row taken away): writing state inside it throws.
-		if (!shown.pinned) queueMicrotask(() => closeCard(node));
+		queueMicrotask(() => closeCard(node));
 	};
 	// The press's own kind: a click event in some browsers carries no pointerType.
 	let pressedWith = '';
@@ -248,7 +258,13 @@ export function cards(
 		};
 		mark();
 		const watch = new MutationObserver(mark);
-		watch.observe(node, { childList: true, subtree: true, attributeFilter: ['data-card'] });
+		// characterData too: a live figure changed in place keeps its summary current.
+		watch.observe(node, {
+			childList: true,
+			subtree: true,
+			characterData: true,
+			attributeFilter: ['data-card']
+		});
 		let owner: HTMLElement | null = null;
 		let on: ReturnType<typeof listen> | undefined;
 		const cellOf = (target: EventTarget | null) =>
@@ -278,7 +294,8 @@ export function cards(
 			on?.focus();
 		};
 		const focusout = (e: FocusEvent) => {
-			if (cellOf(e.target) === e.target) on?.blur();
+			// The cell that lost focus, not whichever the pointer last took.
+			if (cellOf(e.target) === e.target && owner === e.target) on?.blur(e);
 		};
 		const forCell = <E extends Event>(handle: (h: ReturnType<typeof listen>, e: E) => void) => {
 			return (e: E) => {

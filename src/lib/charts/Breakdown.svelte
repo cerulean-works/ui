@@ -46,7 +46,9 @@
 	}: BreakdownProps = $props();
 
 	const shown = $derived(
-		shownParts(parts, colors, { total: total && Math.max(total, partsSum(parts)) })
+		shownParts(parts, colors, {
+			total: total === undefined ? undefined : Math.max(total, partsSum(parts))
+		})
 	);
 	const sum = $derived(shown.reduce((all, p) => all + p.value, 0));
 	const whole = $derived(Math.max(total ?? sum, sum));
