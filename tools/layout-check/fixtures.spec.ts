@@ -2,7 +2,7 @@
  * Each fault the layout check exists for, as a small page: the bad page fails for that reason,
  * the fixed page passes every check. Runs headless Chromium in node, as the CLI does.
  */
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { chromium, type Browser } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { checkCramming, checkPage, checkWidths, type CheckName, type Failure } from './checks.ts';
@@ -56,9 +56,18 @@ describe('a page check fails on its fault and passes the fix', () => {
 		});
 	}
 
-	it('passes prose, inline runs, a stat tile, a form, a status dot and a spanning card', async () => {
+	it('passes prose, inline runs, a stat tile, a form, a dot and a spanning card', async () => {
 		expect(await pageChecks('clean.html')).toEqual([]);
 	});
+
+	// Well-laid-out pages the review found flagged: prose lists, form fields, nested surfaces,
+	// a selected row, a card's own header, a split view, named grid areas, centred states.
+	const clean = readdirSync(new URL('fixtures/clean', import.meta.url));
+	for (const fixture of clean) {
+		it(`passes clean/${fixture}`, async () => {
+			expect(await pageChecks(`clean/${fixture}`)).toEqual([]);
+		});
+	}
 
 	it('names the offending element and its numbers', async () => {
 		const [cut] = await pageChecks('cut.bad.html');

@@ -50,7 +50,7 @@ export type EdgeGroup = { side: Edge['side']; frame: Edge['frame']; clusters: Cl
 export function edgeGroups(edges: Edge[], t: Tolerances): EdgeGroup[] {
 	const groups: EdgeGroup[] = [];
 	for (const side of ['left', 'right'] as const) {
-		for (const frame of ['page', 'card'] as const) {
+		for (const frame of ['page', 'card', 'inset'] as const) {
 			const offsets = edges.filter((e) => e.side === side && e.frame === frame);
 			groups.push({
 				side,
@@ -97,14 +97,24 @@ export function checkEdges(m: PageMeasure, t: Tolerances, maxEdges: number): Fai
 			}
 		}
 	}
-	const lefts = edgeGroups(m.edges, t).filter((g) => g.side === 'left');
+	// Counted per page and per card, a surface in a card sharing its card's insets.
+	const lefts = (['page', 'card'] as const).map((frame) => {
+		const kinds: Edge['frame'][] = frame === 'page' ? ['page'] : ['card', 'inset'];
+		const offsets = m.edges.filter((e) => e.side === 'left' && kinds.includes(e.frame));
+		const clusters = clusterValues(
+			offsets.map((e) => e.offset),
+			t.edgeCluster
+		);
+		return { frame, clusters };
+	});
 	const count = lefts.reduce((s, g) => s + g.clusters.length, 0);
 	if (count > maxEdges) {
 		const list = lefts
 			.filter((g) => g.clusters.length)
-			.map(
-				(g) => `${g.frame}: ${g.clusters.map((c) => `${c.at} (${c.members.length})`).join(', ')}`
-			)
+			.map((g) => {
+				const at = g.clusters.map((c) => `${c.at} (${c.members.length})`);
+				return `${g.frame}: ${at.join(', ')}`;
+			})
 			.join('; ');
 		failures.push({
 			check: 'shared-edges',
@@ -207,7 +217,9 @@ export function checkDeadSpace(m: PageMeasure, t: Tolerances): Failure[] {
 		.filter((c) => c.empty > t.maxEmpty)
 		.map((c) => ({
 			check: 'dead-space' as const,
-			message: `${Math.round(c.empty * 100)}% of the card is empty (limit ${Math.round(t.maxEmpty * 100)}%)`,
+			message:
+				`${Math.round(c.empty * 100)}% of the card is empty ` +
+				`(limit ${Math.round(t.maxEmpty * 100)}%)`,
 			selector: c.item.selector,
 			numbers: {
 				empty: round(c.empty * 100),

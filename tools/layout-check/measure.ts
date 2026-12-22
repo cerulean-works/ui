@@ -17,7 +17,8 @@ export type Item = { selector: string; box: Box };
 export type Edge = Item & {
 	kind: 'content' | 'card';
 	side: 'left' | 'right';
-	frame: 'page' | 'card';
+	/** `inset`: a surface inside a card (a code block, a callout), which keeps its own inset. */
+	frame: 'page' | 'card' | 'inset';
 	offset: number;
 };
 
@@ -110,12 +111,13 @@ export function measurePage(o: MeasureOptions): PageMeasure {
 
 	/**
 	 * The page's own scroller: one that scrolls and holds the scope, or a scrolling pane from near
-	 * the top of the window to its bottom. What lies below its fold is scrolled to, not cut.
+	 * the top of the window to its bottom (a page, or a split view's list). What lies below its
+	 * fold is scrolled to, not cut. A scroller inside a card stops short of the window's bottom.
 	 */
 	function pageScroller(p: Element): boolean {
 		if (!/auto|scroll/.test(styleOf(p).overflowY)) return false;
 		const r = p.getBoundingClientRect();
-		return p.contains(scope) || (r.top < vh / 4 && r.bottom >= vh - 2 && r.width >= vw / 2);
+		return p.contains(scope) || (r.top < vh / 4 && r.bottom >= vh - 2);
 	}
 
 	/** Drawn and not cropped away whole by an overflowing ancestor (a stack's other cards). */
@@ -163,12 +165,16 @@ export function measurePage(o: MeasureOptions): PageMeasure {
 				parseFloat(s.getPropertyValue(`border-${side.toLowerCase()}-width`)) > 0 &&
 				alpha(s.getPropertyValue(`border-${side.toLowerCase()}-color`)) > 0
 		);
-		return alpha(s.backgroundColor) > 0 || framed || s.boxShadow !== 'none';
+		// A resting ring is a shadow in a transparent colour.
+		const colours = s.boxShadow.match(/[a-z-]+\([^)]*\)|#[0-9a-f]+/gi) ?? [];
+		const shadow = s.boxShadow !== 'none' && colours.some((c) => alpha(c) > 0);
+		return alpha(s.backgroundColor) > 0 || framed || shadow;
 	}
 
 	const CONTROL = new Set(['BUTTON', 'INPUT', 'SELECT', 'TEXTAREA']);
 	const CONTROL_ROLES = new Set(['button', 'tab', 'switch', 'checkbox', 'radio', 'combobox']);
 	const MEDIA = new Set(['IMG', 'CANVAS', 'VIDEO']);
+	const ROW_ROLES = new Set(['row', 'option', 'gridcell', 'cell', 'treeitem', 'menuitem']);
 
 	function isControl(el: Element): boolean {
 		return CONTROL.has(el.tagName) || CONTROL_ROLES.has(el.getAttribute('role') ?? '');
@@ -188,7 +194,11 @@ export function measurePage(o: MeasureOptions): PageMeasure {
 		if (MEDIA.has(el.tagName)) media.push(el);
 		const s = getComputedStyle(el);
 		const r = el.getBoundingClientRect();
-		if (el !== scope && painted(s)) {
+		// A painted row or cell (a stripe, the selected row) highlights its text, and a painted run
+		// in a paragraph (inline code) is part of the paragraph: neither is a box of its own.
+		const row = ['TR', 'TD', 'TH'].includes(el.tagName) || s.display.startsWith('table');
+		const highlight = row || ROW_ROLES.has(el.getAttribute('role') ?? '');
+		if (el !== scope && !highlight && s.display !== 'inline' && painted(s)) {
 			const big = r.width >= o.cardMinWidth && r.height >= o.cardMinHeight;
 			// A clickable card (a link, a tile with role button) is still a card.
 			if (big && !CONTROL.has(el.tagName)) cards.add(el);
@@ -338,7 +348,7 @@ export function measurePage(o: MeasureOptions): PageMeasure {
 	 * the container. A control's own text is centred inside it, which says nothing of the control.
 	 */
 	function centered(p: Piece): boolean {
-		const text = p.kind === 'content' && !p.chip && p.el !== p.frame;
+		const text = p.kind === 'content' && !p.chip;
 		if (text && styleOf(p.el).textAlign === 'center') return true;
 		let b = p.rect;
 		for (let c = text ? p.el : p.el.parentElement; c; c = c.parentElement) {
@@ -365,7 +375,7 @@ export function measurePage(o: MeasureOptions): PageMeasure {
 		const mates = pieces.filter((q) => q !== p && q.frame === p.frame);
 		const line = mates.filter((q) => sameLine(p.rect, q.rect));
 		const f = p.frame.getBoundingClientRect();
-		const frame = p.frame === scope ? 'page' : 'card';
+		const frame = p.frame === scope ? 'page' : frameOf(p.frame) === scope ? 'card' : 'inset';
 		const base = { ...item(p.el), box: box(p.rect), kind: p.kind, frame } as const;
 		if (!line.some((q) => q.rect.right <= p.rect.left + 1)) {
 			edges.push({ ...base, side: 'left', offset: p.rect.left - f.left });
@@ -410,6 +420,12 @@ export function measurePage(o: MeasureOptions): PageMeasure {
 			.filter((k): k is { el: Element; rect: DOMRect; spans: boolean } => k.rect !== null)
 			.sort((a, b) => a.rect.top - b.rect.top);
 		// A row is the cards that start with its first, or share a line with one that spans no rows.
+		// A card another card starts beside, part way down, spans rows (named areas included).
+		for (const k of sorted) {
+			const top = k.rect.top + o.rowSnap;
+			const bottom = k.rect.bottom - o.rowSnap;
+			k.spans ||= sorted.some((m) => m.rect.top > top && m.rect.top < bottom);
+		}
 		const groups: (typeof sorted)[] = [];
 		for (const k of sorted) {
 			const g = groups.at(-1);
@@ -443,19 +459,34 @@ export function measurePage(o: MeasureOptions): PageMeasure {
 		let rowSel = ROW_OF[el.tagName] ?? null;
 		if (['list', 'listbox'].includes(role)) rowSel = ':scope > [role="listitem"], :scope > li';
 		if (['rowgroup', 'grid', 'table'].includes(role)) rowSel = ':scope > [role="row"]';
-		let kids = rowSel ? [...el.querySelectorAll(rowSel)] : [];
+		const children = (rowSel ? [...el.querySelectorAll(rowSel)] : [...el.children]).filter(shown);
+		// Rows stack in one column (a grid of cards is a card row), and are not prose, whose blocks
+		// differ in length by nature: a bulleted item, or a block with text of its own.
+		const column = children.every((c, i) => {
+			const prev = i ? children[i - 1].getBoundingClientRect() : null;
+			return !prev || c.getBoundingClientRect().top >= prev.bottom - 1;
+		});
+		const bullets = children.some(
+			(c) => styleOf(c).display === 'list-item' && styleOf(c).listStyleType !== 'none'
+		);
+		const parts = children.every(
+			(c) => ![...c.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim())
+		);
+		let kids: Element[] = [];
+		if (rowSel && column && !bullets) kids = children;
 		if (!rowSel) {
-			const children = [...el.children].filter(shown);
+			// Look-alike children make a list unless they are prose, cards or form fields.
 			const look = (c: Element) => `${c.tagName}|${c.className}`;
 			const alike = children.every(
-				(c) => look(c) === look(children[0]) && !PROSE.has(c.tagName) && c.children.length > 0
+				(c) =>
+					look(c) === look(children[0]) &&
+					!PROSE.has(c.tagName) &&
+					!cards.has(c as HTMLElement) &&
+					c.children.length > 0 &&
+					!c.querySelector('input, select, textarea')
 			);
-			const stacked = children.every((c, i) => {
-				const r = c.getBoundingClientRect();
-				const prev = i ? children[i - 1].getBoundingClientRect() : null;
-				return r.height <= 120 && (!prev || r.top >= prev.bottom - 1);
-			});
-			if (children.length >= 3 && alike && stacked) kids = children;
+			const short = children.every((c) => c.getBoundingClientRect().height <= 120);
+			if (children.length >= 3 && alike && short && column && parts) kids = children;
 		}
 		// An expanded row, or one holding a list of its own, is a different kind of row.
 		kids = kids.filter(
@@ -548,10 +579,21 @@ export function measurePage(o: MeasureOptions): PageMeasure {
 				b.right = Math.max(b.right, l.right);
 			} else bands.push({ top: l.top, bottom: l.bottom, left: l.left, right: l.right });
 		}
-		const covered = bands.reduce((sum, b) => sum + b.bottom - b.top, 0);
+		// Empty: the stretches wider than a merge gap with no content, above, between and below.
+		let gaps = 0;
+		let at = inner.top;
+		for (const b of bands) {
+			if (b.top - at > o.gapMerge) gaps += b.top - at;
+			at = Math.max(at, b.bottom);
+		}
+		if (inner.bottom - at > o.gapMerge) gaps += inner.bottom - at;
+		// Content centred in the card (an empty state's line) is placed there on purpose.
+		const above = bands.length ? bands[0].top - inner.top : 0;
+		const below = inner.bottom - at;
+		if (bands.length && above > o.gapMerge && Math.abs(above - below) <= 2) gaps = 0;
 		cardSpace.push({
 			item: item(el),
-			empty: 1 - covered / inner.height,
+			empty: gaps / inner.height,
 			content: bands.map((b) => box(new DOMRect(b.left, b.top, b.right - b.left, b.bottom - b.top)))
 		});
 	}
@@ -602,9 +644,12 @@ export function measurePage(o: MeasureOptions): PageMeasure {
 
 	// The page header, and the content column: the given selector, else the smallest element
 	// holding every piece of content outside the header.
+	// The page header is one no card holds (a card's own header is part of the card).
+	const pageHeader = (h: Element) =>
+		shown(h) && frameOf(h) === scope && !cards.has(h as HTMLElement);
 	const headerEl =
-		[...scope.querySelectorAll(o.header)].find(shown) ??
-		[...document.querySelectorAll(o.header)].find(shown) ??
+		[...scope.querySelectorAll(o.header)].find(pageHeader) ??
+		[...document.querySelectorAll(o.header)].find(pageHeader) ??
 		null;
 	let column: Element | null = o.content ? document.querySelector(o.content) : null;
 	if (o.content && !column) {

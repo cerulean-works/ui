@@ -71,9 +71,10 @@ export function writeReport(out: string, run: Run): number {
 			const list = g.clusters.map((c) => `${c.at} (${c.members.length})`).join(', ');
 			lines.push(`- ${g.side} edges, ${g.frame} frame: ${list || 'none'}`);
 		}
+		const emptiest = Math.round(Math.max(0, ...m.cards.map((c) => c.empty)) * 100);
 		lines.push(
 			`- Card rows ${m.rows.length}, lists ${m.lists.length}, cuts ${m.cuts.length}, cards ` +
-				`${m.cards.length} (most empty ${Math.round(Math.max(0, ...m.cards.map((c) => c.empty)) * 100)}%)`
+				`${m.cards.length} (most empty ${emptiest}%)`
 		);
 		const f = m.firstScreen;
 		const b = p.before?.firstScreen;

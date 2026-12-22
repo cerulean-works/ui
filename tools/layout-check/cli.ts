@@ -79,6 +79,8 @@ async function open(browser: Browser, file: UrlsFile, spec: PageSpec, vp: (typeo
 	// A page that polls never goes quiet: give it a few seconds, then measure anyway.
 	await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
 	if (spec.waitFor) await page.locator(spec.waitFor).first().waitFor();
+	// The first screen is the top of the page, whatever scroll the browser restored.
+	await page.evaluate(() => scrollTo(0, 0));
 	if (spec.run) await page.evaluate(spec.run);
 	// Charts and fitted text measure themselves a frame or two after hydrating.
 	await page.waitForTimeout(spec.wait ?? 800);
