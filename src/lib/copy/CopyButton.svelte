@@ -12,15 +12,12 @@
 		oncopied?: () => void;
 		class?: string;
 	}
-
-	/** How long the check stays before the copy icon comes back. */
-	export const COPIED_MS = 1500;
 </script>
 
 <script lang="ts">
 	import Button from '../button/Button.svelte';
 	import { hint } from '../hint/hint.svelte.js';
-	import { toast } from '../toast/index.js';
+	import { COPIED_MS, copyText } from './copy.svelte.js';
 	import { cn } from '../utils/index.js';
 
 	let {
@@ -35,13 +32,7 @@
 	let timer: ReturnType<typeof setTimeout> | undefined;
 
 	async function copy() {
-		try {
-			await navigator.clipboard.writeText(text);
-		} catch {
-			// No clipboard (plain http away from localhost, or permission refused).
-			toast.error(`Couldn't copy. Select it by hand: ${text}`);
-			return;
-		}
+		if (!(await copyText(text))) return;
 		copied = true;
 		clearTimeout(timer);
 		timer = setTimeout(() => (copied = false), COPIED_MS);
