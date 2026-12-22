@@ -25,7 +25,8 @@
 
 <!--
 	@component
-	The list of choices, open in one frame by the trigger and at least as wide. Long lists scroll, with an
+	The list of choices, open in one frame by the trigger and at least as wide. Long lists scroll,
+	with an
 	arrow at the end that has more.
 
 	```svelte

@@ -183,7 +183,7 @@
 				<Popover.Trigger variant="quiet" size="bar" icon="sliders-horizontal">
 					Display
 				</Popover.Trigger>
-				<Popover.Content align="end" class="w-80">{@render display()}</Popover.Content>
+				<Popover.Content align="end" class="w-auto min-w-56">{@render display()}</Popover.Content>
 			</Popover.Root>
 		{/if}
 	</div>

@@ -82,7 +82,8 @@ export class Appearance {
 			theme === 'dark' || (theme === 'system' && matchMedia(DARK).matches)
 		);
 		const keep = theme === 'system' ? '; max-age=0' : `; max-age=${60 * 60 * 24 * 365}`;
-		document.cookie = `${this.#cookie}=${theme === 'system' ? '' : theme}; path=${this.#path}${keep}; samesite=lax`;
+		const value = theme === 'system' ? '' : theme;
+		document.cookie = `${this.#cookie}=${value}; path=${this.#path}${keep}; samesite=lax`;
 	}
 
 	/**

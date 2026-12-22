@@ -48,7 +48,8 @@ export const RECENT_BOOST = 1.25;
  * offers a dead end:
  *
  *   const recent = new RecentVisits({ key: 'flock:recent' });
- *   afterNavigate(({ to }) => page.status < 400 && recent.record({ href: to.url.pathname, label }));
+ *   afterNavigate(({ to }) =>
+ *     page.status < 400 && recent.record({ href: to.url.pathname, label }));
  *   $effect(() => palette.source(recent.source({ current: () => page.url.pathname })));
  */
 export class RecentVisits {

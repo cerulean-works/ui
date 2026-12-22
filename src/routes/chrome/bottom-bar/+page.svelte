@@ -23,7 +23,7 @@
 				{ id: 'home', label: 'Home', href: at('home'), icon: 'house', key: 'G H' },
 				{ id: 'sites', label: 'Sites', href: at('sites'), icon: 'globe', key: 'G T' },
 				{ id: 'settings', label: 'Settings', href: at('settings'), icon: 'settings', key: 'G S' },
-				{ id: 'nodes', label: 'Nodes', href: at('nodes'), nav: false }
+				{ id: 'nodes', label: 'Nodes', href: at('nodes'), icon: 'server', nav: false }
 			]
 		})
 	);

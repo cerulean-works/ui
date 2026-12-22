@@ -48,6 +48,7 @@
 </script>
 
 <script lang="ts">
+	import { hint } from '../hint/index.js';
 	import Icon from '../icon/Icon.svelte';
 	import { cn } from '../utils/index.js';
 
@@ -111,7 +112,7 @@
 >
 	<!-- A link is named by its content, so its title leads it there (for screen readers only). -->
 	{#if titled}
-		<p class="truncate text-small text-muted-foreground" {title}>{title}</p>
+		<p class="truncate text-small text-muted-foreground" {@attach hint(title)}>{title}</p>
 	{:else if href}<span class="sr-only">{title}:</span>{/if}
 	{#if failed}
 		<p class="flex h-8.5 items-center gap-2 text-body text-muted-foreground">

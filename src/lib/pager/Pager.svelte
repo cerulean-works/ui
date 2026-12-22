@@ -96,7 +96,8 @@
 	{/if}
 	{#if sizes?.length && onsize}
 		<span class="mx-0.5 h-5 w-px bg-border" aria-hidden="true"></span>
-		<!-- A menu, not a select: its items act on click, so the click doesn't land on the row under it. -->
+		<!-- A menu, not a select: its items act on click, so the click doesn't land on the row
+			under it. -->
 		<DropdownMenu.Root bind:open>
 			<DropdownMenu.Trigger variant="ghost" size="sm" class="font-normal">
 				{size} per page

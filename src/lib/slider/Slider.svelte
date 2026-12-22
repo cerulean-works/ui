@@ -48,7 +48,7 @@
 		{#each thumbItems as thumb (thumb.index)}
 			<SliderPrimitive.Thumb
 				index={thumb.index}
-				class="relative block size-3 shrink-0 rounded-full border border-ring bg-background select-none after:absolute after:-inset-2 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50"
+				class="relative block size-3 shrink-0 rounded-full border border-ring bg-background select-none after:absolute after:-inset-2 disabled:pointer-events-none disabled:opacity-50"
 			/>
 		{/each}
 	{/snippet}

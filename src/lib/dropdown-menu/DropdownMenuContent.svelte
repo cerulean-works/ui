@@ -24,7 +24,8 @@
 
 <!--
 	@component
-	The menu, open in one frame under its trigger, at least as wide as the trigger. Arrow keys move, typing
+	The menu, open in one frame under its trigger, at least as wide as the trigger. Arrow keys move,
+	typing
 	jumps to an item, ArrowRight opens a submenu.
 
 	```svelte

@@ -28,7 +28,7 @@
 <span
 	data-slot="swatch"
 	class={cn(
-		'inline-block flex-none rounded-xs shadow-[inset_0_0_0_1px_oklch(0_0_0/0.12)] dark:shadow-[inset_0_0_0_1px_oklch(1_0_0/0.12)]',
+		'inline-block flex-none rounded-xs inset-ring inset-ring-foreground/12',
 		size === 'sm' ? 'size-2' : 'size-3',
 		className
 	)}
