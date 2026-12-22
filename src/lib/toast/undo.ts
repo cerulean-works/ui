@@ -2,6 +2,7 @@ import type { Component } from 'svelte';
 import { toast as sonner } from 'svelte-sonner';
 import { matchesChord, parseKeys } from '../keys/chords.js';
 import { inField } from '../keys/dom.js';
+import { UNDO_KEYS } from './action.js';
 import UndoButton from './UndoButton.svelte';
 
 /** What `toast.undo` is told. */
@@ -15,7 +16,7 @@ export interface UndoOptions {
 /** How long an undo toast stays by default: long enough to read, notice and reach for ⌘ Z. */
 export const UNDO_MS = 8000;
 
-const UNDO_KEYS = parseKeys('⌘ Z')[0];
+const UNDO_CHORD = parseKeys(UNDO_KEYS)[0];
 
 /** The undos whose toasts are up, newest last: ⌘ Z takes the newest. */
 const waiting: (() => void)[] = [];
@@ -23,7 +24,7 @@ const waiting: (() => void)[] = [];
 function onkeydown(event: KeyboardEvent) {
 	// In a field ⌘ Z is the field's own undo.
 	if (event.defaultPrevented || event.isComposing || inField(event.target)) return;
-	if (!matchesChord(event, UNDO_KEYS)) return;
+	if (!matchesChord(event, UNDO_CHORD)) return;
 	const newest = waiting.at(-1);
 	if (!newest) return;
 	event.preventDefault();

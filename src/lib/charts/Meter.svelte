@@ -22,7 +22,8 @@
 	import { cn } from '../utils/index.js';
 	import Bar from './Bar.svelte';
 	import Spark from './Spark.svelte';
-	import { amount, percent, share } from './meter.js';
+	import { amount, percent } from '../format/format.js';
+	import { share } from './meter.js';
 
 	let {
 		label,

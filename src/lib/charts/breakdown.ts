@@ -32,9 +32,9 @@ export const OTHER = 'Other';
 
 /**
  * The parts to draw, largest first: at most `max` rows, the smallest folded into one `Other`
- * row in the grey for the rest, last, with any part marked `other`. Parts of 0 or less (or not a number) are left out. Colours come
- * from `colors` by label, so a part keeps its colour beside the chart it breaks down; shares
- * are of `total`, default the parts' sum.
+ * row in the grey for the rest, last, with any part marked `other`. Parts of 0 or less (or not
+ * a number) are left out. Colours come from `colors` by label, so a part keeps its colour
+ * beside the chart it breaks down; shares are of `total`, default the parts' sum.
  */
 export function shownParts(
 	parts: readonly Part[],

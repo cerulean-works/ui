@@ -96,15 +96,28 @@ function announce(row: HTMLElement) {
 }
 
 /** Controls that move with the arrows themselves: a list leaves the arrows to them. */
-const USES_ARROWS =
-	'input, textarea, select, [contenteditable="true"], [role="tablist"], [role="toolbar"], [role="menu"], [role="menubar"], [role="radiogroup"], [role="listbox"], [role="grid"], [role="tree"], [role="slider"], [role="spinbutton"], [role="combobox"]';
+const USES_ARROWS = [
+	'input',
+	'textarea',
+	'select',
+	'[contenteditable="true"]',
+	...[
+		'tablist',
+		'toolbar',
+		'menu',
+		'menubar',
+		'radiogroup',
+		'listbox',
+		'grid',
+		'tree',
+		'slider',
+		'spinbutton',
+		'combobox'
+	].map((role) => `[role="${role}"]`)
+].join(', ');
 
 /** Layers a row opens (its menu, a dialog): focus in them is still the row's. */
 const LAYERS = '[role="menu"], [role="dialog"], [role="alertdialog"], [role="listbox"]';
-
-/** A focused region that scrolls (a pane, a log): its arrows scroll it. */
-const scrolls = (el: Element) =>
-	el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY);
 
 /** Every list with keys on the page: one answers a key at a time. */
 const lists = new Set<HTMLElement>();
@@ -154,7 +167,8 @@ export function listKeys(options: ListKeysOptions = {}): Attachment<HTMLElement>
 		// Focus in a region that scrolls apart from the list (a pane, a log): its arrows scroll it.
 		const inScroller = (focus: Element) => {
 			for (let el: Element | null = focus; el && !el.contains(node); el = el.parentElement) {
-				if (scrolls(el)) return true;
+				const overflows = el.scrollHeight > el.clientHeight + 1;
+				if (overflows && /auto|scroll/.test(getComputedStyle(el).overflowY)) return true;
 			}
 			return false;
 		};
@@ -202,16 +216,15 @@ export function listKeys(options: ListKeysOptions = {}): Attachment<HTMLElement>
 			cursor?.scrollIntoView({ block: 'nearest' });
 			if (cursor) announce(cursor);
 		};
+		// The row holding focus (tracked on focusin), for the arrows and for `gone`.
+		let focusedRow: Element | null = null;
+		let focusedAt = -1;
 		const tick = (row: HTMLElement | null) => {
 			const box = row?.querySelector<HTMLElement>('[role="checkbox"]');
 			if (box && box.getAttribute('aria-checked') !== 'true') box.click();
 		};
 		const expander = (row: HTMLElement, open: boolean) =>
 			row.querySelector<HTMLElement>(`[aria-expanded="${open}"]:not([aria-haspopup])`);
-		const open = (row: HTMLElement) => {
-			if (options.open) options.open(row);
-			else row.querySelector<HTMLElement>('[data-row-open], a[href]')?.click();
-		};
 		const onkeydown = (e: KeyboardEvent) => {
 			if (e.defaultPrevented || e.isComposing || typing(e) || layerOpen() || !owner(node)) return;
 			if (e.key === '/' && search) {
@@ -232,15 +245,17 @@ export function listKeys(options: ListKeysOptions = {}): Attachment<HTMLElement>
 			const moving = ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(key);
 			const free = moving && !!focus && !focus.closest(USES_ARROWS) && !inScroller(focus);
 			if (!ours && !letter && !free && e.key !== 'x') return;
+			// No cursor (the pointer took over): the arrows start from the row holding focus.
+			const held = list.find((row) => row === focusedRow) ?? null;
+			const start = cursor ?? (held && held.contains(focus) ? held : null);
+			const at = start ? list.indexOf(start) : -1;
 			const move = (to: HTMLElement) => {
 				e.preventDefault();
-				const from = cursor;
 				cursor = to;
 				// ⇧ and the arrows tick the rows passed over, as a shift-click does.
-				if (e.shiftKey) for (const row of [from, cursor]) tick(row);
+				if (e.shiftKey) for (const row of [start, cursor]) tick(row);
 				mark(list);
 			};
-			const at = cursor ? list.indexOf(cursor) : -1;
 			if (key === 'ArrowDown') move(list[at < 0 ? 0 : Math.min(list.length - 1, at + 1)]);
 			else if (key === 'ArrowUp') move(list[Math.max(0, at - 1)]);
 			else if (key === 'Home') move(list[0]);
@@ -258,7 +273,8 @@ export function listKeys(options: ListKeysOptions = {}): Attachment<HTMLElement>
 					key === 'ArrowRight' && expander(cursor, true) && child && depth(child) > depth(cursor);
 				if (closed) closed.click();
 				else if (into) move(child);
-				else open(cursor);
+				else if (options.open) options.open(cursor);
+				else cursor.querySelector<HTMLElement>('[data-row-open], a[href]')?.click();
 			} else if (key === 'ArrowLeft') {
 				e.preventDefault();
 				const opened = expander(cursor, true);
@@ -287,8 +303,6 @@ export function listKeys(options: ListKeysOptions = {}): Attachment<HTMLElement>
 		// cursor, if the cursor or focus was on it. Many going at once (a search, a page) is a new
 		// list: the cursor goes.
 		let count = rows().length;
-		let focusedRow: Element | null = null;
-		let focusedAt = -1;
 		const onfocusin = (e: FocusEvent) => {
 			focusedRow = (e.target as Element).closest('[data-keyrow]');
 			focusedAt = focusedRow ? rows().indexOf(focusedRow as HTMLElement) : -1;

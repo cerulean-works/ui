@@ -51,24 +51,6 @@ export function refocus(owner: HTMLElement) {
 	returning = null;
 }
 
-function open(
-	owner: HTMLElement,
-	content: Snippet<[string]>,
-	arg: string,
-	side: boolean,
-	pinned = false
-) {
-	clearTimeout(grace);
-	// One layer at a time: the card takes over from a hint.
-	tip.owner = null;
-	shown.owner = owner;
-	shown.content = content;
-	shown.arg = arg;
-	shown.pinned = pinned;
-	shown.inside = false;
-	shown.side = side;
-}
-
 /** Closes the owner's card (any card without an owner given), and stops its wait. */
 export function closeCard(owner?: Element) {
 	if (owner) stopWaiting(owner);
@@ -111,7 +93,17 @@ function listen(
 	arg: () => string,
 	side = false
 ) {
-	const show = (pinned = false) => open(node, content(), arg(), side, pinned);
+	const show = (pinned = false) => {
+		clearTimeout(grace);
+		// One layer at a time: the card takes over from a hint.
+		tip.owner = null;
+		shown.owner = node;
+		shown.content = content();
+		shown.arg = arg();
+		shown.pinned = pinned;
+		shown.inside = false;
+		shown.side = side;
+	};
 	const enter = (e: PointerEvent) => {
 		if (e.pointerType === 'touch') return;
 		// Warm: straight on from another card or a pointer's hint still showing, it opens at once
@@ -165,14 +157,6 @@ function listen(
 	return { enter, leave, focus, blur, tap, click, key };
 }
 
-/** Gives the element its summary as a description, unless it has one; the cleanup takes it back. */
-function describe(node: HTMLElement, summary: string | undefined) {
-	if (!summary || node.hasAttribute('aria-description')) return () => {};
-	node.setAttribute('aria-description', summary);
-	return () =>
-		node.getAttribute('aria-description') === summary && node.removeAttribute('aria-description');
-}
-
 /**
  * A hover card of `content` on the element. A plain mark (a figure, a name) is made focusable,
  * so the keyboard reaches it.
@@ -187,7 +171,10 @@ export function card(
 	return (node) => {
 		const madeFocusable = !node.matches(CONTROL) && !node.hasAttribute('tabindex');
 		if (madeFocusable) node.setAttribute('tabindex', '0');
-		const undescribe = describe(node, options.summary);
+		// Its summary as its description, unless it has one; the cleanup takes it back.
+		const { summary } = options;
+		const described = !!summary && !node.hasAttribute('aria-description');
+		if (described) node.setAttribute('aria-description', summary);
 		node.setAttribute('aria-haspopup', 'dialog');
 		const on = listen(
 			node,
@@ -212,7 +199,8 @@ export function card(
 			node.removeEventListener('blur', on.blur);
 			if (madeFocusable) node.removeAttribute('tabindex');
 			node.removeAttribute('aria-haspopup');
-			undescribe();
+			if (described && node.getAttribute('aria-description') === summary)
+				node.removeAttribute('aria-description');
 			closeCard(node);
 		};
 	};

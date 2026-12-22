@@ -97,8 +97,18 @@
 			});
 			watching = watch;
 			watch.observe(root, { childList: true, subtree: true });
-			// Focus back in the bar with nothing changed (the picker closed with Escape): done.
-			root.addEventListener('focusin', () => watch.disconnect(), { once: true });
+			// Focus leaving the bar from a control still there: the person moved on, so done. Its
+			// control taken away under it (a filter landing) is what the watch is for.
+			const left = (e: FocusEvent) => {
+				const from = e.target as Node;
+				if (root.contains(e.relatedTarget as Node | null)) return;
+				setTimeout(() => {
+					if (!from.isConnected) return;
+					watch.disconnect();
+					root.removeEventListener('focusout', left);
+				});
+			};
+			root.addEventListener('focusout', left);
 			// Long enough for a filter picked from a palette or menu to land; it stops with the
 			// first change that leaves focus in the bar.
 			setTimeout(() => watch.disconnect(), 60_000);

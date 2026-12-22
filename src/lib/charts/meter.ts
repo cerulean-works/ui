@@ -6,5 +6,3 @@ export function share(value: number, max: number): number {
 	if (!(max > 0) || !Number.isFinite(value)) return 0;
 	return Math.min(1, Math.max(0, value / max));
 }
-
-export { amount, percent } from '../format/format.js';

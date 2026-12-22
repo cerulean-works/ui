@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { inField, layerOpen, listKeys, typeInto, typing } from './dom.js';
+import { inField, layerOpen, listKeys, typeInto, typing, unreachable } from './dom.js';
 import { Keymap } from './keymap.svelte.js';
 
 function list(n: number) {
@@ -347,7 +347,8 @@ describe('listKeys', () => {
 		press('Escape');
 		second.querySelector('a')!.focus();
 		press('ArrowDown', document.activeElement!);
-		expect([cursor(first), cursor(second)]).toEqual([-1, 0]);
+		// From the focused row, on to the next.
+		expect([cursor(first), cursor(second)]).toEqual([-1, 1]);
 		for (const stop of stops) if (typeof stop === 'function') stop();
 	});
 
@@ -524,5 +525,33 @@ describe('typeInto', () => {
 		press('ArrowDown', row);
 		expect(input.value).toBe('b');
 		if (typeof stop === 'function') stop();
+	});
+});
+
+describe('listKeys from a focused row', () => {
+	it('starts the arrows from the row holding focus, not the top', () => {
+		const ul = list(4);
+		document.body.append(ul);
+		const stop = listKeys()(ul);
+		ul.querySelectorAll('button')[2].focus();
+		press('ArrowDown');
+		expect(cursor(ul)).toBe(3);
+		if (typeof stop === 'function') stop();
+		ul.remove();
+	});
+});
+
+describe('unreachable', () => {
+	it('lists the shown buttons no key reaches', () => {
+		const root = document.createElement('div');
+		root.innerHTML = `
+			<button id="plain">Export</button>
+			<button data-action="new-run">New run</button>
+			<button role="checkbox" aria-checked="false">Pick</button>
+			<div data-keys-exempt><button>Zoom</button></div>
+			<button hidden>Gone</button>`;
+		document.body.append(root);
+		expect(unreachable(root).map((el) => el.id)).toEqual(['plain']);
+		root.remove();
 	});
 });

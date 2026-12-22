@@ -1,6 +1,6 @@
 <script lang="ts">
 	import Keys from '../keys/Keys.svelte';
-	import { ACTION_BUTTON } from './action.js';
+	import { ACTION_BUTTON, UNDO_KEYS } from './action.js';
 
 	/**
 	 * The undo toast's button: the word and its keys, so the shortcut is learnt where it is used.
@@ -15,5 +15,5 @@
 	class={[ACTION_BUTTON, 'inline-flex! items-center gap-1.5']}
 	{onclick}
 >
-	Undo <Keys keys="⌘ Z" />
+	Undo <Keys keys={UNDO_KEYS} />
 </button>

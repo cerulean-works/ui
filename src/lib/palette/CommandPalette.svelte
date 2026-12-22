@@ -124,9 +124,9 @@
 	let input = $state<HTMLInputElement>();
 	let shell = $state<HTMLElement>();
 	/**
-	 * The bar, open: the field takes focus and a press outside closes it (a bar, not a modal: no
-	 * trap). Closed, focus goes back where it was (or stays in the field it was opened from), so ⌘ K
-	 * and Escape leave the page as it was.
+	 * The bar, open: the field takes focus and a press outside closes it (a bar, not a modal:
+	 * no trap). Closed, focus goes back where it was (or stays in the field it was opened
+	 * from), so ⌘ K and Escape leave the page as it was.
 	 */
 	$effect(() => {
 		if (palette.variant !== 'bar' || !palette.open) return;

@@ -16,7 +16,8 @@
 
 <script lang="ts">
 	import { cn } from '../utils/index.js';
-	import { percent, share } from './meter.js';
+	import { percent } from '../format/format.js';
+	import { share } from './meter.js';
 
 	let { value, max = 1, label, state = 'running', class: className }: BarProps = $props();
 

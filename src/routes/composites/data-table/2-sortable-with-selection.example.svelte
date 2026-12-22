@@ -29,7 +29,7 @@
 			{nodes.length} nodes
 		{/if}
 	</div>
-	<!-- The list's keys: ↑ ↓ move the cursor, X ticks its row, ⇧ with the arrows ticks a run. -->
+	<!-- ↑ ↓ move the cursor, X ticks its row, ⇧ with the arrows ticks a run. -->
 	<div bind:this={table} {@attach listKeys()}>
 		<DataTable
 			label="Nodes"

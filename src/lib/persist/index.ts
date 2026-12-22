@@ -1,6 +1,6 @@
 export {
 	PERSIST_DEBOUNCE,
-	Persisted,
+	type Persisted,
 	persisted,
 	type PersistedOptions
 } from './persisted.svelte.js';

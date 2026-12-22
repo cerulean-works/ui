@@ -181,3 +181,37 @@ describe('placeAt', () => {
 		expect(placeAt(places, '/fleet/a')?.id).toBe('fleet');
 	});
 });
+
+describe('action', () => {
+	const button = () => {
+		const b = document.createElement('button');
+		document.body.append(b);
+		return b;
+	};
+
+	it("names an icon button by the shortcut's label and describes it with its keys", () => {
+		const { map } = keymap();
+		const b = button();
+		const stop = map.action('new-run')(b);
+		expect(b.dataset.action).toBe('new-run');
+		expect(b.getAttribute('aria-label')).toBe('New run');
+		expect(b.getAttribute('aria-description')).toBe('N');
+		if (typeof stop === 'function') stop();
+		expect(b.dataset.action).toBeUndefined();
+		b.remove();
+	});
+
+	it("reads a place's label and keys, and takes a label given in its stead", () => {
+		const { map } = keymap();
+		const place = button();
+		map.action('runs')(place);
+		expect(place.getAttribute('aria-label')).toBe('Runs');
+		expect(place.getAttribute('aria-description')).toBe(map.lookup('runs'));
+		const named = button();
+		map.action('storage', 'Open storage')(named);
+		expect(named.getAttribute('aria-label')).toBe('Open storage');
+		expect(named.hasAttribute('aria-description')).toBe(false);
+		place.remove();
+		named.remove();
+	});
+});

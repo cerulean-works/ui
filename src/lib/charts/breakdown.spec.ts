@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { OTHER, shownParts } from './breakdown.js';
+import { OTHER, partsSum, shownParts } from './breakdown.js';
 import { SERIES_OTHER, seriesColors } from './series.js';
 
 const part = (label: string, value: number) => ({ label, value });
@@ -70,5 +70,17 @@ describe('shownParts', () => {
 			['b', 5, false],
 			['Other', 90, true]
 		]);
+	});
+});
+
+describe('partsSum', () => {
+	it('adds the parts that count, leaving out zero, negative and missing values', () => {
+		expect(partsSum([part('gpu', 30), part('storage', 12.5)])).toBe(42.5);
+		expect(partsSum([part('gpu', 30), part('refund', -5), part('none', 0)])).toBe(30);
+		expect(partsSum([part('gpu', NaN), part('cpu', Infinity), part('egress', 2)])).toBe(2);
+	});
+
+	it('is 0 of nothing', () => {
+		expect(partsSum([])).toBe(0);
 	});
 });
