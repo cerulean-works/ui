@@ -79,8 +79,13 @@
 		if (heldFor && heldFor.level === level && (heldFor.rows || !rows)) return;
 		const now = { level, rows };
 		heldFor = now;
-		held = 0;
 		cancelAnimationFrame(frame);
+		// Until the new rows are measured, the last height stands (on opening, the one measured
+		// while closed): never the full height for a frame.
+		if (!held) {
+			const measured = untrack(() => contentHeight);
+			if (measured) held = measured + LIST_PADDING;
+		}
 		// Taken two frames on, once the rows are laid out and measured (a ResizeObserver reports
 		// after layout): a measure from before the opening or the level would be the old list's.
 		frame = requestAnimationFrame(() => {

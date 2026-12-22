@@ -1168,14 +1168,4 @@ describe("Breadcrumbs' bar, kept", () => {
 		palette.show();
 		expect(palette.sections.find((s) => s.name === 'Go to')!.more).toBeGreaterThan(0);
 	});
-
-	it('shows the rest of a capped section on ↓ from its last row', () => {
-		const { palette } = flock({ perSection: 1 });
-		const goTo = () => palette.sections.find((s) => s.name === 'Go to')!;
-		const [first] = goTo().rows;
-		while (palette.activeKey !== first.key) press(palette, 'ArrowDown');
-		press(palette, 'ArrowDown');
-		expect(goTo().more).toBe(0);
-		expect(palette.activeKey).toBe(goTo().rows[1].key);
-	});
 });

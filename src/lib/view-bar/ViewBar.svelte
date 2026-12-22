@@ -135,7 +135,7 @@
 					{@attach hint(`Remove the ${f.field} filter`)}
 					onclick={f.onremove}
 				>
-					<Icon name="x" size="xs" />
+					<Icon name="x" size="sm" />
 				</button>
 			</li>
 		{/each}

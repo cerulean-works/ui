@@ -57,7 +57,9 @@
 	</EmptyState>
 	<EmptyState icon="unplug" tone="error" title="The master is unreachable" />
 	<EmptyState compact title="No runs match">
-		{#snippet actions()}<Button variant="quiet" size="sm" onclick={clear}>Clear filters</Button>{/snippet}
+		{#snippet actions()}
+			<Button variant="quiet" size="sm" onclick={clear}>Clear filters</Button>
+		{/snippet}
 	</EmptyState>
 	```
 -->

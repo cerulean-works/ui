@@ -53,6 +53,10 @@
 		const next = Number(value);
 		if (next !== size) onsize?.(next);
 	}
+	const arrows = $derived([
+		{ to: page - 1, name: 'Previous page', icon: 'chevron-left', off: page <= 1 },
+		{ to: page + 1, name: 'Next page', icon: 'chevron-right', off: page >= pages }
+	] as const);
 </script>
 
 <!--
@@ -81,7 +85,7 @@
 	</span>
 	<span class="mr-1 text-muted-foreground">of {fmt(total)}</span>
 	{#if pages > 1}
-		{#each [{ to: page - 1, name: 'Previous page', icon: 'chevron-left', off: page <= 1 }, { to: page + 1, name: 'Next page', icon: 'chevron-right', off: page >= pages }] as const as arrow (arrow.name)}
+		{#each arrows as arrow (arrow.name)}
 			<Button
 				variant="ghost"
 				size="icon-sm"
