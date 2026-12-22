@@ -28,13 +28,16 @@
 		sortable?: boolean;
 		/** Listed in the columns menu. Default true; false for the column naming the row. */
 		hideable?: boolean;
-		/** Shown from this window width up (Tailwind's breakpoints); always shown when omitted. */
+		/**
+		 * Shown once the table is this wide (Tailwind's breakpoint widths, read against the table,
+		 * not the window: a sidebar beside it counts); always shown when omitted.
+		 */
 		from?: Breakpoint;
 		/** What the column holds, said on hovering its header (in place of an ⓘ). */
 		hint?: string;
 	}
 
-	/** Tailwind's breakpoints, as window widths. */
+	/** Tailwind's breakpoints, as widths in px. */
 	export const BREAKPOINTS = { sm: 640, md: 768, lg: 1024, xl: 1280, '2xl': 1536 } as const;
 	export type Breakpoint = keyof typeof BREAKPOINTS;
 
@@ -72,8 +75,11 @@
 		empty?: Snippet;
 		/** Before the first column's content on each row: its icon. */
 		lead?: Snippet<[Row]>;
-		/** A row's menu items (`DropdownMenu.Item`s): a ⋯ at the row's end, shown on hover. */
+		/** A row's menu items (`DropdownMenu.Item`s): a ⋯ at the row's end, shown on hover (always,
+		 * on a touch screen). */
 		menu?: Snippet<[Row]>;
+		/** The rows with a menu; the others draw no ⋯ (default every row). */
+		hasMenu?: (row: Row) => boolean;
 		/** Opens under a row, the table's full width, when its chevron is pressed. */
 		expand?: Snippet<[Row]>;
 		/** The keys of the rows open (`expand`). Bindable. */
@@ -113,6 +119,7 @@
 		empty,
 		lead,
 		menu,
+		hasMenu = () => true,
 		expand,
 		expanded = $bindable([]),
 		head,
@@ -124,11 +131,13 @@
 
 	const MIN_WIDTH = 64;
 
-	/** The window's width; on the server, a laptop's, so wide columns render and stay. */
-	let windowWidth = $state(BREAKPOINTS.xl);
+	/** The table's own width; until measured (the server), a laptop's, so wide columns render. */
+	let tableWidth = $state(0);
 	const shown = $derived(
 		columns.filter(
-			(c) => !hidden?.includes(c.id) && (!c.from || windowWidth >= BREAKPOINTS[c.from])
+			(c) =>
+				!hidden?.includes(c.id) &&
+				(!c.from || (tableWidth || BREAKPOINTS.xl) >= BREAKPOINTS[c.from])
 		)
 	);
 	/** The column naming the row: the first that fills (no width, not right-aligned). */
@@ -274,8 +283,6 @@
 	```
 	Rows carry `data-keyrow`, so `{@attach listKeys()}` on the table moves a j/k cursor over them.
 -->
-<svelte:window bind:innerWidth={windowWidth} />
-
 <div
 	data-slot="data-table"
 	class={cn(
@@ -283,6 +290,7 @@
 		className
 	)}
 	{@attach scrollFade}
+	bind:clientWidth={tableWidth}
 	{...rest}
 >
 	<div class="grid min-w-min" style:grid-template-columns={tracks} role="table" aria-label={label}>
@@ -475,16 +483,18 @@
 					{#if menu}
 						{#if !fills}<div aria-hidden="true"></div>{/if}
 						<div class="flex items-center justify-center" role="cell">
-							<DropdownMenu.Root>
-								<DropdownMenu.Trigger
-									variant="quiet"
-									size="icon-xs"
-									icon="ellipsis"
-									class="opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100"
-									aria-label="Actions for {rowLabel(row)}"
-								/>
-								<DropdownMenu.Content align="end">{@render menu(row)}</DropdownMenu.Content>
-							</DropdownMenu.Root>
+							{#if hasMenu(row)}
+								<DropdownMenu.Root>
+									<DropdownMenu.Trigger
+										variant="quiet"
+										size="icon-xs"
+										icon="ellipsis"
+										class="opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100"
+										aria-label="Actions for {rowLabel(row)}"
+									/>
+									<DropdownMenu.Content align="end">{@render menu(row)}</DropdownMenu.Content>
+								</DropdownMenu.Root>
+							{/if}
 						</div>
 					{/if}
 				</div>

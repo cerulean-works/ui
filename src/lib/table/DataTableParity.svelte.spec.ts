@@ -29,10 +29,11 @@ describe('DataTable, as the apps use it', () => {
 		for (const row of rows()) expect(row.getBoundingClientRect().height).toBe(32);
 	});
 
-	it('shows a column only from its width up', async () => {
-		render(Fixture, { rows: HOSTS });
-		expect(headers()).toContain('Site');
-		await page.viewport(900, 800);
+	it('shows a column only once the table is that wide, whatever the window', async () => {
+		const { rerender } = render(Fixture, { rows: HOSTS, width: 1100 });
+		await expect.poll(headers).toContain('Site');
+		// A sidebar beside it: the window is wide, the table is not.
+		await rerender({ rows: HOSTS, width: 900 });
 		await expect.poll(headers).not.toContain('Site');
 	});
 
@@ -49,6 +50,14 @@ describe('DataTable, as the apps use it', () => {
 		await expect.element(page.getByTestId('detail')).toHaveTextContent('static.crates.io detail');
 		await page.getByRole('button', { name: 'Close static.crates.io' }).click();
 		await expect.element(page.getByTestId('detail')).not.toBeInTheDocument();
+	});
+
+	it('draws no ⋯ on a row without a menu', async () => {
+		render(Fixture, { rows: HOSTS, menuFor: 'b' });
+		expect(page.getByRole('button', { name: 'Actions for static.crates.io' }).query()).toBeNull();
+		await expect
+			.element(page.getByRole('button', { name: 'Actions for index.crates.io' }))
+			.toBeInTheDocument();
 	});
 
 	it("runs a row's menu from its ⋯", async () => {

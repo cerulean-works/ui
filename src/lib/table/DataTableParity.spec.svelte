@@ -12,8 +12,9 @@
 	let {
 		rows,
 		dense = false,
-		width = 900
-	}: { rows: Host[]; dense?: boolean; width?: number } = $props();
+		width = 1100,
+		menuFor
+	}: { rows: Host[]; dense?: boolean; width?: number; menuFor?: string } = $props();
 
 	const columns: DataTableColumn<Host>[] = [
 		{ id: 'name', label: 'Host', value: (h) => h.name, hint: 'The host crawled' },
@@ -25,7 +26,15 @@
 </script>
 
 <div style:width="{width}px">
-	<DataTable {rows} key={(h) => h.id} rowLabel={(h) => h.name} {columns} {dense} bind:expanded>
+	<DataTable
+		{rows}
+		key={(h) => h.id}
+		rowLabel={(h) => h.name}
+		{columns}
+		{dense}
+		bind:expanded
+		hasMenu={(h) => !menuFor || h.id === menuFor}
+	>
 		{#snippet lead()}<span data-testid="lead">•</span>{/snippet}
 		{#snippet menu(h)}<DropdownMenu.Item onSelect={() => (picked = h.id)}>
 				Pause
