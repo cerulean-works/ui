@@ -7,7 +7,7 @@
 		path: string;
 		/** The palette in the bar, made with `variant: 'bar'`; default the one `setPalette` set. */
 		controller?: PaletteController;
-		/** Left of the field, shown open or closed: the app's live status (a dot, a count). */
+		/** Left of the field, folded away while the bar is open: the app's live status. */
 		status?: Snippet;
 		/** Right of the places, folded away while the bar is open: the theme, the account. */
 		actions?: Snippet;
@@ -31,7 +31,7 @@
 	/**
 	 * The chrome of a dashboard-style app (Granary, Breadcrumbs): a bar floating at the foot of the
 	 * window, `[status | ⌘ K field | places | actions]`, with the app's palette inline. ⌘ K, `/` or
-	 * a click opens its rows above the field in 140ms; places and actions fold away meanwhile and
+	 * a click opens its rows above the field in 140ms; status, places and actions fold away and
 	 * the rows hold one height while typing. Places are the keymap's top-level ones (no `parent`,
 	 * not `nav: false`) and go on pointerdown. Pages keep `BOTTOM_BAR_CLEAR` px clear at their foot.
 	 *

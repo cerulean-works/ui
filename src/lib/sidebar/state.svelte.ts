@@ -77,6 +77,11 @@ export function setSidebar(state: SidebarState): SidebarState {
 	return setContext(state);
 }
 
+/** The sidebar state the root layout set, or null in an app without one (the page header asks). */
+export function findSidebar(): SidebarState | null {
+	return hasContext() ? getContext() : null;
+}
+
 /** The sidebar state the root layout set. */
 export function getSidebar(): SidebarState {
 	if (!hasContext()) throw new Error('No sidebar: call setSidebar(new SidebarState()) first');

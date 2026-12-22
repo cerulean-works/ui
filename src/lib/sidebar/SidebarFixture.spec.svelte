@@ -1,5 +1,6 @@
 <script lang="ts">
 	import KeyboardLayer from '../keys/KeyboardLayer.svelte';
+	import PageHeader from '../page/PageHeader.svelte';
 	import { setKeymap, type Keymap } from '../keys/keymap.svelte.js';
 	import Sidebar from './Sidebar.svelte';
 	import SidebarToggle from './SidebarToggle.svelte';
@@ -18,5 +19,5 @@
 	<Sidebar {path}>
 		{#snippet header()}<span class="flex-1">Acme</span><SidebarToggle />{/snippet}
 	</Sidebar>
-	<main data-testid="main" class="min-w-0 flex-1"></main>
+	<main data-testid="main" class="min-w-0 flex-1"><PageHeader title="Runs" /></main>
 </div>

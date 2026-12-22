@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { PaletteController } from './controller.svelte.js';
-import { RECENT_BOOST, RecentVisits } from './recent.svelte.js';
+import { RECENT_BOOST, RecentVisits, pathOf } from './recent.svelte.js';
 
 const KEY = 'test:recent';
 const visit = (href: string, label = href) => ({ href, label });
@@ -64,5 +64,12 @@ describe('RecentVisits', () => {
 		expect(palette.sections.map((s) => [s.name, s.rows.map((r) => r.item.label)])).toEqual([
 			['Recent', ['olive']]
 		]);
+	});
+
+	it('keeps a hash route as the place, its query dropped', () => {
+		expect(pathOf('/acme/bert?sort=name#charts')).toBe('/acme/bert');
+		expect(pathOf('/console#/projects/a')).not.toBe(pathOf('/console#/projects/b'));
+		expect(pathOf('/console#/projects/a?tab=x')).toBe('/console#/projects/a');
+		expect(pathOf('/console?x=1#/projects/a')).toBe('/console#/projects/a');
 	});
 });

@@ -76,7 +76,11 @@ describe('BottomBar', () => {
 		await vi.waitFor(() => expect(document.activeElement).toBe(field()));
 		await settled();
 		expect(rows().getBoundingClientRect().height).toBeGreaterThan(100);
-		expect(bar().querySelector('.end')!.hasAttribute('inert')).toBe(true);
+		const folds = [...bar().querySelectorAll('.fold')];
+		expect(folds.length).toBe(2);
+		for (const fold of folds) expect(fold.hasAttribute('inert')).toBe(true);
+		await settled();
+		expect(folds.map((f) => f.getBoundingClientRect().width)).toEqual([0, 0]);
 	});
 
 	it('holds one height while typing', async () => {
@@ -90,6 +94,18 @@ describe('BottomBar', () => {
 			heights.push(bar().getBoundingClientRect().height);
 		}
 		expect(new Set(heights).size).toBe(1);
+	});
+
+	it('keeps a few rows by the field, at the list foot', async () => {
+		await mount();
+		press('k', { metaKey: true });
+		await settled();
+		await userEvent.keyboard('codeb');
+		await new Promise((r) => requestAnimationFrame(r));
+		const options = [...bar().querySelectorAll<HTMLElement>('[role="option"]')];
+		expect(options.length).toBe(1);
+		const gap = field().getBoundingClientRect().top - options[0].getBoundingClientRect().bottom;
+		expect(gap).toBeLessThan(80);
 	});
 
 	it('opens on /, closes on Escape and gives focus back', async () => {

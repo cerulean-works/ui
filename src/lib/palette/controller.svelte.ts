@@ -263,7 +263,9 @@ export class PaletteController {
 		const enter = (label: string) => ({ label, keys: '↵' });
 		if (this.level?.input) return enter('Apply');
 		const item = this.activeRow?.item;
-		if (item?.write) return { label: 'Run', keys: WRITE_KEYS };
+		// A write in the cursor, or the only way on (Enter takes no write): ⌘ ↵ runs it.
+		if (item?.write || (!item && this.rows.some((r) => r.item.write && !r.item.disabled)))
+			return { label: 'Run', keys: WRITE_KEYS };
 		if (item?.create) return enter('Create');
 		if (this.level?.checklist) return enter(item?.checked ? 'Untick' : 'Tick');
 		if (item?.run) return enter(item.checked === undefined ? 'Run' : 'Choose');

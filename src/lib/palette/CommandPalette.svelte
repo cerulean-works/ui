@@ -7,7 +7,7 @@
 		controller?: PaletteController;
 		/** Inline: drawn behind the field, for a band on its top edge (position it `absolute`). */
 		above?: Snippet;
-		/** Bar: before the field, shown open or closed (live status). */
+		/** Bar: before the field (live status), folded away while the rows show. */
 		start?: Snippet;
 		/** Bar: after the field, folded away while the rows show (places, actions). */
 		end?: Snippet;
@@ -169,7 +169,7 @@
 	<input
 		bind:this={input}
 		bind:value={palette.query}
-		class="h-full min-w-0 flex-1 bg-transparent text-large outline-none placeholder:text-faint"
+		class="h-full min-w-0 flex-1 bg-transparent text-large text-ellipsis outline-none placeholder:text-faint"
 		placeholder={palette.placeholder}
 		aria-label={palette.label}
 		role="combobox"
@@ -217,14 +217,18 @@
 	<div
 		bind:this={scroller}
 		onscroll={() => (scrolled = true)}
-		class="overflow-y-auto p-1.5"
+		class={['overflow-y-auto p-1.5', palette.variant === 'bar' && 'flex flex-col']}
 		style:height={palette.rows.length || sketching ? 'min(60vh, 28rem)' : '6rem'}
 		hidden={!palette.rows.length && !palette.empty && !sketching}
 	>
 		{#key palette.stack.length}
 			<!-- A level slides in from the side it was entered: in from the right, back from the left. -->
+			<!-- In the bar, a few rows sit at the list's foot, by the field, not far above it. -->
 			<div
-				class={palette.stack.length || palette.direction < 0 ? 'slide' : undefined}
+				class={[
+					(palette.stack.length || palette.direction < 0) && 'slide',
+					palette.variant === 'bar' && 'mt-auto'
+				]}
 				style:--slide="{palette.direction * 8}px"
 			>
 				{#if sketching}
@@ -391,7 +395,11 @@
 			</div>
 		</div>
 		<div class="flex h-11 min-w-0 flex-none items-center gap-1 px-1.5">
-			{@render start?.()}
+			{#if start}
+				<div class="fold flex flex-none items-center overflow-hidden" inert={palette.open}>
+					{@render start()}
+				</div>
+			{/if}
 			<label class="flex h-8 min-w-0 flex-1 cursor-text items-center gap-2 px-1.5">
 				<Icon name="search" size="sm" class="text-muted-foreground" />
 				{@render chips()}
@@ -399,7 +407,7 @@
 				{#if !palette.open}<Keys keys="⌘ K" class="max-sm:hidden" />{/if}
 			</label>
 			{#if end}
-				<div class="end flex flex-none items-center gap-0.5 overflow-hidden" inert={palette.open}>
+				<div class="fold flex flex-none items-center gap-0.5 overflow-hidden" inert={palette.open}>
 					<span class="mx-1 h-5 w-px bg-divider" aria-hidden="true"></span>
 					{@render end()}
 				</div>
@@ -521,14 +529,14 @@
 		grid-template-rows: 1fr;
 		opacity: 1;
 	}
-	/* Places and actions fold away while the rows show, so the field has the row. */
-	[data-palette-bar] .end {
+	/* Status, places and actions fold away while the rows show, so the field has the row. */
+	[data-palette-bar] .fold {
 		max-width: 24rem;
 		transition:
 			max-width var(--bar-motion) var(--motion-ease),
 			opacity var(--motion-fast) var(--motion-ease);
 	}
-	[data-palette-bar][data-open] .end {
+	[data-palette-bar][data-open] .fold {
 		max-width: 0;
 		opacity: 0;
 	}

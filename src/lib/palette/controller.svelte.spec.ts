@@ -960,6 +960,8 @@ describe('write rows', () => {
 		const { palette, send } = ask();
 		palette.query = 'zzqx';
 		expect(palette.rows[0].keys).toBe(WRITE_KEYS);
+		// The footer says so, not Open ↵, though the cursor is on no row.
+		expect(palette.primary).toEqual({ label: 'Run', keys: WRITE_KEYS });
 		press(palette, 'Enter', { metaKey: true });
 		expect(send).toHaveBeenCalledOnce();
 	});
@@ -968,6 +970,7 @@ describe('write rows', () => {
 		const { palette, send } = ask();
 		palette.query = 'github-rust';
 		expect(active(palette)).toBe('github-rust');
+		expect(palette.primary.label).toBe('Open');
 		press(palette, 'Enter');
 		expect(send).not.toHaveBeenCalled();
 	});

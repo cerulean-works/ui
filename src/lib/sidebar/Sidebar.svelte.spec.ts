@@ -74,6 +74,17 @@ describe('Sidebar', () => {
 		expect(document.querySelector('aside')).not.toBeNull();
 	});
 
+	it("puts its toggle at the page header's left only while hidden", async () => {
+		await mount();
+		const header = () => document.querySelector('[data-slot="page-header"]')!;
+		const toggle = () => header().querySelector('button[aria-label="Show sidebar"]');
+		expect(toggle()).toBeNull();
+		press('[');
+		await vi.waitFor(() => expect(toggle()).not.toBeNull());
+		(toggle() as HTMLButtonElement).click();
+		await vi.waitFor(() => expect(toggle()).toBeNull());
+	});
+
 	it('goes on pointerdown and swallows the click that follows', async () => {
 		const { navigate } = await mount();
 		const inbox = rows()[0];

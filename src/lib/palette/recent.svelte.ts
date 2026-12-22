@@ -28,8 +28,16 @@ export interface RecentSourceOptions {
 	extend?: (visit: Visit) => Partial<CommandItem>;
 }
 
-/** A page's path, without its query or hash: one place, however filtered or sorted. */
-export const pathOf = (href: string) => href.split(/[?#]/)[0];
+/**
+ * A page's path, without its query or a plain fragment: one place, however filtered or sorted.
+ * A hash route (`/console#/projects/a?tab=x`, SvelteKit's hash router) keeps its route.
+ */
+export function pathOf(href: string): string {
+	const at = href.indexOf('#');
+	const path = (at < 0 ? href : href.slice(0, at)).split('?')[0];
+	const hash = at < 0 ? '' : href.slice(at);
+	return hash.startsWith('#/') ? path + hash.split('?')[0] : path;
+}
 
 /** What Recent lifts its rows' scores by: above an equal match elsewhere. */
 export const RECENT_BOOST = 1.25;

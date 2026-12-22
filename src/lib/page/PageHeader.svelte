@@ -34,6 +34,8 @@
 
 <script lang="ts">
 	import Breadcrumbs from '../breadcrumbs/Breadcrumbs.svelte';
+	import SidebarToggle from '../sidebar/SidebarToggle.svelte';
+	import { findSidebar } from '../sidebar/state.svelte.js';
 	import { cn } from '../utils/index.js';
 
 	let {
@@ -45,6 +47,9 @@
 		width = 'full',
 		class: className
 	}: PageHeaderProps = $props();
+
+	// With the sidebar hidden (or a closed drawer), its toggle leads the header, as Linear's.
+	const sidebar = findSidebar();
 </script>
 
 <!--
@@ -63,6 +68,10 @@
 <header data-slot="page-header" class={cn('flex-none', className)}>
 	<div class={[!toolbar && 'border-b border-divider']}>
 		<div class={['flex h-11 items-center gap-2', COLUMN[width]]}>
+			{#if sidebar && !sidebar.shown}
+				<!-- Pulled into the inset, so its icon sits on the column's left edge. -->
+				<span class="-ml-1.5 flex-none"><SidebarToggle /></span>
+			{/if}
 			<Breadcrumbs items={breadcrumbs} class="flex-initial">
 				<!-- On its own (a top-level page) the title is a step larger; after crumbs it is their
 			     size, set apart only by weight and colour. -->

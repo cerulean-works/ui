@@ -4,6 +4,7 @@ export {
 	DRAWER_BELOW,
 	SIDEBAR_WIDTH,
 	SidebarState,
+	findSidebar,
 	getSidebar,
 	setSidebar,
 	type SidebarStateOptions
