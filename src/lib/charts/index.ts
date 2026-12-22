@@ -11,3 +11,4 @@ export {
 	type TimeChartSeries,
 	type TimeChartY
 } from './time/TimeChart.svelte';
+export { SERIES_HEX, SERIES_OTHER_HEX, heatFill, seriesHex } from './canvas.js';
