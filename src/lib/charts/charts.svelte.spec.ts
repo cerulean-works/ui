@@ -1,4 +1,5 @@
 import { page } from 'vitest/browser';
+import Breakdown from './Breakdown.svelte';
 import { render } from 'vitest-browser-svelte';
 import { describe, expect, it } from 'vitest';
 import Bar from './Bar.svelte';
@@ -63,5 +64,23 @@ describe('Legend', () => {
 		const swatch = (li: HTMLElement) => (li.firstElementChild as HTMLElement).style.background;
 		expect(swatch(items[0])).toBe('var(--series-2)');
 		expect(swatch(items[1])).toBe('var(--series-1)');
+	});
+});
+
+describe('Breakdown', () => {
+	it('puts the total under the amounts and its unit, apart, under the shares', () => {
+		render(Breakdown, {
+			title: 'GPUs',
+			parts: [
+				{ label: 'Training', value: 300 },
+				{ label: 'Eval', value: 115 }
+			],
+			unit: 'GPUs'
+		});
+		const rows = [...document.querySelectorAll('tr')];
+		const total = rows.at(-1)!.querySelectorAll('td');
+		const amount = rows[0].querySelectorAll('td');
+		expect([...total].map((td) => td.textContent?.trim())).toEqual(['', 'Total', '415', 'GPUs']);
+		expect(total[2].getBoundingClientRect().right).toBe(amount[2].getBoundingClientRect().right);
 	});
 });

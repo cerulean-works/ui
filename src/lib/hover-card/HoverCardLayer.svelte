@@ -59,6 +59,14 @@
 			if (owner) tick().then(() => refocus(owner));
 		}
 	};
+	/** A scroll that moves the card's element closes it; one elsewhere (a list turning on its
+	 * own beside it) leaves it open. */
+	function onscroll(event: Event) {
+		const owner = shown.owner;
+		if (!owner || shown.pinned) return;
+		const target = event.target;
+		if (target === document || (target instanceof Node && target.contains(owner))) closeCard();
+	}
 </script>
 
 <!--
@@ -71,7 +79,7 @@
 	bind:innerHeight
 	onkeydowncapture={onkeydown}
 	onpointerdowncapture={onpointerdown}
-	onscrollcapture={() => shown.owner && !shown.pinned && closeCard()}
+	onscrollcapture={onscroll}
 />
 
 {#if shown.owner && shown.content && !shown.pinned}

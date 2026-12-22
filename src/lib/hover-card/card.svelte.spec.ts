@@ -79,6 +79,19 @@ describe('card', () => {
 		expect(shown.owner).toBeNull();
 	});
 
+	it('closes on a scroll that moves its element, not on one elsewhere', async () => {
+		render(Fixture);
+		await userEvent.hover(page.getByTestId('mark').element());
+		await expect.poll(() => shown.owner).not.toBeNull();
+		const elsewhere = document.createElement('div');
+		document.body.append(elsewhere);
+		elsewhere.dispatchEvent(new Event('scroll'));
+		expect(shown.owner).not.toBeNull();
+		document.dispatchEvent(new Event('scroll'));
+		expect(shown.owner).toBeNull();
+		elsewhere.remove();
+	});
+
 	it('shows on keyboard focus, and Enter opens it as a popover that gives focus back', async () => {
 		render(Fixture);
 		const mark = page.getByTestId('mark').element() as HTMLElement;

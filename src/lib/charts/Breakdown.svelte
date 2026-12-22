@@ -82,11 +82,9 @@
 			<tr class="h-7 border-t border-divider font-medium">
 				<td></td>
 				<td class="pr-3">Total</td>
-				<td class="pr-2 text-right whitespace-nowrap" colspan="2">
-					{format(whole)}{#if unit}<span class="font-normal text-muted-foreground">
-							{unit}
-						</span>{/if}
-				</td>
+				<td class="pr-2 text-right whitespace-nowrap">{format(whole)}</td>
+				<!-- The unit where the shares are, so the total lines up with the amounts above. -->
+				<td class="text-right font-normal text-muted-foreground">{unit ?? ''}</td>
 			</tr>
 		</tfoot>
 	</table>
