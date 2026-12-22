@@ -7,9 +7,9 @@
  * markup, so nothing a program wrote can become HTML. Every escape sequence is consumed: SGR
  * (`ESC [ … m`) becomes styling, and everything else (cursor movement, OSC including OSC 8
  * links, DCS and the like, a lone ESC) is dropped. Other control characters are dropped too,
- * except tab and newline. Colours are the design system's terminal tokens (`text-ansi-red`, …), never the sequence's own
- * values, so they follow the light and dark themes; a 256-colour or truecolor request maps to the
- * nearest role. Backgrounds and reverse video are ignored, as they would put text on a colour the
+ * except tab and newline. Colours are the design system's terminal tokens (`text-ansi-red`, …),
+ * never the sequence's own values, so they follow the light and dark themes; a 256-colour or
+ * truecolor request maps to the nearest role. Backgrounds and reverse video are ignored, as they would put text on a colour the
  * theme has not checked.
  */
 
@@ -175,9 +175,11 @@ const ESC = '\x1b';
 // A CSI sequence: parameter bytes, intermediate bytes, one final byte.
 const CSI = /^\x1b\[([0-?]*)([ -/]*)([@-~])/;
 // A string sequence's body runs to BEL or ST (`ESC \`); any other ESC cancels it (as in ECMA-48
-// and the Controller's sanitiser) and starts what follows, and an unterminated one ends at its line.
+// and the Controller's sanitiser) and starts what follows, and an unterminated one ends at its
+// line.
 const STRING_END = /\x07|\x1b\\?|\n/;
-const CONTROL = /[\x00-\x08\x0b-\x1f\x7f\x80-\x9f]/g;
+// A lone carriage return stays, for `renderLog` to return to the line's start (a progress bar).
+const CONTROL = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\x80-\x9f]/g;
 /**
  * Most characters an unterminated sequence may swallow, so a stray ESC cannot hide a log: past
  * this, the rest of the line shows as text.
@@ -286,12 +288,24 @@ const join = (a: string, b: string) => (a && b ? `${a} ${b}` : a || b);
 export function renderLog(text: string, options: Options): Line[] {
 	// Lines first, each carrying its runs, so a style that spans lines carries over.
 	const lines: Line[] = [{ kind: 'plain', spans: [] }];
+	// After a carriage return the next text writes the line over (a progress bar's next state);
+	// a line that ends on one keeps what it showed.
+	let back = false;
 	for (const run of parseAnsi(text)) {
 		const cls = classesOf(run.style);
-		const parts = run.text.split('\n');
-		parts.forEach((part, i) => {
-			if (i > 0) lines.push({ kind: 'plain', spans: [] });
-			if (part) lines[lines.length - 1].spans.push({ text: part, cls });
+		run.text.split('\n').forEach((line, i) => {
+			if (i > 0) {
+				lines.push({ kind: 'plain', spans: [] });
+				back = false;
+			}
+			line.split('\r').forEach((part, j) => {
+				if (j > 0) back = true;
+				if (!part) return;
+				const spans = lines[lines.length - 1].spans;
+				if (back) spans.length = 0;
+				back = false;
+				spans.push({ text: part, cls });
+			});
 		});
 	}
 	// A text that ends with a newline has no last, empty line to show.

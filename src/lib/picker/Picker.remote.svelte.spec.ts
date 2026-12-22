@@ -90,4 +90,31 @@ describe('Picker, levels', () => {
 		await userEvent.keyboard('{ArrowDown}{Enter}');
 		await expect.element(page.getByRole('status')).toHaveTextContent('readme');
 	});
+
+	it('names a value picked inside a level on its trigger', async () => {
+		render(Fixture, { levels: true, inline: false });
+		await page.getByRole('button', { name: 'Owner' }).click();
+		await userEvent.keyboard('{Enter}');
+		await expect.poll(rowLabels).toEqual(['step-100', 'step-200']);
+		await userEvent.keyboard('{ArrowDown}{Enter}');
+		await expect
+			.poll(() => document.querySelector('output')?.textContent)
+			.toBe('checkpoints/step-100');
+		await expect.element(page.getByRole('button', { name: /step-100/ })).toBeVisible();
+	});
+
+	it('offers Create only once the server has answered the text', async () => {
+		let answer: (items: PickerItem[]) => void = () => {};
+		const search = vi.fn(() => new Promise<PickerItem[]>((r) => (answer = r)));
+		const oncreate = vi.fn();
+		render(Fixture, { search, oncreate });
+		await box().click();
+		await userEvent.keyboard('gpu');
+		await expect.poll(() => search.mock.calls.length).toBe(1);
+		await userEvent.keyboard('{Enter}');
+		expect(oncreate).not.toHaveBeenCalled();
+		answer([{ value: 'gpu', label: 'gpu' }]);
+		await expect.poll(rowLabels).toEqual(['gpu']);
+		expect(page.getByRole('option', { name: /Create/ }).elements()).toHaveLength(0);
+	});
 });

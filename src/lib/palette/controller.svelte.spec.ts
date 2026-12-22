@@ -1003,6 +1003,15 @@ describe('write rows', () => {
 		press(palette, 'Enter');
 		expect(send).not.toHaveBeenCalled();
 	});
+
+	it('takes the row in the cursor on ⌘ ↵, never a write further down', () => {
+		const { palette, send } = ask();
+		palette.query = 'github-rust';
+		expect(active(palette)).toBe('github-rust');
+		expect(press(palette, 'Enter', { metaKey: true })).toBe(true);
+		expect(send).not.toHaveBeenCalled();
+		expect(palette.open).toBe(false);
+	});
 });
 
 describe('reading ahead', () => {
@@ -1093,6 +1102,15 @@ describe("Breadcrumbs' bar, kept", () => {
 		press(palette, 'Enter');
 		expect(openInNewTab).toHaveBeenCalledWith('/acme/evals');
 		expect(navigate).not.toHaveBeenCalled();
+	});
+
+	it('leaves ⌘ K to close the palette inside a level, as its footer offers no actions there', () => {
+		const { palette } = flock({ rowActions: () => [] });
+		palette.query = 'evals';
+		press(palette, 'k', { metaKey: true });
+		expect(palette.level?.label).toBe('Evals');
+		expect(press(palette, 'k', { metaKey: true })).toBe(false);
+		expect(palette.level?.label).toBe('Evals');
 	});
 
 	it('shows a capped section whole on Show all, until it closes', () => {

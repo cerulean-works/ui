@@ -48,7 +48,16 @@
 
 	$effect(() =>
 		keymap.register({
-			shortcuts: [{ id: 'bar-search', label: 'Search', keys: '/', run: () => palette.show() }]
+			shortcuts: [
+				{
+					id: 'bar-search',
+					label: 'Search',
+					keys: '/',
+					run: () => palette.show(),
+					// A list page's own search field (`listKeys`) takes `/` while it is there.
+					when: () => !document.querySelector('[data-list-search]')
+				}
+			]
 		})
 	);
 	const listed = $derived(keymap.places.filter((p) => p.nav !== false && !p.parent));
@@ -72,8 +81,8 @@
 				href={p.href}
 				class={[
 					'flex h-8 items-center gap-1.5 rounded-lg px-2 text-body whitespace-nowrap',
-					'text-muted-foreground hover:bg-muted hover:text-foreground',
-					'aria-[current=page]:bg-muted aria-[current=page]:text-foreground'
+					'text-muted-foreground hover:bg-foreground/5 hover:text-foreground',
+					'aria-[current=page]:bg-foreground/8 aria-[current=page]:text-foreground'
 				]}
 				aria-current={current?.id === p.id ? 'page' : undefined}
 				{@attach go}

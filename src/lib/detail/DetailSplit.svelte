@@ -20,8 +20,12 @@
 	import { hint } from '../hint/hint.svelte.js';
 	import Icon from '../icon/Icon.svelte';
 	import { layerOpen, typing } from '../keys/dom.js';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { cn } from '../utils/index.js';
 	import { detailPane } from './pane.svelte.js';
+
+	// md and up the pane is beside the content and `]` hides it; below, its Details row folds it.
+	const wide = new MediaQuery('min-width: 768px');
 
 	/**
 	 * A thing's page split, Linear's issue page: the content, then its properties in a pane at the
@@ -31,7 +35,9 @@
 	 * above the content.
 	 *
 	 *   <div class="flex h-full flex-col">
-	 *     <PageHeader title="sweep-17">{#snippet actions()}<DetailPaneToggle />{/snippet}</PageHeader>
+	 *     <PageHeader title="sweep-17">
+	 *       {#snippet actions()}<DetailPaneToggle />{/snippet}
+	 *     </PageHeader>
 	 *     <DetailSplit>...{#snippet pane()}<Properties>...</Properties>{/snippet}</DetailSplit>
 	 *   </div>
 	 */
@@ -116,7 +122,7 @@
 			</Button>
 			<div
 				id="{id}-pane"
-				inert={!detailPane.open}
+				inert={wide.current ? !detailPane.open : !details}
 				class={[
 					'body px-5 py-4 max-md:max-h-[55dvh] max-md:overflow-y-auto max-md:pt-0 md:h-full md:overflow-y-auto',
 					!details && 'max-md:hidden'
@@ -147,7 +153,6 @@
 			width: var(--pane-width);
 		}
 		.pane :global([data-slot='property']:not(.flex-col)) {
-			min-height: 2.5rem;
 			align-items: center;
 		}
 	}

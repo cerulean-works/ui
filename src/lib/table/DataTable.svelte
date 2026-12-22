@@ -151,14 +151,14 @@
 		const first = shows(rows[0]);
 		return rows.every((row) => shows(row) === first);
 	};
-	const shown = $derived(
-		columns.filter(
-			(c) =>
-				!hidden?.includes(c.id) &&
-				(!c.from || (tableWidth || BREAKPOINTS.xl) >= BREAKPOINTS[c.from]) &&
-				!(c.hideSame && same(c))
-		)
-	);
+	/** Why the table itself leaves a column out now, whatever the user chose: for the menu. */
+	const dropped = (c: DataTableColumn<Row>): string | null =>
+		c.from && (tableWidth || BREAKPOINTS.xl) < BREAKPOINTS[c.from]
+			? 'Too narrow'
+			: c.hideSame && same(c)
+				? 'All the same'
+				: null;
+	const shown = $derived(columns.filter((c) => !hidden?.includes(c.id) && !dropped(c)));
 	/** The column naming the row: the first that fills (no width, not right-aligned). */
 	const keyColumn = $derived(
 		shown.find((c) => widths?.[c.id] === undefined && !c.width && c.align !== 'end')
@@ -278,9 +278,10 @@
 <!--
 	@component
 	The dense table: a sticky header, 36px rows (32px `dense`), sorting, selection, resizable and
-	hideable columns, columns shown `from` a width, a row's lead icon, ⋯ menu and expansion. Each feature turns on when its state is passed: `selected` adds checkboxes, `widths`
-	lets headers be dragged, `hidden` adds the columns menu. Give it a height (`min-h-0 flex-1` in
-	a column) for the header to stay while the rows scroll.
+	hideable columns, columns shown `from` a width, a row's lead icon, ⋯ menu and expansion. Each
+	feature turns on when its state is passed: `selected` adds checkboxes, `widths` lets headers
+	be dragged, `hidden` adds the columns menu. Give it a height (`min-h-0 flex-1` in a column)
+	for the header to stay while the rows scroll.
 
 	```svelte
 	<DataTable
@@ -394,11 +395,14 @@
 								<DropdownMenu.GroupHeading>Columns</DropdownMenu.GroupHeading>
 								{#each columns.filter((c) => c.hideable ?? true) as c (c.id)}
 									{@const on = !hidden.includes(c.id)}
+									{@const why = dropped(c)}
+									<!-- A column the table leaves out (narrow, or one value) shows unticked, and why. -->
 									<DropdownMenu.CheckboxItem
-										bind:checked={() => on, (next) => setShown(c.id, next)}
-										disabled={on && shown.length === 1}
+										bind:checked={() => on && !why, (next) => setShown(c.id, next)}
+										disabled={!!why || (on && shown.length === 1)}
 									>
 										{c.label}
+										{#if why}<span class="ml-auto pl-3 text-muted-foreground">{why}</span>{/if}
 									</DropdownMenu.CheckboxItem>
 								{/each}
 							</DropdownMenu.Group>

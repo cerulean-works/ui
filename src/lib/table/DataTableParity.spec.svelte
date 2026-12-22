@@ -15,6 +15,7 @@
 		width = 1100,
 		menuFor,
 		hideSame = false,
+		hidden,
 		onclear
 	}: {
 		rows: Host[];
@@ -22,6 +23,7 @@
 		width?: number;
 		menuFor?: string;
 		hideSame?: boolean;
+		hidden?: string[];
 		onclear?: () => void;
 	} = $props();
 
@@ -42,6 +44,7 @@
 		{columns}
 		{dense}
 		{onclear}
+		{hidden}
 		bind:expanded
 		hasMenu={(h) => !menuFor || h.id === menuFor}
 	>

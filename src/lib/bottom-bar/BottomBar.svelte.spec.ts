@@ -132,7 +132,9 @@ describe('BottomBar', () => {
 
 	it('goes to a place on pointerdown', async () => {
 		const { navigate } = await mount();
-		links()[2].dispatchEvent(new PointerEvent('pointerdown', { button: 0, bubbles: true }));
+		links()[2].dispatchEvent(
+			new PointerEvent('pointerdown', { button: 0, bubbles: true, pointerType: 'mouse' })
+		);
 		expect(navigate).toHaveBeenCalledWith('/settings');
 	});
 });

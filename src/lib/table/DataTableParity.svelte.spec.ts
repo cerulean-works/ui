@@ -94,4 +94,16 @@ describe('DataTable, as the apps use it', () => {
 		const head = document.querySelector('[role="columnheader"]')?.closest('[role="row"]');
 		expect(head?.hasAttribute('hidden')).toBe(true);
 	});
+
+	it('shows a column the table leaves out unticked in the columns menu, and why', async () => {
+		render(Fixture, { rows: HOSTS, width: 900, hidden: [] });
+		await page.getByRole('button', { name: 'Columns' }).click();
+		const site = page.getByRole('menuitemcheckbox', { name: /Site/ });
+		await expect.element(site).toHaveAttribute('aria-checked', 'false');
+		await expect.element(site).toHaveAttribute('aria-disabled', 'true');
+		await expect.element(site).toHaveTextContent('Too narrow');
+		await expect
+			.element(page.getByRole('menuitemcheckbox', { name: /Passes/ }))
+			.toHaveAttribute('aria-checked', 'true');
+	});
 });

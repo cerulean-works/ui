@@ -7,5 +7,6 @@ export {
 	findSidebar,
 	getSidebar,
 	setSidebar,
+	sidebarCookie,
 	type SidebarStateOptions
 } from './state.svelte.js';

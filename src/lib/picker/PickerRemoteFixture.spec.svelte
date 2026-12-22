@@ -3,10 +3,14 @@
 
 	let {
 		search,
-		levels = false
+		levels = false,
+		inline = true,
+		oncreate
 	}: {
 		search?: (text: string, signal: AbortSignal) => Promise<PickerItem[]>;
 		levels?: boolean;
+		inline?: boolean;
+		oncreate?: (text: string) => void;
 	} = $props();
 
 	const folder = (name: string, files: string[]): PickerLevel => ({
@@ -32,5 +36,5 @@
 	let value = $state<string | null>(null);
 </script>
 
-<Picker bind:value label="Owner" {items} {search} minSearch={2} inline />
+<Picker bind:value label="Owner" {items} {search} minSearch={2} {inline} {oncreate} />
 <output>{value}</output>

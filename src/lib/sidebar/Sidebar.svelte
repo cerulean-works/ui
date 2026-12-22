@@ -17,6 +17,7 @@
 
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import type { Attachment } from 'svelte/attachments';
 	import { hint } from '../hint/hint.svelte.js';
 	import Icon from '../icon/Icon.svelte';
 	import { getKeymap, placeAt, type Place } from '../keys/keymap.svelte.js';
@@ -60,6 +61,39 @@
 		narrow.addEventListener('change', on);
 		return () => narrow.removeEventListener('change', on);
 	});
+
+	/**
+	 * The drawer is a modal: it takes focus as it opens, keeps Tab inside, closes on Escape, and
+	 * gives focus back to what opened it (the header's toggle).
+	 */
+	const modal: Attachment<HTMLElement> = (node) => {
+		const opener = document.activeElement as HTMLElement | null;
+		const focusable = () =>
+			[...node.querySelectorAll<HTMLElement>('a[href], button, input, [tabindex="0"]')].filter(
+				(el) => !el.closest('[inert]')
+			);
+		(node.querySelector<HTMLElement>('[aria-current="page"]') ?? focusable()[0])?.focus();
+		const keydown = (e: KeyboardEvent) => {
+			if (e.key === 'Escape') {
+				e.preventDefault();
+				e.stopPropagation();
+				sidebar.chosen();
+			} else if (e.key === 'Tab') {
+				const all = focusable();
+				const at = all.indexOf(document.activeElement as HTMLElement);
+				const edge = e.shiftKey ? 0 : all.length - 1;
+				if (at === edge || at === -1) {
+					e.preventDefault();
+					all[e.shiftKey ? all.length - 1 : 0]?.focus();
+				}
+			}
+		};
+		node.addEventListener('keydown', keydown);
+		return () => {
+			node.removeEventListener('keydown', keydown);
+			if (opener?.isConnected) opener.focus();
+		};
+	};
 
 	const listed = $derived(keymap.places.filter((p) => p.nav !== false));
 	const current = $derived(placeAt(listed, path));
@@ -140,6 +174,9 @@
 		]}
 		style:width={sidebar.drawer ? undefined : `${sidebar.width}px`}
 		aria-label={label}
+		role={sidebar.drawer ? 'dialog' : undefined}
+		aria-modal={sidebar.drawer || undefined}
+		{@attach sidebar.drawer && modal}
 	>
 		{#if header}<div class="flex h-11 flex-none items-center gap-1 px-2">
 				{@render header()}

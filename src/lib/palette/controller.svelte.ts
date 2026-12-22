@@ -530,8 +530,9 @@ export class PaletteController {
 			return true;
 		}
 		// ⌘ K on a row: what else it does, as a level (Open, Open in a new tab, its actions). Only
-		// where the app offers row actions: elsewhere ⌘ K closes the palette, as it opened it.
-		if (meta && key.toLowerCase() === 'k' && this.visible && !level?.input) {
+		// where the app offers row actions, and at the top level as the footer says: elsewhere ⌘ K
+		// closes the palette, as it opened it.
+		if (meta && key.toLowerCase() === 'k' && this.visible && !level) {
 			const row = this.activeRow;
 			if (!row || !this.#hasActions(row.item)) return false;
 			const actions = this.#actionsOf(row.item);
@@ -575,13 +576,17 @@ export class PaletteController {
 		}
 		if (down || upward) return this.#move(down ? 1 : -1);
 		if (key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+			// The write in the cursor, or with no cursor the one the footer offers; on any other
+			// row ⌘ ↵ is Enter: it never runs a write the user did not pick.
 			const active = this.activeRow;
-			const write = active?.item.write
-				? active
+			const write = active
+				? active.item.write && active
 				: this.rows.find((r) => r.item.write && !r.item.disabled);
-			if (!write) return false;
-			this.choose(write);
-			return true;
+			if (write) {
+				this.choose(write);
+				return true;
+			}
+			if (!active) return false;
 		}
 		if (key === 'Enter') {
 			// Enter on a write, or on no row at all, does nothing: ⌘ ↵ sends a write.

@@ -72,8 +72,13 @@ describe('parseAnsi', () => {
 		expect(renderLog(`${E}[2;31mquiet`, off)[0].spans[0].cls).not.toContain('opacity');
 	});
 
-	it('drops other control characters but keeps tabs and newlines', () => {
-		expect(plain(parseAnsi('a\x00b\x07c\x08d\te\r\nf\rg\x7f\x9bh'))).toBe('abcd\te\nfgh');
+	it('drops other control characters but keeps tabs, newlines and a lone carriage return', () => {
+		expect(plain(parseAnsi('a\x00b\x07c\x08d\te\r\nf\rg\x7f\x9bh'))).toBe('abcd\te\nf\rgh');
+	});
+
+	it('writes a line over after a carriage return, as a terminal shows a progress bar', () => {
+		const bar = ` 0%|  | 0/2\r${E}[32m 50%|█ | 1/2${E}[0m\r100%|██| 2/2\ndone\nlast\r`;
+		expect(flat(renderLog(bar, off))).toBe('100%|██| 2/2\ndone\nlast');
 	});
 
 	it('keeps markup as text', () => {

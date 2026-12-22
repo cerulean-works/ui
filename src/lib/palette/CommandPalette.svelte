@@ -58,6 +58,15 @@
 	let scroller = $state<HTMLElement>();
 	/** The height of what the list holds; 0 until measured, when the list takes it unanimated. */
 	let contentHeight = $state(0);
+	/**
+	 * The bar's list height, taken from its rows as it opens and held until it closes: no empty
+	 * band over a few rows, and no growth while typing (it scrolls instead).
+	 */
+	let held = $state(0);
+	$effect(() => {
+		if (palette.variant !== 'bar' || !palette.open) held = 0;
+		else if (!held && contentHeight) held = contentHeight + LIST_PADDING;
+	});
 	/** The list was scrolled since the last search: the next one starts it at the top. */
 	let scrolled = false;
 	let lastQuery = palette.query;
@@ -70,15 +79,15 @@
 	});
 
 	/**
-	 * The field's keys. The row the arrows move to is scrolled into view; nothing else scrolls
-	 * the list, so a key that only searches never forces a layout.
+	 * The field's keys. A key that moves the cursor without searching (the arrows, a level in or
+	 * out, a row removed) scrolls its row into view; a key that searches scrolls nothing, so typing
+	 * never forces a layout.
 	 */
 	function keydown(event: KeyboardEvent) {
+		const before = palette.activeKey;
+		const query = palette.query;
 		if (!palette.keydown(event)) return;
-		const { key, ctrlKey } = event;
-		const moved =
-			key === 'ArrowDown' || key === 'ArrowUp' || (ctrlKey && (key === 'n' || key === 'p'));
-		if (!moved) return;
+		if (palette.activeKey === before || palette.query !== query) return;
 		void tick().then(() => {
 			const key = palette.activeKey;
 			if (key) document.getElementById(optionId(key))?.scrollIntoView({ block: 'nearest' });
@@ -182,7 +191,10 @@
 	<input
 		bind:this={input}
 		bind:value={palette.field}
-		class="h-full min-w-0 flex-1 bg-transparent text-large text-ellipsis outline-none placeholder:text-faint"
+		class={[
+			'h-full min-w-0 flex-1 bg-transparent text-ellipsis outline-none placeholder:text-faint',
+			palette.variant === 'bar' ? 'text-body' : 'text-large'
+		]}
 		placeholder={palette.placeholder}
 		aria-label={palette.label}
 		role="combobox"
@@ -242,9 +254,11 @@
 			palette.variant !== 'bar' && contentHeight && 'transition-[height] duration-(--motion-fast)'
 		]}
 		style:height={palette.variant === 'bar'
-			? palette.rows.length || sketching
-				? 'min(60vh, 28rem)'
-				: '6rem'
+			? held
+				? `min(60vh, 28rem, ${held}px)`
+				: palette.rows.length || sketching
+					? 'min(60vh, 28rem)'
+					: '6rem'
 			: contentHeight
 				? `${contentHeight + LIST_PADDING}px`
 				: undefined}
@@ -253,7 +267,8 @@
 		<!-- What the list holds, measured as it changes (a ResizeObserver: no layout read per key). -->
 		<div bind:clientHeight={contentHeight} class={[palette.variant === 'bar' && 'mt-auto']}>
 			{#key palette.stack.length}
-				<!-- A level slides in from the side it was entered: in from the right, back from the left. -->
+				<!-- A level slides in from the side it was entered: in from the right, back from the
+					left. -->
 				<!-- In the bar, a few rows sit at the list's foot, by the field, not far above it. -->
 				<div
 					class={[(palette.stack.length || palette.direction < 0) && 'slide']}
@@ -314,12 +329,7 @@
 											{/if}
 										</span>
 										{#if item.detail && !sameDetail}
-											<span
-												class={[
-													'max-w-48 min-w-0 truncate',
-													item.danger ? 'text-destructive' : 'text-muted-foreground'
-												]}
-											>
+											<span class="max-w-48 min-w-0 truncate text-muted-foreground">
 												{item.detail}
 											</span>
 										{/if}

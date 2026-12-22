@@ -6,9 +6,18 @@ export const SIDEBAR_WIDTH = { min: 200, max: 420, default: 244 } as const;
 /** Below this window width the sidebar is a drawer over the page, closed until asked for. */
 export const DRAWER_BELOW = 768;
 
+/** The cookie that keeps a sidebar's `open` and `width` between visits: `cui-sidebar-flock`. */
+export const sidebarCookie = (key: string): string => `cui-sidebar-${key}`;
+
 export interface SidebarStateOptions {
-	/** Where `open` and `width` are kept between visits (localStorage); unset, not kept. */
+	/** Keeps `open` and `width` between visits, in the cookie `sidebarCookie(key)`; unset, not kept. */
 	key?: string;
+	/**
+	 * That cookie's value as the server read it (`cookies.get(sidebarCookie('flock'))`, passed
+	 * down from the root layout's load), so a hidden or resized sidebar is so in the first paint.
+	 * Without it the browser reads the cookie, after the server has drawn the defaults.
+	 */
+	kept?: string | null;
 }
 
 /**
@@ -16,7 +25,7 @@ export interface SidebarStateOptions {
  * `Sidebar.Root` and every `Sidebar.Toggle`. Hiding and showing are instant (Linear's): the
  * page takes the space in the same frame.
  *
- *   const sidebar = setSidebar(new SidebarState({ key: 'flock' }));
+ *   const sidebar = setSidebar(new SidebarState({ key: 'flock', kept: data.sidebar }));
  */
 export class SidebarState {
 	/** Shown beside the page, in a wide window. */
@@ -29,16 +38,14 @@ export class SidebarState {
 	drawer = $state(false);
 	readonly #key: string | undefined;
 
-	constructor({ key }: SidebarStateOptions = {}) {
-		this.#key = key && `cui-sidebar:${key}`;
-		if (!this.#key || typeof localStorage === 'undefined') return;
-		try {
-			const kept = JSON.parse(localStorage.getItem(this.#key) ?? 'null');
-			if (typeof kept?.open === 'boolean') this.open = kept.open;
-			if (typeof kept?.width === 'number') this.resize(kept.width);
-		} catch {
-			// A value from an older shape: start from the defaults.
-		}
+	constructor({ key, kept }: SidebarStateOptions = {}) {
+		this.#key = key && sidebarCookie(key);
+		if (!this.#key) return;
+		const value = kept ?? (typeof document === 'undefined' ? null : this.#read(this.#key));
+		// `open.width`, as `#keep` writes it: `0.280` is hidden at 280px. Anything else is ignored.
+		const [open, width] = (value ?? '').split('.');
+		if (open === '0' || open === '1') this.open = open === '1';
+		if (/^\d+$/.test(width ?? '')) this.width = this.#bound(Number(width));
 	}
 
 	/** Whether it shows now: beside the page, or as a drawer over it. */
@@ -55,7 +62,7 @@ export class SidebarState {
 
 	/** Sets the width, held between the bounds. */
 	resize(width: number) {
-		this.width = Math.round(Math.min(SIDEBAR_WIDTH.max, Math.max(SIDEBAR_WIDTH.min, width)));
+		this.width = this.#bound(width);
 		this.#keep();
 	}
 
@@ -64,9 +71,19 @@ export class SidebarState {
 		this.drawerOpen = false;
 	}
 
+	#bound(width: number): number {
+		return Math.round(Math.min(SIDEBAR_WIDTH.max, Math.max(SIDEBAR_WIDTH.min, width)));
+	}
+
+	#read(name: string): string | null {
+		const pair = document.cookie.split('; ').find((c) => c.startsWith(`${name}=`));
+		return pair ? pair.slice(name.length + 1) : null;
+	}
+
 	#keep() {
-		if (!this.#key || typeof localStorage === 'undefined') return;
-		localStorage.setItem(this.#key, JSON.stringify({ open: this.open, width: this.width }));
+		if (!this.#key || typeof document === 'undefined') return;
+		const value = `${this.open ? 1 : 0}.${this.width}`;
+		document.cookie = `${this.#key}=${value}; path=/; max-age=${60 * 60 * 24 * 365}; samesite=lax`;
 	}
 }
 

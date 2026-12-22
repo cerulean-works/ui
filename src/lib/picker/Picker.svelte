@@ -148,7 +148,10 @@
 	let pinned = $state(untrack(() => new Set(chosen)));
 	const ordered = $derived(level ? base : pinnedFirst(base, pinned));
 	const shown = $derived(answered ? ordered : filterItems(ordered, query, filter));
-	const creates = $derived(!!oncreate && !level && offersCreate(base, query));
+	// From a server search, Create waits for its answer to the text: the item may exist.
+	const creates = $derived(
+		!!oncreate && !level && (!remote || answered) && offersCreate(base, query)
+	);
 
 	// Asks the level or the server after a rest (a level's first read at once), the last ask
 	// aborted by the next. What it answered stays shown, narrowed, until the next lands.
@@ -171,7 +174,8 @@
 					const found = await load(typed, abort.signal);
 					if (abort.signal.aborted) return;
 					answer = { level: at, text: typed, items: found };
-					if (!at) seen = { ...seen, ...Object.fromEntries(found.map((i) => [i.value, i])) };
+					// Kept for the label of a row chosen from it, a level's rows too.
+					seen = { ...seen, ...Object.fromEntries(found.map((i) => [i.value, i])) };
 				} catch (failure) {
 					if (abort.signal.aborted) return;
 					failed = failure instanceof Error && failure.message ? failure.message : 'Search failed';

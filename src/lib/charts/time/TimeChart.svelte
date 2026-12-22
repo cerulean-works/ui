@@ -154,8 +154,8 @@
 	const bounds = $derived(extentOf(series) ?? { x0: 0, x1: 1 });
 	const view = $derived(range ? clampRange(range, bounds) : bounds);
 	/**
-	 * No series has a point in view: the chart says so in one muted line and draws no axes, so
-	 * an empty range shows no stray tick or reading.
+	 * No series has a point in view, nor a line across it (points on both sides): the chart says
+	 * so in one muted line and draws no axes, so an empty range shows no stray tick or reading.
 	 */
 	const blank = $derived(
 		series.every(({ x }) => {
@@ -167,7 +167,9 @@
 				if (x[mid] < view.x0) lo = mid + 1;
 				else hi = mid;
 			}
-			return lo === x.length || x[lo] > view.x1;
+			const inView = lo < x.length && x[lo] <= view.x1;
+			const across = lo > 0 && lo < x.length;
+			return !inView && !across;
 		})
 	);
 	const span = $derived(view.x1 - view.x0);
