@@ -1,14 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import { MOTION } from '../motion/motion.js';
 import DetailSplitFixture from './DetailSplitFixture.spec.svelte';
 import { detailPane } from './pane.svelte.js';
 import '../../routes/layout.css';
 
 const aside = () => document.querySelector<HTMLElement>('aside')!;
 const width = () => aside().getBoundingClientRect().width;
-const settled = () => new Promise((r) => setTimeout(r, MOTION.base + 60));
 const press = (key: string) =>
 	window.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
 
@@ -29,17 +27,16 @@ describe('DetailSplit', () => {
 		await expect.poll(width).toBe(400);
 	});
 
-	it('hides and shows on ], easing its width over 160ms', async () => {
+	it('hides and shows on ] at once, in the next frame', async () => {
 		render(DetailSplitFixture);
-		expect(getComputedStyle(aside()).transitionDuration.split(',')[0].trim()).toBe(
-			`${MOTION.base / 1000}s`
-		);
+		await expect.poll(width).toBeCloseTo(307.2, 0);
+		const frame = () => new Promise((r) => requestAnimationFrame(r));
 		press(']');
-		await settled();
+		await frame();
 		expect(width()).toBe(0);
 		expect(detailPane.open).toBe(false);
 		press(']');
-		await settled();
+		await frame();
 		expect(width()).toBeCloseTo(307.2, 0);
 	});
 

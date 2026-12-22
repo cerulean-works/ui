@@ -53,8 +53,8 @@ All four gates (`check`, `lint`, `test`, `build`) pass before a commit.
   `focus-visible:ring-*` of your own; use `focus-ring` only where an outline is clipped.
 - **Motion** only where it confirms or orients: dialogs `animate-rise-in/out`, overlays
   `animate-fade-in/out`, sheets `animate-sheet-in/out`. Menus, submenus, pickers and popovers
-  open and close in one frame (no animation), and the Sidebar hides fully and at once, as
-  Linear's do. The palette's list eases to its rows' height; its rows land in the key's frame.
+  open and close in one frame (no animation), and the Sidebar and DetailSplit's pane hide
+  fully and at once, as Linear's do. The palette's list eases to its rows' height; its rows land in the key's frame.
   A display dashboard (the wall) may rotate and roll figures; no other page does.
 - **Chrome**: the page header is 44px (`PageHeader`, `h-11`). An app with many places uses
   `Sidebar`; a dashboard-style app uses `BottomBar`. Both take places from the `Keymap`, and

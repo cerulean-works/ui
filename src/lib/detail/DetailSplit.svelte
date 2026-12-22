@@ -29,8 +29,9 @@
 
 	/**
 	 * A thing's page split, Linear's issue page: the content, then its properties in a pane at the
-	 * right on the same plane, behind a 1px rule. `]` (or `DetailPaneToggle`) hides and shows it,
-	 * its width easing over 160ms; hidden on one page, it stays hidden on the next. The pane grows
+	 * right on the same plane, behind a 1px rule. `]` (or `DetailPaneToggle`) hides and shows it at
+	 * once, as the sidebar (Harry, 2026-12-22: an eased width re-lays a large table every frame);
+	 * hidden on one page, it stays hidden on the next. The pane grows
 	 * with the window from 280 to 400px, its rows 40px. Below 768px it folds into a Details row
 	 * above the content.
 	 *
@@ -137,8 +138,7 @@
 </div>
 
 <style>
-	/* The pane's width eases open and shut over --motion-base; its body keeps its own width, so
-		nothing inside it reflows as it moves. */
+	/* The pane opens and shuts at once; its body keeps its own width, so nothing inside reflows. */
 	@media (min-width: 768px) {
 		.pane {
 			--pane-width: clamp(280px, 24vw, 400px);
@@ -146,7 +146,6 @@
 			overflow: hidden;
 			/* The 1px rule, drawn inside: closed, the pane takes no width at all. */
 			box-shadow: inset 1px 0 var(--divider);
-			transition: width var(--motion-base) var(--motion-ease);
 		}
 		.pane[data-open] {
 			width: var(--pane-width);

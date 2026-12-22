@@ -48,7 +48,9 @@ What that means in practice:
 - Animate only what needs confirming or orienting: a drag landing, a row settling into place, a dialog rising. A page where everything moves reads as a Christmas tree.
 - Menus, submenus, pickers and popovers open in one frame, as Linear's do, and the sidebar hides fully and at once. The palette and dialogs keep a short fade; the palette's list eases to its rows' height as you type, while the rows themselves land in the key's frame.
 - Display dashboards (the office wall) are the one exception: they may rotate and roll their figures, because nobody is clicking them.
-- Layout changes ease and never snap (the motion primitives in `AGENTS.md`).
+- Layout changes ease and never snap (the motion primitives in `AGENTS.md`), but for the
+  sidebar and the detail pane, which open and shut at once: an eased width re-lays the page
+  every frame.
 - The feel can't be judged from a still. When the question is how something moves, build the options in code and compare them running.
 
 **Method**
