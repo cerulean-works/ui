@@ -52,6 +52,17 @@ describe('Picker', () => {
 		await expect.element(filterBox('Tag')).not.toBeInTheDocument();
 	});
 
+	it('ticks the row in the cursor with Space while the filter is empty', async () => {
+		render(PickerFixture, { multiple: true });
+		await page.getByRole('button', { name: 'sweep' }).click();
+		const ticked = () => page.getByRole('status').element().textContent?.trim();
+		expect(ticked()).toBe('sweep|');
+		await userEvent.keyboard('{ArrowDown}');
+		await userEvent.keyboard(' ');
+		await expect.poll(ticked).not.toBe('sweep|');
+		await expect.element(filterBox('Tags')).toHaveValue('');
+	});
+
 	it('toggles many and stays open', async () => {
 		render(PickerFixture, { multiple: true });
 		await page.getByRole('button', { name: 'sweep' }).click();

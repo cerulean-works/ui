@@ -262,7 +262,8 @@
 
 	/**
 	 * Escape clears the filter first, then leaves a level; on an empty one at the top it closes,
-	 * as usual. Backspace on an empty filter leaves a level; Tab and → (at the end) open one.
+	 * as usual. Backspace on an empty filter, or ← at its start, leaves a level; Tab and → (at
+	 * the end) open one. Space on an empty filter ticks the row in a multiple picker.
 	 */
 	function onkeydown(e: KeyboardEvent) {
 		const field = e.currentTarget as HTMLInputElement;
@@ -274,9 +275,21 @@
 			take();
 			if (query) query = '';
 			else up();
-		} else if (e.key === 'Backspace' && !query && stack.length && !e.repeat) {
+		} else if (
+			stack.length &&
+			!e.repeat &&
+			((e.key === 'Backspace' && !query) ||
+				(e.key === 'ArrowLeft' && field.selectionStart === 0 && field.selectionEnd === 0))
+		) {
 			take();
 			up();
+		} else if (e.key === ' ' && !query && multiple) {
+			// Space ticks the row in the cursor, the filter being empty (a space can't start one).
+			const row = shown.find((i) => i.value === active);
+			if (row && !row.level) {
+				take();
+				pick(row);
+			}
 		} else if (
 			(e.key === 'Tab' && !e.shiftKey) ||
 			(e.key === 'ArrowRight' && field.selectionStart === query.length)
