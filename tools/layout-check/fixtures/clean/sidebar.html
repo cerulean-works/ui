@@ -1,0 +1,83 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="utf-8" />
+		<style>
+			body {
+				margin: 0;
+				font: 14px/20px sans-serif;
+				color: #222;
+			}
+			main {
+				padding: 24px;
+				max-width: 960px;
+			}
+			.card {
+				background: #f4f4f5;
+				border-radius: 8px;
+				padding: 16px;
+			}
+			h1 {
+				margin: 0 0 16px;
+				font-size: 20px;
+				line-height: 28px;
+			}
+			h3 {
+				margin: 0 0 8px;
+				font-size: 14px;
+				line-height: 20px;
+			}
+			p {
+				margin: 0 0 8px;
+			}
+			.lay {
+				display: flex;
+				gap: 16px;
+				align-items: flex-start;
+			}
+			aside {
+				width: 200px;
+				flex: none;
+			}
+			.col {
+				flex: 1;
+				display: flex;
+				flex-direction: column;
+				gap: 16px;
+			}
+			nav a {
+				display: block;
+				line-height: 32px;
+				color: inherit;
+				text-decoration: none;
+			}
+		</style>
+	</head>
+	<body>
+		<main>
+			<h1>Settings</h1>
+			<div class="lay">
+				<aside class="card">
+					<nav><a href="#">General</a><a href="#">Members</a><a href="#">Billing</a></nav>
+				</aside>
+				<div class="col">
+					<section class="card">
+						<h3>Section 1</h3>
+						<p>Some setting text that explains a thing.</p>
+						<p>Another line.</p>
+					</section>
+					<section class="card">
+						<h3>Section 2</h3>
+						<p>Some setting text that explains a thing.</p>
+						<p>Another line.</p>
+					</section>
+					<section class="card">
+						<h3>Section 3</h3>
+						<p>Some setting text that explains a thing.</p>
+						<p>Another line.</p>
+					</section>
+				</div>
+			</div>
+		</main>
+	</body>
+</html>

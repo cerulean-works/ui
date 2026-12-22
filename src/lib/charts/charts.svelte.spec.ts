@@ -8,6 +8,12 @@ import Spark from './Spark.svelte';
 import { seriesColors } from './series.js';
 
 describe('Spark', () => {
+	it('says there is no data in one muted line, with no dot or reading', async () => {
+		const { container } = render(Spark, { values: [null, null] });
+		await expect.element(page.getByText('No data in this range')).toBeVisible();
+		expect(container.querySelector('svg')).toBeNull();
+	});
+
 	it('is an image named by its label', async () => {
 		render(Spark, { values: [3, 2, 1], label: 'Loss, last hour' });
 		await expect.element(page.getByRole('img', { name: 'Loss, last hour' })).toBeVisible();

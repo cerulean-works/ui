@@ -42,7 +42,7 @@
 	data-slot="property"
 	class={cn(
 		'flex text-body',
-		stack ? 'flex-col gap-1 py-1.5' : 'min-h-8 items-baseline gap-3 py-1.5',
+		stack ? 'flex-col gap-1 py-1.5' : 'min-h-10 items-baseline gap-3 py-2.5',
 		className
 	)}
 >

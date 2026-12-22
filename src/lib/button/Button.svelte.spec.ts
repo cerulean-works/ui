@@ -3,6 +3,8 @@ import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { describe, expect, it } from 'vitest';
 import Button from './Button.svelte';
+import ButtonHintFixture from './ButtonHintFixture.spec.svelte';
+import { tip } from '../hint/hint.svelte.js';
 import '../../routes/layout.css';
 
 describe('Button', () => {
@@ -13,6 +15,24 @@ describe('Button', () => {
 		await expect.element(button).toHaveAttribute('aria-busy', 'true');
 		expect(button.element().querySelector('[data-icon="loader-circle"]')).not.toBeNull();
 		expect(button.element().querySelector('[data-icon="check"]')).toBeNull();
+	});
+
+	it('draws 14px icons in its small sizes, never 12px', async () => {
+		for (const size of ['xs', 'icon-xs', 'sm', 'bar', 'icon-bar', 'md'] as const) {
+			const { unmount } = render(Button, { size, icon: 'plus', 'aria-label': size });
+			const svg = page.getByRole('button', { name: size }).element().querySelector('svg')!;
+			expect(svg.getAttribute('width')).toBe('14');
+			unmount();
+		}
+	});
+
+	it('hints an icon-only button by its label, unless the caller hints it', async () => {
+		render(ButtonHintFixture);
+		const settings = page.getByRole('button', { name: 'Settings' });
+		await userEvent.hover(settings);
+		await expect.poll(() => tip.text, { timeout: 1500 }).toBe('Settings');
+		await userEvent.hover(page.getByRole('button', { name: 'New run' }));
+		await expect.poll(() => tip.text, { timeout: 1500 }).toBe('New run  N');
 	});
 
 	it('renders a link when given href, unreachable while disabled', async () => {

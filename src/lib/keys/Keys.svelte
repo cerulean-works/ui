@@ -49,7 +49,7 @@
 		{:else}
 			<kbd
 				class={[
-					'grid place-items-center border px-1 font-sans text-micro leading-none text-muted-foreground',
+					'grid place-items-center border border-foreground/12 bg-foreground/4 px-1 font-sans text-micro leading-none text-muted-foreground',
 					size === 'sm' ? 'h-4 min-w-4 rounded-xs' : 'h-5 min-w-5 rounded-sm'
 				]}
 			>

@@ -76,6 +76,7 @@ import LogInIcon from '@lucide/svelte/icons/log-in';
 import LogOutIcon from '@lucide/svelte/icons/log-out';
 import MailIcon from '@lucide/svelte/icons/mail';
 import Maximize2Icon from '@lucide/svelte/icons/maximize-2';
+import ScanIcon from '@lucide/svelte/icons/scan';
 import MenuIcon from '@lucide/svelte/icons/menu';
 import MessageSquareIcon from '@lucide/svelte/icons/message-square';
 import MinusIcon from '@lucide/svelte/icons/minus';
@@ -83,6 +84,7 @@ import MonitorIcon from '@lucide/svelte/icons/monitor';
 import MoonIcon from '@lucide/svelte/icons/moon';
 import OctagonXIcon from '@lucide/svelte/icons/octagon-x';
 import PaletteIcon from '@lucide/svelte/icons/palette';
+import PanelLeftIcon from '@lucide/svelte/icons/panel-left';
 import PanelRightIcon from '@lucide/svelte/icons/panel-right';
 import PauseIcon from '@lucide/svelte/icons/pause';
 import PencilIcon from '@lucide/svelte/icons/pencil';
@@ -200,6 +202,8 @@ export const icons = {
 	'log-out': LogOutIcon,
 	mail: MailIcon,
 	'maximize-2': Maximize2Icon,
+	// Fit to view (a canvas's zoom).
+	scan: ScanIcon,
 	menu: MenuIcon,
 	'message-square': MessageSquareIcon,
 	minus: MinusIcon,
@@ -207,6 +211,7 @@ export const icons = {
 	moon: MoonIcon,
 	'octagon-x': OctagonXIcon,
 	palette: PaletteIcon,
+	'panel-left': PanelLeftIcon,
 	'panel-right': PanelRightIcon,
 	pause: PauseIcon,
 	pencil: PencilIcon,

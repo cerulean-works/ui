@@ -24,7 +24,8 @@
 
 <!--
 	@component
-	The menu, grown from its trigger, at least as wide as the trigger. Arrow keys move, typing
+	The menu, open in one frame under its trigger, at least as wide as the trigger. Arrow keys move,
+	typing
 	jumps to an item, ArrowRight opens a submenu.
 
 	```svelte
@@ -49,7 +50,6 @@
 			dimBesideOpenSubmenu,
 			'max-h-(--bits-dropdown-menu-content-available-height)',
 			'min-w-[max(11rem,var(--bits-dropdown-menu-anchor-width))]',
-			'origin-(--bits-dropdown-menu-content-transform-origin)',
 			className
 		)}
 		{...rest}

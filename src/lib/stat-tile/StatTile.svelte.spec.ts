@@ -20,4 +20,11 @@ describe('StatTile', () => {
 		render(StatTile, { title: 'Credits', value: 42, meter: 0.42 });
 		await expect.element(page.getByRole('meter')).toHaveAttribute('aria-valuetext', '42%');
 	});
+
+	it('draws its title for a figure no unit names, and only then', async () => {
+		render(StatTile, { title: 'eval/loss', titled: true, value: '2.023' });
+		await expect.element(page.getByText('eval/loss', { exact: true })).toBeVisible();
+		render(StatTile, { title: 'GPUs in use', value: 213, unit: 'GPUs' });
+		expect(page.getByText('GPUs in use', { exact: true }).query()).toBeNull();
+	});
 });

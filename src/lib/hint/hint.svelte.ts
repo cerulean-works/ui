@@ -35,7 +35,12 @@ const WARM = 400;
 const CONTROL =
 	'a, button, input, select, textarea, label, [role="button"], [role="tab"], [role="menuitem"], [role="switch"], [role="checkbox"], [role="separator"]';
 
+/** Elements with a hint: the first attached is theirs (an icon button's own gives way to one
+ * its caller attached). */
+const hinted = new WeakSet<Element>();
 let timer: ReturnType<typeof setTimeout> | undefined;
+/** Whose hint the timer will show: only that element's going away cancels it. */
+let pending: Element | null = null;
 let cooled: ReturnType<typeof setTimeout> | undefined;
 let warm = false;
 
@@ -47,9 +52,23 @@ function show(owner: Element, text: string, x: number, y: number, below = false)
 	tip.owner = owner;
 }
 
-/** Hides the owner's hint, if it is showing. */
-export function hide(owner: Element) {
+/** Shows the owner's hint after `delay`, in place of any other waiting. */
+function wait(owner: Element, text: string, x: number, y: number, delay: number) {
 	clearTimeout(timer);
+	pending = owner;
+	timer = setTimeout(() => {
+		pending = null;
+		show(owner, text, x, y);
+	}, delay);
+}
+
+/** Hides the owner's hint, if it is showing or waiting to. Another element's wait goes on: a
+ * hinted node torn down elsewhere (a live list's row) must not cancel the hint being waited on. */
+export function hide(owner: Element) {
+	if (pending === owner) {
+		clearTimeout(timer);
+		pending = null;
+	}
 	if (tip.owner !== owner) return;
 	// A microtask later: an element being removed blurs, and may be torn down inside an update,
 	// where state can't be written.
@@ -65,9 +84,11 @@ export function hide(owner: Element) {
 function pointerHint(node: Element, label: () => string, delay: number) {
 	const enter = (e: PointerEvent) => {
 		if (e.pointerType === 'touch') return;
-		clearTimeout(timer);
-		if (warm) show(node, label(), e.clientX, e.clientY);
-		else timer = setTimeout(() => show(node, label(), e.clientX, e.clientY), delay);
+		if (warm) {
+			clearTimeout(timer);
+			pending = null;
+			show(node, label(), e.clientX, e.clientY);
+		} else wait(node, label(), e.clientX, e.clientY, delay);
 	};
 	const move = (e: PointerEvent) => {
 		if (tip.owner === node) {
@@ -75,8 +96,7 @@ function pointerHint(node: Element, label: () => string, delay: number) {
 			tip.y = e.clientY;
 		} else if (e.pointerType !== 'touch' && !warm) {
 			// Still waiting: the hint appears where the pointer has come to rest.
-			clearTimeout(timer);
-			timer = setTimeout(() => show(node, label(), e.clientX, e.clientY), delay);
+			wait(node, label(), e.clientX, e.clientY, delay);
 		}
 	};
 	return { enter, move };
@@ -152,7 +172,8 @@ export function hintParts(text: string): HintParts {
 /** A hover hint of `text`; none when it's empty. */
 export function hint(text: string | null | undefined): Attachment<HTMLElement | SVGElement> {
 	return (node) => {
-		if (!text) return;
+		if (!text || hinted.has(node)) return;
+		hinted.add(node);
 		const label = text;
 		const DELAY = node.matches(CONTROL) ? CONTROL_DELAY : INFO_DELAY;
 		// Screen readers get the text too: as the element's name when it has none of its own (an
@@ -195,6 +216,7 @@ export function hint(text: string | null | undefined): Attachment<HTMLElement | 
 			node.removeEventListener('blur', leave);
 			for (const [attr, value] of Object.entries(added))
 				if (node.getAttribute(attr) === value) node.removeAttribute(attr);
+			hinted.delete(node);
 			hide(node);
 		};
 	};

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SvelteSet } from 'svelte/reactivity';
-import { Keymap, SEQUENCE_MS } from './keymap.svelte.js';
+import { Keymap, SEQUENCE_MS, placeAt } from './keymap.svelte.js';
 
 const key = (k: string, init: KeyboardEventInit = {}) =>
 	new KeyboardEvent('keydown', { key: k, cancelable: true, ...init });
@@ -31,6 +31,18 @@ afterEach(() => {
 });
 
 describe('Keymap', () => {
+	it('runs a shortcut by its other keys too, listing only its own', () => {
+		const zoom = vi.fn();
+		const map = new Keymap({
+			navigate: vi.fn(),
+			shortcuts: [{ id: 'zoom-in', label: 'Zoom in', keys: '=', also: ['+'], run: zoom }]
+		});
+		expect(map.press(key('+'))).toBe(true);
+		expect(map.press(key('='))).toBe(true);
+		expect(zoom).toHaveBeenCalledTimes(2);
+		expect(map.lookup('zoom-in')).toBe('=');
+	});
+
 	it('goes to a place by G then its key, through the navigate it was given', () => {
 		const { map, navigate } = keymap();
 		expect(map.press(key('g'))).toBe(true);
@@ -138,5 +150,34 @@ describe('Keymap', () => {
 			{ name: 'Runs', items: [{ id: 'new-run', label: 'New run', keys: 'N' }] },
 			{ name: 'Lists', items: [{ id: 'rows', label: 'Next and previous row', keys: 'J K' }] }
 		]);
+	});
+});
+
+describe('placeAt', () => {
+	const place = (id: string, href: string) => ({ id, label: id, href });
+
+	it('finds the longest place a path is in, a root place holding only itself', () => {
+		const places = [place('home', '/'), place('runs', '/runs')];
+		expect(placeAt(places, '/')?.id).toBe('home');
+		expect(placeAt(places, '/runs/1')?.id).toBe('runs');
+		expect(placeAt(places, '/projects/a')).toBeNull();
+	});
+
+	it('reads a hash router the same way', () => {
+		const places = [place('home', '/console#/'), place('projects', '/console#/projects')];
+		expect(placeAt(places, '/console#/')?.id).toBe('home');
+		expect(placeAt(places, '/console#/projects/a')?.id).toBe('projects');
+		expect(placeAt(places, '/console#/users/1')).toBeNull();
+	});
+
+	it('holds an exact place to itself, and a place its other paths', () => {
+		const places = [
+			{ ...place('runs', '/acme'), exact: true },
+			{ ...place('fleet', '/fleet'), match: ['/nodes'] }
+		];
+		expect(placeAt(places, '/acme')?.id).toBe('runs');
+		expect(placeAt(places, '/acme/bert/runs')).toBeNull();
+		expect(placeAt(places, '/nodes/x')?.id).toBe('fleet');
+		expect(placeAt(places, '/fleet/a')?.id).toBe('fleet');
 	});
 });

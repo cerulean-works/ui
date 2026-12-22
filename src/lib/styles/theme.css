@@ -70,6 +70,9 @@
 	--shadow-popover: var(--elevation-popover);
 	--shadow-glow: var(--elevation-glow);
 	--ease-out: var(--motion-ease);
+	/* A bare `transition-colors` (a hover) takes the interface's speed and curve. */
+	--default-transition-duration: var(--motion-fast);
+	--default-transition-timing-function: var(--motion-ease);
 
 	--color-background: var(--background);
 	--color-foreground: var(--foreground);
@@ -214,6 +217,92 @@
 @utility focus-ring {
 	outline: var(--ring-width) solid var(--ring);
 	outline-offset: var(--ring-offset);
+}
+
+/*
+ * Markdown at the app's scale (a dataset card, a README, a run's notes): headings 15 and 13px,
+ * body 13px, not a blog's 32/24/16. Put it on the element the rendered markdown goes into.
+ */
+@utility prose-app {
+	font-size: var(--text-body);
+	line-height: 1.6;
+	color: var(--color-foreground);
+	overflow-wrap: anywhere;
+
+	& > * + * {
+		margin-top: 0.75em;
+	}
+	& :where(h1, h2) {
+		font-size: var(--text-large);
+		font-weight: 600;
+		line-height: 1.35;
+		margin-top: 1.5em;
+	}
+	& :where(h3, h4, h5, h6) {
+		font-size: var(--text-body);
+		font-weight: 600;
+		margin-top: 1.25em;
+	}
+	& > :first-child {
+		margin-top: 0;
+	}
+	& :where(ul, ol) {
+		padding-left: 1.25em;
+	}
+	& :where(ul) {
+		list-style: disc;
+	}
+	& :where(ol) {
+		list-style: decimal;
+	}
+	& :where(li + li) {
+		margin-top: 0.25em;
+	}
+	& :where(a) {
+		color: var(--color-link);
+		text-decoration: underline;
+		text-underline-offset: 2px;
+	}
+	& :where(code) {
+		font-family: var(--font-mono);
+		font-size: var(--text-small);
+		background: var(--color-muted);
+		border-radius: 4px;
+		padding: 0.1em 0.3em;
+	}
+	& :where(pre) {
+		font-family: var(--font-mono);
+		font-size: var(--text-small);
+		background: var(--color-card);
+		border-radius: 6px;
+		padding: 0.75em 1em;
+		overflow-x: auto;
+	}
+	& :where(pre code) {
+		background: none;
+		padding: 0;
+	}
+	& :where(blockquote) {
+		border-left: 2px solid var(--color-border);
+		padding-left: 0.75em;
+		color: var(--color-muted-foreground);
+	}
+	& :where(table) {
+		font-size: var(--text-small);
+		border-collapse: collapse;
+	}
+	& :where(th, td) {
+		border-bottom: 1px solid var(--color-divider);
+		padding: 0.35em 0.75em 0.35em 0;
+		text-align: left;
+	}
+	& :where(hr) {
+		border-color: var(--color-divider);
+	}
+	& :where(img) {
+		max-width: 100%;
+		border-radius: 6px;
+	}
 }
 
 @layer base {

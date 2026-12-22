@@ -1,0 +1,72 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="utf-8" />
+		<style>
+			body {
+				margin: 0;
+				font: 14px/20px sans-serif;
+				color: #222;
+			}
+			main {
+				padding: 24px;
+				max-width: 960px;
+			}
+			.card {
+				background: #f4f4f5;
+				border-radius: 8px;
+				padding: 16px;
+			}
+			.row {
+				display: grid;
+				grid-template-columns: 1fr 1fr;
+				gap: 12px;
+			}
+			h1 {
+				margin: 0 0 16px;
+				font-size: 20px;
+				line-height: 28px;
+			}
+			p {
+				margin: 0;
+			}
+			ul {
+				list-style: none;
+				margin: 0;
+				padding: 0;
+			}
+			li {
+				height: 32px;
+				line-height: 32px;
+				border-bottom: 1px solid #ddd;
+			}
+			.scroll {
+				max-height: 132px;
+				overflow-y: auto;
+			}
+			.fit {
+				overflow: hidden;
+			}
+		</style>
+	</head>
+	<body>
+		<main>
+			<div class="card">
+				<p>Runs</p>
+				<div class="scroll">
+					<div class="fit">
+						<ul>
+							<li>run 1</li>
+							<li>run 2</li>
+							<li>run 3</li>
+							<li>run 4</li>
+							<li>run 5</li>
+							<li>run 6</li>
+							<li>run 7</li>
+						</ul>
+					</div>
+				</div>
+			</div>
+		</main>
+	</body>
+</html>

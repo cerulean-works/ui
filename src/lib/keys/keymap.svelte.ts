@@ -27,6 +27,18 @@ export interface Place {
 	keywords?: string[];
 	/** Its heading in the palette (default `Go to`). */
 	group?: string;
+	/** The place it sits under in the app's chrome: listed under it while either is open. */
+	parent?: string;
+	/** A count at the row's end in the chrome (open issues, unread). */
+	count?: number | string;
+	/** Only while this is true (the viewer's role allows it): left out everywhere otherwise. */
+	when?: () => boolean;
+	/** False: found in the palette and by its key, but not listed in the sidebar or bottom bar. */
+	nav?: boolean;
+	/** Current only on its own href, not the pages under it (an org's Runs over its projects). */
+	exact?: boolean;
+	/** More paths it holds, beside its href: Fleet holds `/nodes` too. */
+	match?: string[];
 }
 
 /** A shortcut: run by its keys, listed in the `?` sheet. */
@@ -36,6 +48,8 @@ export interface Shortcut {
 	label: string;
 	/** As drawn: `'⌘ K'`, `'N'`, `'⇧ S'`, `'G R'`. */
 	keys: string;
+	/** More keys that run it, not drawn: `['+']` beside `'='` for zoom in. */
+	also?: string[];
 	/** Its heading in the sheet (default `General`). */
 	group?: string;
 	/** What the keys do. Without it the shortcut is only listed (keys a list or field handles). */
@@ -85,7 +99,9 @@ export class Keymap {
 	#timer: ReturnType<typeof setTimeout> | undefined;
 
 	/** Every place, in the order registered; a later one with the same id replaces it. */
-	readonly places = $derived(latest(this.#registrations.flatMap((r) => r.places)));
+	readonly places = $derived(
+		latest(this.#registrations.flatMap((r) => r.places)).filter((p) => p.when?.() !== false)
+	);
 	/** Every shortcut, in the order registered; a later one with the same id replaces it. */
 	readonly shortcuts = $derived(latest(this.#registrations.flatMap((r) => r.shortcuts)));
 
@@ -195,9 +211,38 @@ export class Keymap {
 			}));
 		const shortcuts = this.shortcuts
 			.filter((s) => s.run && s.when?.() !== false)
-			.map((s) => ({ chords: parseKeys(s.keys), anywhere: !!s.anywhere, run: s.run! }));
+			.flatMap((s) =>
+				[s.keys, ...(s.also ?? [])].map((keys) => ({
+					chords: parseKeys(keys),
+					anywhere: !!s.anywhere,
+					run: s.run!
+				}))
+			);
 		return [...shortcuts.reverse(), ...places.reverse()];
 	}
+}
+
+/**
+ * The place a path is in: the longest href (or `match` path) it starts with, so a run is under
+ * Runs. A root place (`/`, a hash router's `#/`) and an `exact` one hold only themselves: Home is
+ * not current on every page.
+ */
+export function placeAt(places: Place[], path: string): Place | null {
+	let best: Place | null = null;
+	let bestLength = 0;
+	for (const p of places) {
+		for (const href of [p.href, ...(p.match ?? [])]) {
+			const base = href.replace(/\/$/, '');
+			const root = !base || base.endsWith('#');
+			const exact = root || (p.exact && href === p.href);
+			const inside = path === href || (!exact && path.startsWith(base + '/'));
+			if (inside && href.length > bestLength) {
+				best = p;
+				bestLength = href.length;
+			}
+		}
+	}
+	return best;
 }
 
 /** The list with each id kept once, its latest entry in its first entry's place. */
@@ -213,6 +258,11 @@ const [getContext, setContext, hasContext] = createContext<Keymap>();
 /** Makes the keymap the one every component below reads (the root layout). */
 export function setKeymap(keymap: Keymap): Keymap {
 	return setContext(keymap);
+}
+
+/** A keymap was set above: a part that works without one (in a test, a page alone) asks first. */
+export function hasKeymap(): boolean {
+	return hasContext();
 }
 
 /** The keymap the root layout set. Call it while a component initialises. */

@@ -19,6 +19,7 @@ pnpm lint         # prettier --check + eslint
 pnpm test         # vitest: *.spec.ts in node, *.svelte.spec.ts in Chromium
 pnpm build        # gallery build + svelte-package + publint
 node scripts/shoot.mjs <dir> [route...]   # light and dark screenshots of gallery pages
+pnpm layout-check --urls <file> [--before <file>] --out <dir>   # the measured visual check
 ```
 
 All four gates (`check`, `lint`, `test`, `build`) pass before a commit.
@@ -51,9 +52,14 @@ All four gates (`check`, `lint`, `test`, `build`) pass before a commit.
   No hex, no `dark:` overrides where a role already flips.
 - **Focus** comes from the base layer (`:focus-visible` gets the one ring). Add no
   `focus-visible:ring-*` of your own; use `focus-ring` only where an outline is clipped.
-- **Motion** only where it confirms or orients: menus and popovers `animate-pop-in/out` with
-  `origin-(--bits-…-content-transform-origin)`, dialogs `animate-rise-in/out`, overlays
-  `animate-fade-in/out`, sheets `animate-sheet-in/out`.
+- **Motion** only where it confirms or orients: dialogs `animate-rise-in/out`, overlays
+  `animate-fade-in/out`, sheets `animate-sheet-in/out`. Menus, submenus, pickers and popovers
+  open and close in one frame (no animation), and the Sidebar and DetailSplit's pane hide
+  fully and at once, as Linear's do. The palette's list eases to its rows' height; its rows land in the key's frame.
+  A display dashboard (the wall) may rotate and roll figures; no other page does.
+- **Chrome**: the page header is 44px (`PageHeader`, `h-11`). An app with many places uses
+  `Sidebar`; a dashboard-style app uses `BottomBar`. Both take places from the `Keymap`, and
+  the current one from `placeAt`.
 - **Layout changes ease, never snap.** Content that grows and shrinks sits in `HeightBox`;
   an enter or exit that opens or closes space uses `transition:collapse`; keyed rows that
   reorder use `animate:reorder`, and a box growing into another `flipFrom`; content that swaps
@@ -64,7 +70,8 @@ All four gates (`check`, `lint`, `test`, `build`) pass before a commit.
   `arrive`). No other page-enter animation. The one pulse is `animate-breathe`, for something
   running right now (`Spark`'s `live`).
 - **Icons** through `<Icon name="…" size="xs|sm|md|lg" />` only; add a missing icon to
-  `icon/icons.ts` by its current Lucide name.
+  `icon/icons.ts` by its current Lucide name. `md` (16px) in nav rows, `sm` (14px) in 28px
+  controls; `xs` (12px) never in a control, only beside small text.
 - **Hints**, not `title=`: `{@attach hint('Text  ⌘ K')}`. Every icon-only button has one.
 - No SvelteKit imports in `src/lib` (`$app/*`): navigation and routing are passed in.
 - Readable top to bottom: no one-call helpers, no trivial wrappers, one job per function,

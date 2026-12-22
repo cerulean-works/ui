@@ -1,0 +1,54 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="utf-8" />
+		<style>
+			body {
+				margin: 0;
+				font: 14px/20px sans-serif;
+				color: #222;
+			}
+			main {
+				padding: 24px;
+				max-width: 960px;
+			}
+			.card {
+				background: #f4f4f5;
+				border-radius: 8px;
+				padding: 16px;
+			}
+			.row {
+				display: grid;
+				grid-template-columns: 1fr 1fr;
+				gap: 12px;
+			}
+			h1 {
+				margin: 0 0 16px;
+				font-size: 20px;
+				line-height: 28px;
+			}
+			p {
+				margin: 0;
+			}
+		</style>
+		<style>
+			.tile {
+				text-align: center;
+				font-size: 32px;
+				line-height: 40px;
+				box-sizing: border-box;
+				height: 72px;
+			}
+		</style>
+	</head>
+	<body>
+		<main>
+			<h1>Usage</h1>
+			<div class="row" style="grid-template-columns: 1fr 1fr 1fr">
+				<div class="card tile">42</div>
+				<div class="card tile">421</div>
+				<div class="card tile">1,204</div>
+			</div>
+		</main>
+	</body>
+</html>

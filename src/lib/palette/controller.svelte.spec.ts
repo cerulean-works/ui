@@ -1,7 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SvelteSet } from 'svelte/reactivity';
 import { Keymap } from '../keys/keymap.svelte.js';
-import { PaletteController, REST_MS, type PaletteOptions } from './controller.svelte.js';
+import {
+	PaletteController,
+	REST_MS,
+	TOP_HIT,
+	WRITE_KEYS,
+	type PaletteOptions
+} from './controller.svelte.js';
 import type { CommandItem, Level } from './types.js';
 
 // The test page may not have the window's focus; the palette reads it when its field blurs.
@@ -402,17 +408,65 @@ describe('rows', () => {
 		...more
 	});
 
-	it('lists the best match first, and the sections by their best', () => {
+	it('lifts the best match above sections that keep their order', () => {
 		const palette = new PaletteController({ navigate: vi.fn() });
 		palette.source({
 			id: 'a',
-			items: () => [item('bank-eval-v2', 'Runs'), item('mmlu', 'Runs'), item('bank', 'Datasets')]
+			items: () => [
+				item('bank-eval-v2', 'Runs'),
+				item('mmlu', 'Runs'),
+				item('bank', 'Datasets'),
+				item('bank-2', 'Datasets')
+			]
 		});
 		palette.show();
 		expect(names(palette)).toEqual(['Runs', 'Datasets']);
+		for (const q of ['b', 'ba', 'ban', 'bank']) {
+			palette.query = q;
+			// The top hit may empty its section; the others never swap.
+			const shown = names(palette).filter((n) => n !== TOP_HIT);
+			expect(shown).toEqual(['Runs', 'Datasets'].filter((n) => shown.includes(n)));
+		}
+		expect(names(palette)).toEqual([TOP_HIT, 'Runs', 'Datasets']);
+		expect(labels(palette)).toEqual(['bank', 'bank-eval-v2', 'bank-2']);
+		expect(active(palette)).toBe('bank');
+		// Lifted, it keeps its own group: what an app's rowActions reads.
+		expect(palette.activeRow?.item.group).not.toBe(TOP_HIT);
+	});
+
+	it('lifts no top hit when one section matches', () => {
+		const palette = new PaletteController({ navigate: vi.fn() });
+		palette.source({ id: 'a', items: () => [item('bank', 'Runs'), item('mmlu', 'Datasets')] });
+		palette.show();
 		palette.query = 'bank';
-		expect(names(palette)).toEqual(['Datasets', 'Runs']);
-		expect(labels(palette)).toEqual(['bank', 'bank-eval-v2']);
+		expect(names(palette)).toEqual(['Runs']);
+	});
+
+	it('ranks a label match above a row found only by its keywords', () => {
+		const palette = new PaletteController({ navigate: vi.fn() });
+		palette.source({
+			id: 'a',
+			items: () => [
+				item('Service settings', 'Settings', { keywords: ['burn rate alerts'] }),
+				item('Credit Burn', 'Go to')
+			]
+		});
+		palette.show();
+		palette.query = 'burn';
+		expect(active(palette)).toBe('Credit Burn');
+	});
+
+	it('shows a few rows per section until something is typed', () => {
+		const palette = new PaletteController({ navigate: vi.fn() });
+		palette.source({
+			id: 'runs',
+			items: () => Array.from({ length: 20 }, (_, i) => item(`run-${i}`, 'Runs'))
+		});
+		palette.show();
+		expect(palette.sections[0].rows).toHaveLength(8);
+		expect(palette.sections[0].more).toBe(12);
+		palette.query = 'run';
+		expect(palette.sections[0].rows).toHaveLength(20);
 	});
 
 	it('lists Create rows last, and only while something is typed', () => {
@@ -498,9 +552,57 @@ describe('rows', () => {
 		palette.show();
 		expect(names(palette)).toEqual(['Recent', 'Go to']);
 		palette.query = 'bank runs';
-		expect(names(palette)[0]).toBe('Recent');
+		expect(names(palette)[0]).toBe(TOP_HIT);
+		expect(labels(palette)[0]).toBe('bank-runs');
 		stop();
 		expect(names(palette)).toEqual(['Go to']);
+	});
+
+	it('opens a level on the value it holds now, as a picker opens', () => {
+		const palette = new PaletteController({ navigate: vi.fn() });
+		const choices = ['Light', 'Dark', 'System'].map((label) => ({
+			id: label.toLowerCase(),
+			label,
+			group: 'Theme',
+			checked: label === 'System'
+		}));
+		palette.source({
+			id: 'a',
+			items: () => [
+				{
+					...item('Change theme', 'Settings'),
+					level: () => ({ id: 't', label: 'Theme', items: () => choices })
+				}
+			]
+		});
+		palette.show();
+		expect(palette.enter()).toBe(true);
+		expect(palette.activeRow?.item.label).toBe('System');
+		// Found by its own name, not one of its rows': still on the current value.
+		palette.up();
+		palette.query = 'theme';
+		expect(palette.enter()).toBe(true);
+		expect(palette.activeRow?.item.label).toBe('System');
+	});
+
+	it('brings the cursor back to a Top hit row in its own group after its level', () => {
+		const palette = new PaletteController({ navigate: vi.fn() });
+		const opens = { level: () => ({ id: 'in', label: 'Inside', items: () => [] }) };
+		palette.source({
+			id: 'a',
+			items: () => [
+				{ ...item('alpha', 'Projects'), ...opens },
+				{ ...item('sweep-17', 'Runs'), ...opens },
+				item('sweep guide', 'Go to')
+			]
+		});
+		palette.show();
+		palette.query = 'sweep';
+		expect(names(palette)[0]).toBe(TOP_HIT);
+		expect(palette.enter()).toBe(true);
+		palette.up();
+		expect(palette.activeRow?.item.label).toBe('sweep-17');
+		expect(palette.activeRow?.key).toBe(`Runs/${palette.activeRow?.item.id}`);
 	});
 
 	it("stands a page's source in for the app's with its id, until the page goes", () => {
@@ -783,6 +885,27 @@ describe('inline', () => {
 		expect(onclose).toHaveBeenCalledOnce();
 	});
 
+	it('acts on no row once the inline list has folded, whatever it last showed', () => {
+		const navigate = vi.fn();
+		const openInNewTab = vi.fn();
+		const remove = vi.fn();
+		const palette = new PaletteController({ navigate, variant: 'inline', openInNewTab });
+		palette.source({
+			id: 'a',
+			items: () => [{ id: 'h', label: 'Home', group: 'Go to', href: '/', remove }]
+		});
+		palette.query = 'home';
+		expect(palette.visible).toBe(true);
+		palette.query = '';
+		expect(palette.visible).toBe(false);
+		expect(press(palette, 'Enter')).toBe(false);
+		expect(press(palette, 'Enter', { shiftKey: true })).toBe(false);
+		expect(press(palette, 'x', { ctrlKey: true })).toBe(false);
+		expect(navigate).not.toHaveBeenCalled();
+		expect(openInNewTab).not.toHaveBeenCalled();
+		expect(remove).not.toHaveBeenCalled();
+	});
+
 	it('lets Tab go on to the page unless it opens a level', () => {
 		const palette = new PaletteController({ navigate: vi.fn(), variant: 'inline' });
 		palette.source({
@@ -869,5 +992,230 @@ describe('keys', () => {
 		expect(palette.rows[0].item.icon).toBe('activity');
 		press(palette, 'Enter');
 		expect(navigate).toHaveBeenCalledWith('/runs');
+	});
+});
+
+// ---- Writes and reading ahead -----------------------------------------------------------
+
+describe('loose matches', () => {
+	function rows(...labels: string[]) {
+		const palette = new PaletteController();
+		palette.source({
+			id: 'rows',
+			items: () => labels.map((label) => ({ id: label, label, group: 'Rows', run: vi.fn() }))
+		});
+		palette.show();
+		return palette;
+	}
+
+	it('hides rows only scattered letters find while another spells out what is typed', () => {
+		const palette = rows('Settings', 'Theme: system', 'pts-ablation');
+		palette.query = 'pts';
+		expect(labels(palette)).toEqual(['pts-ablation']);
+		const evals = rows('Does synthetic tc help the w2 mix?', 'chinchilla scaling');
+		evals.query = 'chin';
+		expect(labels(evals)).toEqual(['chinchilla scaling']);
+	});
+
+	it('still finds by scattered letters or a typo when nothing is spelled out', () => {
+		const palette = rows('Settings', 'Members');
+		palette.query = 'stngs';
+		expect(labels(palette)).toEqual(['Settings']);
+		palette.query = 'membres';
+		expect(labels(palette)).toEqual(['Members']);
+	});
+});
+
+describe('write rows', () => {
+	function ask() {
+		const send = vi.fn();
+		const palette = new PaletteController({ navigate: vi.fn() });
+		palette.source({
+			id: 'ask',
+			items: (q) =>
+				q
+					? [{ id: 'ask', label: `Ask the operator: ${q}`, group: 'Ask', write: true, run: send }]
+					: []
+		});
+		palette.source({
+			id: 'sites',
+			items: () => [{ id: 'gh', label: 'github-rust', group: 'Sites', href: '/sites/gh' }]
+		});
+		palette.show();
+		return { palette, send };
+	}
+
+	it('never takes a write on Enter, even alone', () => {
+		const { palette, send } = ask();
+		palette.query = 'zzqx';
+		expect(labels(palette)).toEqual(['Ask the operator: zzqx']);
+		expect(palette.activeRow).toBeNull();
+		press(palette, 'Enter');
+		expect(send).not.toHaveBeenCalled();
+		expect(palette.open).toBe(true);
+	});
+
+	it('runs a write with ⌘ ↵, and draws those keys', () => {
+		const { palette, send } = ask();
+		palette.query = 'zzqx';
+		expect(palette.rows[0].keys).toBe(WRITE_KEYS);
+		// The footer says so, not Open ↵, though the cursor is on no row.
+		expect(palette.primary).toEqual({ label: 'Run', keys: WRITE_KEYS });
+		press(palette, 'Enter', { metaKey: true });
+		expect(send).toHaveBeenCalledOnce();
+	});
+
+	it('takes the site on Enter while the write sits beside it', () => {
+		const { palette, send } = ask();
+		palette.query = 'github-rust';
+		expect(active(palette)).toBe('github-rust');
+		expect(palette.primary.label).toBe('Open');
+		press(palette, 'Enter');
+		expect(send).not.toHaveBeenCalled();
+	});
+
+	it('takes the row in the cursor on ⌘ ↵, never a write further down', () => {
+		const { palette, send } = ask();
+		palette.query = 'github-rust';
+		expect(active(palette)).toBe('github-rust');
+		expect(press(palette, 'Enter', { metaKey: true })).toBe(true);
+		expect(send).not.toHaveBeenCalled();
+		expect(palette.open).toBe(false);
+	});
+});
+
+describe('reading ahead', () => {
+	it('preloads the place in the cursor once it rests', async () => {
+		const preload = vi.fn();
+		const palette = new PaletteController({ navigate: vi.fn(), preload });
+		palette.source({
+			id: 'a',
+			items: () => [{ id: 'burn', label: 'Credit Burn', group: 'Go to', href: '/burn' }]
+		});
+		palette.show();
+		expect(preload).not.toHaveBeenCalled();
+		await rest();
+		expect(preload).toHaveBeenCalledWith('/burn');
+	});
+
+	it('reads ahead only its own places, and a failed read is no matter', async () => {
+		const preload = vi.fn(() => Promise.reject(new Error('not this app')));
+		const palette = new PaletteController({ navigate: vi.fn(), preload });
+		palette.source({
+			id: 'a',
+			items: () => [{ id: 'gh', label: 'GitHub', group: 'Links', href: 'https://github.com/x' }]
+		});
+		palette.show();
+		await rest();
+		expect(preload).not.toHaveBeenCalled();
+	});
+});
+
+describe('Escape in a checklist', () => {
+	it('goes back one level when the checklist was opened from a row', () => {
+		const level: Level = {
+			id: 'state',
+			label: 'State',
+			checklist: true,
+			items: () => [{ id: 'r', label: 'running', group: 'State', toggle: () => {} }]
+		};
+		const palette = new PaletteController({ navigate: vi.fn() });
+		palette.source({
+			id: 'a',
+			items: () => [{ id: 'state', label: 'State', group: 'Filter', level: () => level }]
+		});
+		palette.show();
+		press(palette, 'Tab');
+		expect(palette.level?.id).toBe('state');
+		press(palette, 'Escape');
+		expect(palette.level).toBeNull();
+		expect(palette.open).toBe(true);
+		press(palette, 'Escape');
+		expect(palette.open).toBe(false);
+	});
+});
+
+describe("Breadcrumbs' bar, kept", () => {
+	it('keeps the search to one group after a scope character, until Backspace drops it', () => {
+		const { palette } = flock({ scopes: { '@': 'Projects', '>': 'Go to' } });
+		palette.query = '@';
+		expect(palette.scope).toBe('Projects');
+		expect(palette.field).toBe('');
+		expect(names(palette)).toEqual(['Projects']);
+		palette.field = 'g';
+		expect(palette.query).toBe('@g');
+		expect(labels(palette)).toEqual(['gpt-small']);
+		palette.field = '';
+		expect(press(palette, 'Backspace')).toBe(true);
+		expect(palette.scope).toBeNull();
+		expect(names(palette)).toEqual(['Go to', 'Projects']);
+		// A character no scope claims is searched as typed.
+		palette.query = '#';
+		expect(palette.scope).toBeNull();
+	});
+
+	it('opens a row in a new tab on ⇧ ↵, leaving this page', () => {
+		const openInNewTab = vi.fn();
+		const { palette, navigate } = flock({ openInNewTab });
+		palette.query = 'evals';
+		expect(press(palette, 'Enter', { shiftKey: true })).toBe(true);
+		expect(openInNewTab).toHaveBeenCalledWith('/acme/evals');
+		expect(navigate).not.toHaveBeenCalled();
+		expect(palette.visible).toBe(false);
+	});
+
+	it("offers a row's actions on ⌘ K: Open, Open in a new tab, then its own and the app's", () => {
+		const ask = vi.fn();
+		const openInNewTab = vi.fn();
+		const { palette, navigate } = flock({
+			openInNewTab,
+			rowActions: (item) => [{ id: 'ask', label: `Ask about ${item.label}`, group: '', run: ask }]
+		});
+		palette.query = 'evals';
+		expect(palette.secondary).toEqual({ label: 'Actions', keys: '⌘ K' });
+		const event = new KeyboardEvent('keydown', { key: 'k', metaKey: true, cancelable: true });
+		const stop = vi.spyOn(event, 'stopPropagation');
+		expect(palette.keydown(event)).toBe(true);
+		expect(stop).toHaveBeenCalled();
+		expect(palette.level?.label).toBe('Evals');
+		expect(labels(palette)).toEqual(['Open', 'Open in a new tab', 'Ask about Evals']);
+		expect(active(palette)).toBe('Open');
+		press(palette, 'ArrowDown');
+		press(palette, 'Enter');
+		expect(openInNewTab).toHaveBeenCalledWith('/acme/evals');
+		expect(navigate).not.toHaveBeenCalled();
+	});
+
+	it('takes ⇧ ↵ as Enter on a row with no place to open', () => {
+		const pause = vi.fn();
+		const palette = new PaletteController({ navigate: vi.fn() });
+		palette.source({
+			id: 'a',
+			items: () => [{ id: 'pause', label: 'Pause run', group: 'Actions', run: pause }]
+		});
+		palette.show();
+		palette.query = 'pause';
+		expect(press(palette, 'Enter', { shiftKey: true })).toBe(true);
+		expect(pause).toHaveBeenCalledOnce();
+	});
+
+	it('leaves ⌘ K to close the palette inside a level, as its footer offers no actions there', () => {
+		const { palette } = flock({ rowActions: () => [] });
+		palette.query = 'evals';
+		press(palette, 'k', { metaKey: true });
+		expect(palette.level?.label).toBe('Evals');
+		expect(press(palette, 'k', { metaKey: true })).toBe(false);
+		expect(palette.level?.label).toBe('Evals');
+	});
+
+	it('shows a capped section whole on Show all, until it closes', () => {
+		const { palette } = flock({ perSection: 1 });
+		const goTo = palette.sections.find((s) => s.name === 'Go to')!;
+		expect(goTo.more).toBeGreaterThan(0);
+		palette.showAll('Go to');
+		expect(palette.sections.find((s) => s.name === 'Go to')!.more).toBe(0);
+		palette.close();
+		palette.show();
+		expect(palette.sections.find((s) => s.name === 'Go to')!.more).toBeGreaterThan(0);
 	});
 });

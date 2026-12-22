@@ -2,15 +2,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { Keymap } from '../keys/keymap.svelte.js';
-import { PaletteController } from './controller.svelte.js';
+import { PaletteController, type PaletteOptions } from './controller.svelte.js';
 import PaletteFixture from './PaletteFixture.spec.svelte';
 import type { CommandItem, Level } from './types.js';
+import '../../routes/layout.css';
 
 /** Bert's runs as Flock answers them, searched by name; swapped to stop answering. */
 let answer: (query: string) => Promise<[string, string][]>;
 
 /** Flock's palette: its places, a project to look inside, its runs, and a run's pages. */
-function flock() {
+function flock(options: Partial<PaletteOptions> = {}) {
 	const navigate = vi.fn();
 	const keymap = new Keymap({
 		navigate,
@@ -20,7 +21,7 @@ function flock() {
 		],
 		shortcuts: [{ id: 'new-run', label: 'New run', keys: 'N', group: 'Runs', run: vi.fn() }]
 	});
-	const palette = new PaletteController({ keymap });
+	const palette = new PaletteController({ keymap, ...options });
 	const run = (id: string, name: string): Level => ({
 		id: `run:${id}`,
 		label: name,
@@ -79,7 +80,7 @@ function flock() {
 		]
 	});
 	render(PaletteFixture, { keymap, palette });
-	return { palette, navigate };
+	return { palette, navigate, keymap };
 }
 
 /** Opens the palette, ready for keys once its field has focus. */
@@ -212,17 +213,21 @@ describe('CommandPalette, for a screen reader', () => {
 });
 
 describe('CommandPalette, motion', () => {
-	it("holds its box at the list's height, so a change of rows eases", async () => {
+	it('is as tall as its rows, and eases to each new height as typing narrows it', async () => {
 		const { palette } = flock();
 		await show(palette);
-		const list = page.getByRole('listbox').element();
-		const sized = list.closest<HTMLElement>('[style*="height"]')!;
-		const settled = () => `${sized.firstElementChild!.getBoundingClientRect().height}px`;
-		await expect.poll(() => sized.style.height).toBe(settled());
-		const before = sized.style.height;
-		await userEvent.keyboard('home');
-		await expect.poll(() => sized.style.height).not.toBe(before);
-		expect(sized.style.height).toBe(settled());
+		const scroller = page.getByRole('listbox').element().closest<HTMLElement>('.overflow-y-auto')!;
+		const list = page.getByRole('listbox').element() as HTMLElement;
+		// Its layout height: the dialog's fade scales the box while it opens.
+		const height = () => scroller.offsetHeight;
+		// Opened at its rows' height, with no grow-in.
+		await expect.poll(height).toBe(list.offsetHeight + 12);
+		const full = height();
+		expect(getComputedStyle(scroller).transitionDuration).toBe('0.12s');
+		await userEvent.keyboard('zzqx');
+		// The rows go in the key's frame; the box follows them down.
+		expect(palette.rows.length).toBe(0);
+		await expect.poll(height).toBeLessThan(full);
 	});
 });
 
@@ -259,5 +264,105 @@ describe('CommandPalette, keys', () => {
 		await expect.element(sheet.getByText('New run')).toBeVisible();
 		await expect.element(sheet.getByText('Search and run commands')).toBeVisible();
 		await expect.element(sheet.getByText('Runs', { exact: true }).first()).toBeVisible();
+	});
+
+	it('shows no filter on a sheet read at a glance', async () => {
+		flock();
+		await userEvent.keyboard('?');
+		const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+		await expect.element(sheet.getByText('New run')).toBeVisible();
+		expect(sheet.getByRole('textbox', { name: 'Filter shortcuts' }).query()).toBeNull();
+		// Focus on the sheet, not its Close button: no ring and no hint greet the opening.
+		await expect.element(sheet).toHaveFocus();
+		await userEvent.keyboard('{Escape}');
+		await expect.element(sheet).not.toBeInTheDocument();
+	});
+
+	it('filters a long sheet as you type in it', async () => {
+		const { keymap } = flock();
+		keymap.register({
+			shortcuts: Array.from({ length: 12 }, (_, i) => ({
+				id: `extra-${i}`,
+				label: `Extra ${i}`,
+				keys: `G ${i}`,
+				run: vi.fn()
+			}))
+		});
+		await userEvent.keyboard('?');
+		const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+		await expect.element(sheet.getByRole('textbox', { name: 'Filter shortcuts' })).toHaveFocus();
+		await userEvent.keyboard('new');
+		await expect.element(sheet.getByText('New run')).toBeVisible();
+		await expect.element(sheet.getByText('Search and run commands')).not.toBeInTheDocument();
+		await userEvent.keyboard('zzqx');
+		await expect.element(sheet.getByText('No shortcut matches')).toBeVisible();
+	});
+});
+
+describe("CommandPalette, Breadcrumbs' bar kept", () => {
+	const meta = /Mac/.test(navigator.platform) ? 'Meta' : 'Control';
+
+	it("opens a row's actions on ⌘ K where the app gives them, staying open", async () => {
+		const { palette } = flock({ rowActions: () => [] });
+		await show(palette);
+		await userEvent.keyboard('bert');
+		await expect.element(option(/bert/)).toBeVisible();
+		await userEvent.keyboard(`{${meta}>}k{/${meta}}`);
+		await expect.element(page.getByRole('dialog', { name: 'Command palette' })).toBeVisible();
+		await expect.element(option('Open in a new tab')).toBeVisible();
+		await expect.element(chips()).toHaveTextContent('bert');
+	});
+
+	it('shows a capped section whole from Show all', async () => {
+		const { palette } = flock({ idlePerSection: 1 });
+		await show(palette);
+		const before = palette.sections.find((s) => s.more > 0)!;
+		expect(before).toBeDefined();
+		await page
+			.getByRole('button', { name: /^Show all/ })
+			.first()
+			.click();
+		await expect.poll(() => palette.sections.find((s) => s.name === before.name)?.more).toBe(0);
+		await expect.element(page.getByRole('combobox')).toHaveFocus();
+	});
+
+	it('closes on ⌘ K where the app gives no row actions', async () => {
+		const { palette } = flock();
+		await show(palette);
+		await userEvent.keyboard(`{${meta}>}k{/${meta}}`);
+		await expect
+			.element(page.getByRole('dialog', { name: 'Command palette' }))
+			.not.toBeInTheDocument();
+	});
+
+	it('shows the search spinner only for a search still out after 300ms', async () => {
+		const keymap = new Keymap({ navigate: vi.fn() });
+		const palette = new PaletteController({ keymap });
+		let wait = 60;
+		// A row that matches every search, so the list is never empty (an empty one shows its
+		// sketch, not the spinner).
+		palette.source({
+			id: 'always',
+			items: () => [{ id: 'q', label: 'quick slow', group: 'Here' }]
+		});
+		palette.source({
+			id: 'remote',
+			search: (q) =>
+				new Promise<CommandItem[]>((r) =>
+					setTimeout(() => r([{ id: q, label: q, group: 'Found' }]), wait)
+				)
+		});
+		render(PaletteFixture, { keymap, palette });
+		palette.show();
+		const spinner = () => document.querySelector('[role="dialog"] .animate-spin');
+		let seen = false;
+		const watch = setInterval(() => (seen ||= !!spinner()), 10);
+		palette.query = 'quick';
+		await new Promise((r) => setTimeout(r, 400));
+		expect(seen).toBe(false);
+		wait = 900;
+		palette.query = 'slow';
+		await vi.waitFor(() => expect(spinner()).not.toBeNull(), { timeout: 800 });
+		clearInterval(watch);
 	});
 });

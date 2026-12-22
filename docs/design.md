@@ -23,8 +23,10 @@ What that means in practice:
 - Scope the chrome first (sidebar, header, view bar, panels). Page content comes after and inherits it.
 - Two planes: the sidebar is the base surface and the content is the plane lifted above it. Panels inside the content are the same plane, divided by a rule. Menus and dialogs lift once more.
 - Build layers from surface steps and rules, never from boxes. Linear's early concept boxed every pane, and the version it shipped removed the boxes.
-- One header row per pane, about 40px. The breadcrumb, view tabs and quiet controls all share its centre line, and the page title is the last crumb.
+- One header row per pane, 44px (Linear measures 44). The breadcrumb, view tabs and quiet controls all share its centre line, and the page title is the last crumb.
+- Two shared chromes: a Sidebar for apps with many places (Flock, Nest) and a BottomBar for dashboard-style apps (Granary, Breadcrumbs). Both reach the same palette.
 - One alignment grid: one left edge for icons and labels, one icon size and stroke, with counts and metadata aligned right.
+- Icon sizes: 16px in nav rows, 14px in 28px controls; 12px never in a control (only beside small text).
 
 **Density and type**
 
@@ -43,8 +45,12 @@ What that means in practice:
 **Motion and speed**
 
 - No loading screens. Data is local or prefetched, and a page appears complete.
-- Animate only what needs confirming or orienting: a menu growing from its trigger, a drag landing, a row settling into place. A page where everything moves reads as a Christmas tree.
-- Layout changes ease and never snap (the motion primitives in `AGENTS.md`).
+- Animate only what needs confirming or orienting: a drag landing, a row settling into place, a dialog rising. A page where everything moves reads as a Christmas tree.
+- Menus, submenus, pickers and popovers open in one frame, as Linear's do, and the sidebar hides fully and at once. The palette and dialogs keep a short fade; the palette's list eases to its rows' height as you type, while the rows themselves land in the key's frame.
+- Display dashboards (the office wall) are the one exception: they may rotate and roll their figures, because nobody is clicking them.
+- Layout changes ease and never snap (the motion primitives in `AGENTS.md`), but for the
+  sidebar and the detail pane, which open and shut at once: an eased width re-lays the page
+  every frame.
 - The feel can't be judged from a still. When the question is how something moves, build the options in code and compare them running.
 
 **Method**
@@ -134,14 +140,37 @@ Never add:
 
 ## 4. The visual check
 
-The builder never grades their own screens. Anyone who just built something sees what they meant, not what is there.
+The builder never grades their own screens. Anyone who just built something sees what they meant, not what is there. Each round has three parts, and a screen passes only when all three do.
+
+### Part 1: measured
+
+Alignment is read from the DOM, never judged from a picture. Run the layout check over every route the change touches, with the routes it replaces as the original:
+
+```sh
+pnpm layout-check --urls after.json --before before.json --out <dir>
+```
+
+The urls file is described at the top of `tools/layout-check/cli.ts`; every tolerance is in `tools/layout-check/config.ts`. It measures at 1280×800 and 1920×1080 and writes `report.md` (failures first, each with its selector, its numbers and a cropped shot with the offending boxes outlined) and `report.json` (every number). Each failure is a P1:
+
+1. **Shared edges**: text and cards on a page sit on a small set of left and right edges: page inset, card inset, one indent. An edge more than 1 px and up to 6 px off a busier one is a near miss; more left edges than the page declares fails. A surface inside a card (a code block, a callout) keeps its own inset.
+2. **Equal siblings**: cards in a row share top, bottom and height; rows of a list share one height (truncate or clamp text that would wrap a row to a second line); no row is cut part way by its container.
+3. **Same width across pages**: every page of an app has the same content width and header position, unless declared full-bleed.
+4. **No dead space or cramming**: no card more than about a third empty (by height), so cards in one row carry balanced content; the first screen holds no more text items or colours than the page it replaces.
+
+### Part 2: not worse than the original
+
+Put before and after side by side for every page whose layout changed. A page that is not calmer, better aligned and less crammed than its original fails the round, whatever else is fixed. The fallback is the original layout with only the smoothness wins.
+
+### Part 3: by eye
 
 After every change to what a screen shows, a fresh reviewer (in an agent session, a subagent on the strongest model) checks it:
 
-1. **Inputs**: the running app's URL and the routes touched, this document, and one line saying what changed. Leave out the builder's reasoning; a reviewer handed the intent tends to confirm it.
+1. **Inputs**: the running app's URL and the routes touched, this document, the measured report, and one line saying what changed. Leave out the builder's reasoning; a reviewer handed the intent tends to confirm it.
 2. **Shots**: each touched route in light and dark, at 1280×800 (laptop) and 1920×1080 (wall). For a change in motion, record the interaction as a short video or a frame strip, because stills can't show motion.
 3. **Review**: work through the screens against sections 1 to 3. Name each problem by its principle ("Shneiderman 8: the active filter isn't visible after scrolling"), list what you would cut, and compare against what Linear would do.
-4. **Verdict**: pass, or a list of fixes. The builder fixes and asks for a fresh check. After three rounds that still fail, bring the open points to a person.
+4. **Verdict**: pass, or a list of fixes. The builder fixes and asks for a fresh check.
+
+If a second round still fails part 1 or 2, stop and bring the shots to a person: revert the page, try once more, or drop it. After three rounds that still fail part 3, bring the open points to a person.
 
 ## 5. Gaps go upstream
 

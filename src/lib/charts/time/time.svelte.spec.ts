@@ -95,6 +95,27 @@ function wheel(container: Element, init: WheelEventInit) {
 }
 
 describe('TimeChart', () => {
+	it('says there is no data in one muted line, with no axes', async () => {
+		const empty = [{ key: 'loss', label: 'Loss', x: new Float64Array(), y: new Float32Array() }];
+		const { container } = render(TimeChart, { series: empty, x: 'step', label: 'Loss' });
+		await expect.element(page.getByText('No data in this range')).toBeVisible();
+		expect(container.querySelectorAll('text')).toHaveLength(0);
+	});
+
+	it('keeps its axes zoomed between two far points: the line still crosses the view', async () => {
+		const sparse = [
+			{ key: 'loss', label: 'Loss', x: Float64Array.of(0, 1000), y: Float32Array.of(2, 1) }
+		];
+		const { container } = render(TimeChart, {
+			series: sparse,
+			x: 'step',
+			label: 'Loss',
+			range: { x0: 200, x1: 800 }
+		});
+		await expect.poll(() => container.querySelectorAll('text').length).toBeGreaterThan(0);
+		expect(container.textContent).not.toContain('No data in this range');
+	});
+
 	it('is a chart named by its label, its lines on a canvas', async () => {
 		const { container } = render(TimeChart, { series, x: 'step', label: 'Training loss' });
 		const chart = page.getByRole('application', { name: 'Training loss' });

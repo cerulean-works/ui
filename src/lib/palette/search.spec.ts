@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { enterDefault, near, parseSearch, searchScore, spelledIn } from './search.js';
+import { KEYWORD_MAX, enterDefault, near, parseSearch, searchScore, spelledIn } from './search.js';
 
 describe('parseSearch', () => {
 	it('splits words and quoted phrases', () => {
@@ -48,6 +48,48 @@ describe('searchScore', () => {
 
 	it('matches keywords too', () => {
 		expect(s('pretrain bank', 'bank-eval', ['pretrain/bank-eval'])).toBeGreaterThan(0);
+	});
+
+	it('ranks a label match above any keyword match, a typo below both', () => {
+		const label = s('burn', 'Credit Burn');
+		const keyword = s('burn', 'Service settings', ['burn']);
+		expect(label).toBeGreaterThanOrEqual(0.5);
+		expect(keyword).toBeGreaterThan(0);
+		expect(keyword).toBeLessThan(0.5);
+		// A typo only `near` forgives (bits-ui forgives a swap itself).
+		expect(s('bxnk', 'bank')).toBeGreaterThan(0);
+		expect(s('bxnk', 'bank')).toBeLessThan(0.5);
+	});
+
+	it('reads a keyword only up to its cut', () => {
+		const long = 'a'.repeat(KEYWORD_MAX) + ' zebra';
+		expect(s('zebra', 'row', [long])).toBe(0);
+		expect(s('zebra', 'row', ['zebra'])).toBeGreaterThan(0);
+	});
+});
+
+describe('a long keyword', () => {
+	// Flock passed one project's 8,823-character description as a keyword: up to 488ms a key.
+	const prose = Array.from(
+		{ length: 1400 },
+		(_, i) =>
+			['the', 'proxy', 'recipe', 'trains', 'imprint', 'mixture', 'of', 'pretraining'][(i * 7) % 8]
+	)
+		.join(' ')
+		.slice(0, 8823);
+
+	it('costs a small part of a frame for each prefix typed', () => {
+		const typed = 'imprint 030 proxy recipe';
+		searchScore('warm up', 'proxy-recipe', [prose]);
+		let worst = 0;
+		for (let i = 1; i <= typed.length; i++) {
+			const start = performance.now();
+			searchScore(typed.slice(0, i), 'proxy-recipe', [prose]);
+			searchScore(typed.slice(0, i), 'other-project', [prose]);
+			worst = Math.max(worst, performance.now() - start);
+		}
+		// Both rows for one key, against the 16ms a key may take to paint (was up to 488ms).
+		expect(worst).toBeLessThan(4);
 	});
 });
 

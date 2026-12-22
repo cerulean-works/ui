@@ -35,6 +35,9 @@ export interface CommandItem {
 	toggle?: () => void;
 	/** Drawn in the destructive colour (a delete waiting for its second ⌃ X). */
 	danger?: boolean;
+	/** Changes something outside the app or costs something (sends a message, starts a job):
+	 * never the row Enter takes, even alone; ⌘ ↵ or a click runs it, and it draws `⌘ ↵`. */
+	write?: boolean;
 	/** Makes what was typed (a tag, a group): listed last, and only while something is typed. */
 	create?: boolean;
 	/** Running it leaves the palette open (a clear, a switch): more may follow. */
@@ -43,6 +46,8 @@ export interface CommandItem {
 	remove?: () => void;
 	/** What ⌃ X is called in the footer (default `Remove`). */
 	removeLabel?: string;
+	/** More it does, offered by ⌘ K on the row after Open and Open in a new tab. */
+	actions?: () => CommandItem[];
 }
 
 /** A level's field, when it takes a value instead of searching (a date, a number). */
@@ -112,7 +117,7 @@ export interface PaletteRow {
 export interface PaletteSection {
 	name: string;
 	rows: PaletteRow[];
-	/** Rows past the cap, a search away ("120 more, type to narrow"). */
+	/** Rows past the cap: a search away, or shown by "Show all". */
 	more: number;
 }
 

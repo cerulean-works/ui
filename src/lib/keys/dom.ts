@@ -1,4 +1,5 @@
 import type { Attachment } from 'svelte/attachments';
+import type { Keymap, Shortcut } from './keymap.svelte.js';
 
 /** Fields keys are typed into: not a checkbox, a radio, a button or a slider. */
 const FIELDS = [
@@ -40,20 +41,50 @@ export function layerOpen(): boolean {
 	return !!focus?.closest('[role="listbox"], [role="combobox"][aria-expanded="true"]');
 }
 
+/** The list keys, as the `?` sheet lists them: `listKeys` lists them while its list is shown. */
+export const LIST_SHORTCUTS: Shortcut[] = [
+	{ id: 'list-search', label: 'Search the list', keys: '/', group: 'Lists' },
+	{ id: 'list-next', label: 'Next row', keys: 'J', group: 'Lists' },
+	{ id: 'list-previous', label: 'Previous row', keys: 'K', group: 'Lists' },
+	{ id: 'list-open', label: 'Open the row', keys: '↵', group: 'Lists' },
+	{ id: 'list-select', label: 'Select the row', keys: 'X', group: 'Lists' },
+	{ id: 'list-extend', label: 'Select rows as you go', keys: '⇧ ↑ ⇧ ↓', group: 'Lists' },
+	{ id: 'list-escape', label: 'Let go of the row', keys: 'Esc', group: 'Lists' }
+];
+
+/** What `listKeys` is told. */
+export interface ListKeysOptions {
+	/** Lists the keys in its `?` sheet while the list is shown. */
+	keymap?: Keymap;
+	/**
+	 * `/` searches the list: by default it focuses the page's `[data-list-search]` field (the
+	 * view bar's), and without one `/` is not the list's.
+	 */
+	search?: () => void;
+}
+
 /**
  * J and K (and the arrows, once a row is picked) move a cursor over a list's rows, those marked
  * `data-keyrow` inside the element; Enter opens the row (its `[data-row-open]` or first link),
  * X clicks its checkbox, ⇧ and the arrows tick the rows they pass, Esc lets go. Enter and the
  * arrows are the list's only while focus is in it or nowhere: a focused button keeps its Enter.
  * The cursor stays on its row as rows come and go. The row in the cursor carries `data-cursor`,
- * for its style (`data-cursor:bg-muted`). The pointer takes over from the keys.
+ * for its style (`data-cursor:bg-muted`). The pointer takes over from the keys. `/` searches
+ * the list; given the keymap, the keys are listed in `?` while the list is shown.
  *
- *   <ul {@attach listKeys()}>
+ *   <ul {@attach listKeys({ keymap })}>
  *     {#each runs as run (run.id)}<li data-keyrow><a href={run.href}>{run.name}</a></li>{/each}
  *   </ul>
  */
-export function listKeys(): Attachment<HTMLElement> {
+export function listKeys(options: ListKeysOptions = {}): Attachment<HTMLElement> {
 	return (node) => {
+		// The field is looked up on each `/`: a view bar may draw its search after the list.
+		const field = () => document.querySelector<HTMLElement>('[data-list-search]');
+		const search = options.search ?? (() => field()?.focus());
+		const searches = () => !!options.search || !!field();
+		const unlist = options.keymap?.register({
+			shortcuts: LIST_SHORTCUTS.map((s) => (s.id === 'list-search' ? { ...s, when: searches } : s))
+		});
 		// The row itself, not its place: rows added, removed or sorted under it don't move it.
 		let cursor: HTMLElement | null = null;
 		const rows = () => [...node.querySelectorAll<HTMLElement>('[data-keyrow]')];
@@ -67,6 +98,11 @@ export function listKeys(): Attachment<HTMLElement> {
 		};
 		const onkeydown = (e: KeyboardEvent) => {
 			if (e.defaultPrevented || typing(e) || layerOpen()) return;
+			if (e.key === '/' && searches() && !e.metaKey && !e.ctrlKey && !e.altKey) {
+				e.preventDefault();
+				search();
+				return;
+			}
 			const list = rows();
 			if (!list.length) return;
 			if (cursor && !list.includes(cursor)) cursor = null;
@@ -103,6 +139,7 @@ export function listKeys(): Attachment<HTMLElement> {
 		return () => {
 			window.removeEventListener('keydown', onkeydown);
 			node.removeEventListener('pointermove', onpointermove);
+			unlist?.();
 		};
 	};
 }

@@ -1,6 +1,7 @@
 <script lang="ts" module>
 	import type { HTMLAnchorAttributes, HTMLButtonAttributes } from 'svelte/elements';
 	import type { VariantProps } from 'tailwind-variants';
+	import { hint } from '../hint/hint.svelte.js';
 	import Icon from '../icon/Icon.svelte';
 	import type { IconName } from '../icon/icons.js';
 	import { cn, tv, type WithElementRef } from '../utils/index.js';
@@ -14,7 +15,12 @@
 		],
 		variants: {
 			variant: {
-				primary: 'bg-primary text-primary-foreground hover:bg-primary/85',
+				// Disabled, a neutral fill and a muted label, as Linear's: a faded accent reads as live.
+				primary: [
+					'bg-primary text-primary-foreground hover:bg-primary/85',
+					'disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100',
+					'aria-disabled:bg-muted aria-disabled:text-muted-foreground aria-disabled:opacity-100'
+				],
 				outline: 'border-border bg-background hover:bg-muted aria-expanded:bg-muted',
 				secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/70',
 				ghost: 'hover:bg-muted aria-expanded:bg-muted',
@@ -81,15 +87,21 @@
 		...rest
 	}: ButtonProps = $props();
 
-	const iconSize = $derived(
-		size === 'xs' || size === 'icon-xs' ? 'xs' : size === 'lg' ? 'md' : 'sm'
-	);
+	// 14px in every control up to 32px, 16px in a 36px one; 12px is too small to hit or read.
+	const iconSize = $derived(size === 'lg' ? 'md' : 'sm');
 	const lead = $derived(pending ? 'loader-circle' : icon);
+	// An icon-only button hints its name, so no caller forgets to (a hint attached by the caller
+	// stands instead).
+	const named = $derived(rest['aria-label']);
+	const ownHint = $derived(
+		!children && size.startsWith('icon') && typeof named === 'string' ? named : null
+	);
 </script>
 
 <!--
 	@component
-	A button, or a link styled as one when given `href`.
+	A button, or a link styled as one when given `href`. An icon-only one (`size="icon…"`, an
+	`aria-label`, no children) shows its label as its hint.
 
 	```svelte
 	<Button variant="primary" icon="plus" onclick={create}>New run</Button>
@@ -114,6 +126,7 @@
 		role={disabled ? 'link' : undefined}
 		tabindex={disabled ? -1 : undefined}
 		{...rest}
+		{@attach hint(ownHint)}
 	>
 		{@render body()}
 	</a>
@@ -127,6 +140,7 @@
 		disabled={disabled || pending}
 		aria-busy={pending || undefined}
 		{...rest}
+		{@attach hint(ownHint)}
 	>
 		{@render body()}
 	</button>

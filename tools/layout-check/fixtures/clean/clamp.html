@@ -1,0 +1,55 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="utf-8" />
+		<style>
+			body {
+				margin: 0;
+				font: 14px/20px sans-serif;
+				color: #222;
+			}
+			main {
+				padding: 24px;
+				max-width: 960px;
+			}
+			.card {
+				background: #f4f4f5;
+				border-radius: 8px;
+				padding: 16px;
+			}
+			.row {
+				display: grid;
+				grid-template-columns: 1fr 1fr;
+				gap: 12px;
+			}
+			h1 {
+				margin: 0 0 16px;
+				font-size: 20px;
+				line-height: 28px;
+			}
+			p {
+				margin: 0;
+			}
+		</style>
+		<style>
+			.clamp {
+				display: -webkit-box;
+				-webkit-box-orient: vertical;
+				-webkit-line-clamp: 2;
+				overflow: hidden;
+			}
+		</style>
+	</head>
+	<body>
+		<main>
+			<h1>Issue</h1>
+			<div class="card" style="width: 300px">
+				<p class="clamp">
+					The trainer restarts from the last checkpoint when
+					<a href="#">the node health check on the gpu partition</a> fails during a long run of
+					evaluation.
+				</p>
+			</div>
+		</main>
+	</body>
+</html>

@@ -62,10 +62,14 @@
 {/snippet}
 
 {#snippet tagsCell(run: Run)}
+	<!-- Two tags, then a count: a third would be cut mid-word in a narrow column. -->
 	<span class="flex min-w-0 gap-1">
-		{#each run.tags as tag (tag)}
-			<span class="rounded-xs bg-muted px-1.5 text-small text-subtle">{tag}</span>
+		{#each run.tags.slice(0, 2) as tag (tag)}
+			<span class="truncate rounded-xs bg-muted px-1.5 text-small text-subtle">{tag}</span>
 		{/each}
+		{#if run.tags.length > 2}
+			<span class="flex-none text-small text-muted-foreground">+{run.tags.length - 2}</span>
+		{/if}
 	</span>
 {/snippet}
 
