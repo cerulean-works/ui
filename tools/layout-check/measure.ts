@@ -59,8 +59,9 @@ export type MeasureOptions = {
 export function measurePage(o: MeasureOptions): PageMeasure {
 	const vw = window.innerWidth;
 	const vh = window.innerHeight;
-	const scope = document.querySelector<HTMLElement>(o.scope);
-	if (!scope) throw new Error(`layout-check: no element matches the scope "${o.scope}"`);
+	const found = document.querySelector<HTMLElement>(o.scope);
+	if (!found) throw new Error(`layout-check: no element matches the scope "${o.scope}"`);
+	const scope = found;
 
 	function box(r: DOMRect): Box {
 		return { x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height };
