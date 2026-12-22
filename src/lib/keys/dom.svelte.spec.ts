@@ -238,6 +238,24 @@ describe('listKeys', () => {
 		if (typeof stop === 'function') stop();
 	});
 
+	it('announces a row by its data-row-label, leaving its own name alone', () => {
+		const ul = list(1);
+		ul.querySelector('li')!.dataset.rowLabel = 'sweep-17';
+		const stop = listKeys()(ul);
+		press('ArrowDown');
+		expect(document.querySelector('[data-list-announcer]')?.textContent).toBe('sweep-17');
+		if (typeof stop === 'function') stop();
+	});
+
+	it('goes back on Esc with no cursor (the pointer took over)', () => {
+		const ul = list(1);
+		const back = vi.fn(() => true);
+		const stop = listKeys({ back })(ul);
+		press('Escape');
+		expect(back).toHaveBeenCalledOnce();
+		if (typeof stop === 'function') stop();
+	});
+
 	it('leaves the arrows to a focused region that scrolls', () => {
 		const ul = list(2);
 		const stop = listKeys()(ul);

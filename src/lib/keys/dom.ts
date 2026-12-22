@@ -90,7 +90,8 @@ function announce(row: HTMLElement) {
 			'position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap';
 		document.body.append(region);
 	}
-	const name = row.getAttribute('aria-label') ?? row.textContent ?? '';
+	// A short label the row offers for this (a table's `rowLabel`), else its name, else its text.
+	const name = row.dataset.rowLabel ?? row.getAttribute('aria-label') ?? row.textContent ?? '';
 	region.textContent = name.replace(/\s+/g, ' ').trim().slice(0, 120);
 }
 
@@ -150,6 +151,13 @@ export function listKeys(options: ListKeysOptions = {}): Attachment<HTMLElement>
 		let cursor: HTMLElement | null = null;
 		const rows = () => [...node.querySelectorAll<HTMLElement>('[data-keyrow]')];
 		const live = () => (cursor && node.contains(cursor) ? cursor : null);
+		// Focus in a region that scrolls apart from the list (a pane, a log): its arrows scroll it.
+		const inScroller = (focus: Element) => {
+			for (let el: Element | null = focus; el && !el.contains(node); el = el.parentElement) {
+				if (scrolls(el)) return true;
+			}
+			return false;
+		};
 		// The keys are the list's with focus in it, or nowhere: the body, or a container around
 		// the list that took focus from a click on nothing focusable (a split's content).
 		const mine = (focus: Element | null) =>
@@ -222,7 +230,7 @@ export function listKeys(options: ListKeysOptions = {}): Attachment<HTMLElement>
 			// Up, Down, Home and End are the list's too from a control that has no use for them
 			// (a toolbar's plain button), not from one that moves with them (tabs, a menu, a field).
 			const moving = ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(key);
-			const free = moving && !!focus && !focus.closest(USES_ARROWS) && !scrolls(focus);
+			const free = moving && !!focus && !focus.closest(USES_ARROWS) && !inScroller(focus);
 			if (!ours && !letter && !free && e.key !== 'x') return;
 			const move = (to: HTMLElement) => {
 				e.preventDefault();
@@ -237,8 +245,11 @@ export function listKeys(options: ListKeysOptions = {}): Attachment<HTMLElement>
 			else if (key === 'ArrowUp') move(list[Math.max(0, at - 1)]);
 			else if (key === 'Home') move(list[0]);
 			else if (key === 'End') move(list[list.length - 1]);
-			else if (!cursor) return;
-			else if (key === 'Enter' || key === 'ArrowRight') {
+			else if (!cursor) {
+				// Without a cursor (the pointer took over), Esc and Left still go back.
+				if ((key === 'Escape' || key === 'ArrowLeft') && options.back?.()) e.preventDefault();
+				return;
+			} else if (key === 'Enter' || key === 'ArrowRight') {
 				e.preventDefault();
 				const closed = key === 'ArrowRight' && expander(cursor, false);
 				const child = list[at + 1];
@@ -288,6 +299,9 @@ export function listKeys(options: ListKeysOptions = {}): Attachment<HTMLElement>
 			const to = e.relatedTarget as Element | null;
 			// Into a layer the row opened (its ⋯ menu, a dialog): still the row's.
 			if (to && !node.contains(to) && !to.closest(LAYERS)) focusedRow = null;
+			// To nothing: the row taken away under it (kept: `gone` has run by the next task), or a
+			// click on nothing focusable (let go).
+			if (!to) setTimeout(() => focusedRow?.isConnected && (focusedRow = null));
 		};
 		const gone = new MutationObserver(() => {
 			const list = rows();

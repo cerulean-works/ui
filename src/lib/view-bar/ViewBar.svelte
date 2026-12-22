@@ -97,6 +97,8 @@
 			});
 			watching = watch;
 			watch.observe(root, { childList: true, subtree: true });
+			// Focus back in the bar with nothing changed (the picker closed with Escape): done.
+			root.addEventListener('focusin', () => watch.disconnect(), { once: true });
 			// Long enough for a filter picked from a palette or menu to land; it stops with the
 			// first change that leaves focus in the bar.
 			setTimeout(() => watch.disconnect(), 60_000);

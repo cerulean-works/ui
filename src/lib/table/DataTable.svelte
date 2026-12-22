@@ -496,7 +496,7 @@
 						]}
 						data-keyrow
 						data-key={k}
-						aria-label={rowLabel(row)}
+						data-row-label={rowLabel(row)}
 						role="row"
 						aria-selected={selected ? on : undefined}
 						onmousedown={(e) => e.shiftKey && selected && e.preventDefault()}
