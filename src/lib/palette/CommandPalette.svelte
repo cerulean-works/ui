@@ -46,7 +46,7 @@
 	$effect(() => {
 		if (!sketching) return void (sketchShown = false);
 		// In the bar a level entered keeps the list's height: its sketch fills it at once.
-		const at = palette.variant === 'bar' && untrack(() => held) > LIST_PADDING ? 0 : SKETCH_MS;
+		const at = palette.variant === 'bar' && measuredOpen ? 0 : SKETCH_MS;
 		const timer = setTimeout(() => (sketchShown = true), at);
 		return () => clearTimeout(timer);
 	});
@@ -78,8 +78,20 @@
 	 */
 	let held = $state(0);
 	let rowsHeight = $state(0);
+	let rowsInner: HTMLElement | undefined = $state();
+	// After the list's height is set (an effect runs once the DOM has it), the clip's target is
+	// read at once: no ResizeObserver nested around the content's, which loops.
+	$effect(() => {
+		void held;
+		void palette.level;
+		void palette.open;
+		void contentHeight;
+		if (palette.variant === 'bar' && rowsInner) rowsHeight = rowsInner.offsetHeight;
+	});
 	let content: HTMLElement | undefined = $state();
 	let wasOpen = false;
+	/** The list was measured since this opening: a level entered now keeps its height. */
+	let measuredOpen = false;
 	$effect(() => {
 		if (palette.variant !== 'bar') return;
 		const open = palette.open;
@@ -88,6 +100,7 @@
 		void contentHeight; // a late resize (a font, a wrapped row) measures again
 		if (!open) {
 			wasOpen = false;
+			measuredOpen = false;
 			return;
 		}
 		const opening = !wasOpen;
@@ -101,6 +114,7 @@
 		const measured = untrack(() => content);
 		// No rows yet (a level loading, its sketch not shown): its padding alone, never the cap.
 		if (measured) held = measured.offsetHeight + LIST_PADDING;
+		measuredOpen = held > LIST_PADDING;
 	});
 	/** The list was scrolled since the last search: the next one starts it at the top. */
 	let scrolled = false;
@@ -293,10 +307,9 @@
 {/snippet}
 
 {#snippet list()}
-	<!-- The list is as tall as its rows, up to its cap, and eases to each new height as typing
-		narrows it (Harry, 2026-12-22); the rows themselves paint in the key's frame. The bar's height
-		is set in the script above: its rows', taken at once on opening and eased to on typing, a
-		level or a later answer. An input level draws no list. -->
+	<!-- The list is as tall as its rows, up to its cap. In the dialog it eases to each new height
+		as typing narrows it (Harry, 2026-12-22); in the bar it changes at once and the clip around
+		it eases (the script above). The rows paint in the key's frame. An input level draws none. -->
 	<div
 		bind:this={scroller}
 		onscroll={() => (scrolled = true)}
@@ -331,7 +344,7 @@
 					style:--slide="{palette.direction * 8}px"
 				>
 					{#if sketching}
-						<!-- Until it shows it takes no room, so the list is its padding alone, then eases to it. -->
+						<!-- Until it shows it takes no room: the list is its padding alone, then grows to it. -->
 						<div aria-hidden="true" class={[!sketchShown && 'hidden']}>
 							<div class="px-2 pt-2 pb-1">
 								<span class="block h-2 w-12 rounded-full bg-muted"></span>
@@ -502,7 +515,7 @@
 			inert={!palette.open}
 			style:height="{palette.open ? rowsHeight : 0}px"
 		>
-			<div class="flex-none border-b border-divider" bind:offsetHeight={rowsHeight}>
+			<div class="flex-none border-b border-divider" bind:this={rowsInner}>
 				{@render list()}
 				{@render footer()}
 			</div>

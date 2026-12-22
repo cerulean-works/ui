@@ -263,15 +263,46 @@ describe('BottomBar', () => {
 			expect(Math.max(...heights)).toBeLessThanOrEqual(heights.at(-1)! + 1);
 		});
 
-		it('keeps its height while it folds shut', async () => {
+		it('folds shut with its rows as they were, the clip easing to nothing', async () => {
 			const { palette } = await mount();
 			palette.show(level(3));
-			const open = (await frames()).at(-1)!;
+			await frames();
+			const byField = () => [...bar().querySelectorAll('[role="option"]')].at(-1)?.textContent;
+			const last = byField();
 			palette.close();
-			const heights = await frames(10);
-			// Every frame the list is still there, it is its open height: never more, less or none.
-			expect(heights[0]).toBeGreaterThan(0);
-			for (const h of heights.filter(Boolean)) expect(Math.abs(h - open)).toBeLessThanOrEqual(1);
+			const rows: (string | null | undefined)[] = [];
+			const clips: number[] = [];
+			for (let f = 0; f < 12; f++) {
+				await new Promise((r) => requestAnimationFrame(r));
+				rows.push(byField());
+				clips.push(clip().offsetHeight);
+			}
+			// The rows stay what they were while any of them shows.
+			expect(rows.slice(0, 6).every((r) => r === last)).toBe(true);
+			expect(clips[0]).toBeGreaterThan(0);
+			expect(clips.at(-1)).toBe(0);
+		});
+
+		it('reopened straight into a loading level, waits before its sketch, and loops no observer', async () => {
+			const errors: string[] = [];
+			const onerror = (e: ErrorEvent) => errors.push(e.message);
+			window.addEventListener('error', onerror);
+			const { palette } = await mount();
+			palette.show(level(6));
+			await frames();
+			palette.close();
+			await frames(12);
+			palette.show({ id: 'slow', label: 'Slow', load: () => new Promise(() => {}) });
+			// Shown, not only there: it is in the list from the start, hidden until its time.
+			const sketch = () =>
+				!!bar().querySelector('[aria-hidden="true"] .rounded-full.bg-muted')?.getClientRects()
+					.length;
+			await new Promise((r) => setTimeout(r, 120));
+			expect(sketch()).toBe(false);
+			await vi.waitFor(() => expect(sketch()).toBe(true), { timeout: 600 });
+			await frames(6);
+			window.removeEventListener('error', onerror);
+			expect(errors.filter((m) => m.includes('ResizeObserver'))).toEqual([]);
 		});
 
 		it('entering a level that loads, holds its height until the rows come, then eases once', async () => {

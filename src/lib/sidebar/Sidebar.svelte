@@ -132,7 +132,8 @@
 	// step in by one slot, under their parent's label.
 	const ROW =
 		'flex h-7 items-center gap-2 rounded-md px-1 text-body text-sidebar-foreground ' +
-		'hover:bg-sidebar-accent aria-[current=page]:bg-sidebar-accent ' +
+		// Hover a step lighter than the current row, so the two never read the same.
+		'hover:bg-sidebar-accent/60 aria-[current=page]:bg-sidebar-accent ' +
 		'aria-[current=page]:font-medium';
 </script>
 

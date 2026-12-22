@@ -71,6 +71,9 @@ export interface PaletteOptions {
 export const REST_MS = 80;
 
 /** The section that lifts the best match above the others, which keep their order. */
+/** The bar's fold (its `--bar-motion`), and a frame: its rows are kept until it has folded. */
+const BAR_FOLD_MS = 160;
+
 export const TOP_HIT = 'Top hit';
 
 /** The keys that run a write row (`CommandItem.write`). */
@@ -114,6 +117,7 @@ export class PaletteController {
 
 	#open = $state(false);
 	#query = $state('');
+	#foldTimer: ReturnType<typeof setTimeout> | undefined;
 	#stack = $state.raw<Frame[]>([]);
 	/** The open level's rows, as last loaded. */
 	#loaded = $state.raw<Answer>(NO_ANSWER);
@@ -344,11 +348,19 @@ export class PaletteController {
 		});
 	}
 
-	/** Closes the palette; it starts over at the top next time. */
+	/**
+	 * Closes the palette; it starts over at the top next time. The bar folds its rows away over
+	 * 140ms: they stay as they were until it has, then the rest goes (a search stops at once).
+	 */
 	close() {
 		untrack(() => {
 			this.#open = false;
-			this.#reset();
+			if (this.variant !== 'bar') return this.#reset();
+			this.#stopSearch();
+			clearTimeout(this.#foldTimer);
+			this.#foldTimer = setTimeout(() => {
+				if (!this.#open) this.#reset();
+			}, BAR_FOLD_MS);
 		});
 	}
 
@@ -931,6 +943,7 @@ export class PaletteController {
 	}
 
 	#reset() {
+		clearTimeout(this.#foldTimer);
 		clearTimeout(this.#levelTimer);
 		clearTimeout(this.#restTimer);
 		this.#levelAbort?.abort();
