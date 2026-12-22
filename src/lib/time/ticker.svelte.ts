@@ -1,6 +1,6 @@
 /**
  * One clock for every relative time on the page. It ticks as often as the youngest time shown
- * needs: every second while one is under a minute old, every 15 seconds under an hour, every
+ * needs: every 5 seconds while one is under a minute old, every 15 seconds under an hour, every
  * minute under a day, then hourly; with none shown it stops.
  */
 
@@ -15,7 +15,7 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 /** How soon a time this far from now (ms) next reads differently, to the step it is read in. */
 export function tickFor(age: number): number {
 	const size = Math.abs(age);
-	if (size < 60_000) return 1000;
+	if (size < 60_000) return 5000;
 	if (size < 3_600_000) return 15_000;
 	if (size < 86_400_000) return 60_000;
 	return 3_600_000;

@@ -28,7 +28,8 @@
 	$effect(() => watch(ms));
 
 	const valid = $derived(Number.isFinite(ms));
-	const text = $derived(ago(ms, clock.now));
+	// On the server the clock never ticks (and is shared by every request): its own now.
+	const text = $derived(ago(ms, typeof window === 'undefined' ? Date.now() : clock.now));
 	// Local first, its zone named, then UTC: one hover answers "when, for me and for the server".
 	const detail = $derived(
 		valid ? `${date(ms, { time: true })} ${zoneName()}\n${date(ms, { utc: true })} UTC` : ''

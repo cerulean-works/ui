@@ -23,6 +23,7 @@ export const MISSING = '–';
 
 const formats = {
 	num: new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 2 }),
+	small: new Intl.NumberFormat(LOCALE, { maximumSignificantDigits: 3 }),
 	plain: new Intl.NumberFormat(LOCALE, { maximumSignificantDigits: 4 }),
 	compact: new Intl.NumberFormat(LOCALE, { notation: 'compact', maximumSignificantDigits: 3 }),
 	date: new Intl.DateTimeFormat(LOCALE, { month: 'short', day: 'numeric', year: 'numeric' }),
@@ -54,9 +55,13 @@ export type TimeValue = Date | number | string;
 
 const there = (n: number | null | undefined): n is number => n != null && Number.isFinite(n);
 
-/** A count or measure, grouped, at most two decimals: `1,204,880`, `3.14`. */
+/**
+ * A count or measure, grouped, at most two decimals: `1,204,880`, `3.14`. Under 1, three
+ * significant figures, so a small value never reads as 0: `0.0042`, `0.0123`.
+ */
 export function num(n: number | null | undefined): string {
-	return there(n) ? formats.num.format(n) : MISSING;
+	if (!there(n)) return MISSING;
+	return n !== 0 && Math.abs(n) < 1 ? formats.small.format(n) : formats.num.format(n);
 }
 
 /** Short for a tight place: as `num` under 1,000, then `12.9K`, `4.2M`, `1.3B`. */
@@ -76,12 +81,15 @@ export function amount(n: number): string {
  */
 export function money(n: number | null | undefined, currency = 'USD'): string {
 	if (!there(n)) return MISSING;
-	const code = currency.toUpperCase() === 'NTD' ? 'TWD' : currency.toUpperCase();
+	const asked = (currency || 'USD').toUpperCase();
+	const code = asked === 'NTD' ? 'TWD' : asked;
 	const size = Math.abs(n);
 	const style = size >= 1_000_000 ? 'compact' : size < 100 ? 'cents' : 'whole';
 	const key = `${code}:${style}`;
 	let format = moneyFormats.get(key);
 	if (!format) {
+		// A code from data that is no currency (`US$`) writes the amount and the code as given.
+		if (!/^[A-Z]{3}$/.test(code)) return `${num(n)} ${currency}`;
 		format = new Intl.NumberFormat(LOCALE, {
 			style: 'currency',
 			currency: code,
@@ -177,15 +185,14 @@ export function ago(value: TimeValue | null | undefined, now = Date.now()): stri
 	const s = (now - ms) / 1000;
 	const ahead = s < 0;
 	const size = Math.abs(s);
-	if (size < 10) return 'just now';
+	// Under a minute it says so rather than counting seconds up in front of people.
+	if (size < MINUTE) return ahead ? 'in <1m' : 'just now';
 	if (size >= 30 * DAY) {
 		const sameYear = new Date(ms).getFullYear() === new Date(now).getFullYear();
 		return (sameYear ? formats.dayInYear : formats.date).format(ms);
 	}
 	const text =
-		size < MINUTE
-			? `${Math.floor(size)}s`
-			: size < HOUR
+		size < HOUR
 				? `${Math.floor(size / MINUTE)}m`
 				: size < DAY
 					? `${Math.floor(size / HOUR)}h`

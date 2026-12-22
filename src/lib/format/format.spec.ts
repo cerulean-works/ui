@@ -14,6 +14,13 @@ import {
 } from './format.js';
 
 describe('num', () => {
+	it('keeps three significant figures under 1, so a small value never reads as 0', () => {
+		expect(num(0.0042)).toBe('0.0042');
+		expect(num(0.012345)).toBe('0.0123');
+		expect(num(-0.5)).toBe('-0.5');
+		expect(num(0)).toBe('0');
+	});
+
 	it('groups thousands and keeps two decimals at most', () => {
 		expect(num(1204880)).toBe('1,204,880');
 		expect(num(3.14159)).toBe('3.14');
@@ -49,6 +56,11 @@ describe('amount', () => {
 });
 
 describe('money', () => {
+	it('takes a blank currency as USD and writes a code that is no currency as given', () => {
+		expect(money(12, '')).toBe('$12.00');
+		expect(money(12, 'US$')).toBe('12 US$');
+	});
+
 	it('shows cents under 100, whole amounts above, compact from a million', () => {
 		expect(money(41.2)).toBe('$41.20');
 		expect(money(412.5)).toBe('$413');
@@ -146,7 +158,7 @@ describe('ago', () => {
 
 	it('counts back in the largest whole unit', () => {
 		expect(ago(before(3), now)).toBe('just now');
-		expect(ago(before(42), now)).toBe('42s ago');
+		expect(ago(before(42), now)).toBe('just now');
 		expect(ago(before(12 * 60), now)).toBe('12m ago');
 		expect(ago(before(3 * 3600 + 59 * 60), now)).toBe('3h ago');
 		expect(ago(before(2 * 86_400), now)).toBe('2d ago');
@@ -155,7 +167,7 @@ describe('ago', () => {
 
 	it('counts forward to a time ahead', () => {
 		expect(ago(now + 12 * 60_000, now)).toBe('in 12m');
-		expect(ago(now + 5000, now)).toBe('just now');
+		expect(ago(now + 5000, now)).toBe('in <1m');
 	});
 
 	it('names the day from 30 days, with the year only when it differs', () => {
