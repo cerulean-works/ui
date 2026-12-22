@@ -70,6 +70,9 @@
 	--shadow-popover: var(--elevation-popover);
 	--shadow-glow: var(--elevation-glow);
 	--ease-out: var(--motion-ease);
+	/* A bare `transition-colors` (a hover) takes the interface's speed and curve. */
+	--default-transition-duration: var(--motion-fast);
+	--default-transition-timing-function: var(--motion-ease);
 
 	--color-background: var(--background);
 	--color-foreground: var(--foreground);
