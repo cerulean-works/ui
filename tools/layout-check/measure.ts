@@ -184,12 +184,12 @@ export function measurePage(o: MeasureOptions): PageMeasure {
 		// A resting ring is a shadow in a transparent colour.
 		const colours = s.boxShadow.match(/[a-z-]+\([^)]*\)|#[0-9a-f]+/gi) ?? [];
 		const shadow = s.boxShadow !== 'none' && colours.some((c) => alpha(c) > 0);
-		return alpha(s.backgroundColor) > 0 || framed || shadow;
+		return alpha(s.backgroundColor) > 0 || s.backgroundImage !== 'none' || framed || shadow;
 	}
 
 	const CONTROL = new Set(['BUTTON', 'INPUT', 'SELECT', 'TEXTAREA']);
 	const CONTROL_ROLES = new Set(['button', 'tab', 'switch', 'checkbox', 'radio', 'combobox']);
-	const MEDIA = new Set(['IMG', 'CANVAS', 'VIDEO']);
+	const MEDIA = new Set(['IMG', 'CANVAS', 'VIDEO', 'IFRAME', 'EMBED']);
 	const ROW_ROLES = new Set(['row', 'option', 'gridcell', 'cell', 'treeitem', 'menuitem']);
 
 	function isControl(el: Element): boolean {
@@ -227,8 +227,10 @@ export function measurePage(o: MeasureOptions): PageMeasure {
 			if (el.tagName === 'svg' && !el.parentElement?.closest('svg')) media.push(el);
 			continue;
 		}
-		if (MEDIA.has(el.tagName)) media.push(el);
 		const s = getComputedStyle(el);
+		// A picture drawn as a background (a cover) with no text over it is media too.
+		const cover = s.backgroundImage.includes('url(') && !el.textContent?.trim();
+		if (MEDIA.has(el.tagName) || cover) media.push(el);
 		const r = el.getBoundingClientRect();
 		// A painted row or cell (a stripe, the selected row) highlights its text, and a painted run
 		// in a paragraph (inline code) is part of the paragraph: neither is a box of its own.
@@ -509,9 +511,11 @@ export function measurePage(o: MeasureOptions): PageMeasure {
 			if (g && (oneRow || near || line)) g.push(k);
 			else groups.push([k]);
 		}
-		// A sidebar's navigation sits beside the page's cards, not among them.
+		// A sidebar's navigation sits beside the page's cards, not among them (a card holding a
+		// pager's nav is still a card).
 		const nav = (k: { el: Element }) =>
-			k.el.matches('nav, aside, [role="navigation"]') || k.el.querySelector('nav, aside') !== null;
+			k.el.matches('nav, aside, [role="navigation"]') ||
+			(!cards.has(k.el as HTMLElement) && k.el.matches(':has(> nav, > aside)'));
 		for (const g of groups.filter((g) => g.length > 1 && !g.some(nav))) {
 			rows.push({
 				parent: item(el),
@@ -542,17 +546,21 @@ export function measurePage(o: MeasureOptions): PageMeasure {
 		const nested = within(x, y) || within(y, x);
 		return c.tagName === a.tagName && shared && nested && shape(c) === shape(a);
 	}
-	// A look-alike child can be a row: not prose, a card or a form field, and holding parts, or
-	// a link or button, or ruled off from the next.
+	// A look-alike child can be a row: not prose, a section, a card or a form field, and marked
+	// as a row: a link or button, a role, a rule between rows, or a class of its own (a list's
+	// rows are styled as rows; a page's plain blocks are not).
+	const BLOCKS = new Set(['SECTION', 'ARTICLE', 'FIELDSET', 'DL', 'FORM', 'HEADER', 'FOOTER']);
 	const rowish = (c: Element) =>
 		!PROSE.has(c.tagName) &&
+		!BLOCKS.has(c.tagName) &&
 		!cards.has(c as HTMLElement) &&
 		!c.querySelector('input, select, textarea') &&
 		c.getBoundingClientRect().height <= 120 &&
-		(c.children.length > 0 ||
-			['A', 'BUTTON'].includes(c.tagName) ||
+		(['A', 'BUTTON'].includes(c.tagName) ||
+			c.hasAttribute('role') ||
 			parseFloat(styleOf(c).borderBottomWidth) > 0 ||
-			parseFloat(styleOf(c).borderTopWidth) > 0);
+			parseFloat(styleOf(c).borderTopWidth) > 0 ||
+			classes(c).length > 0);
 	for (const el of all) {
 		if (el instanceof SVGElement) continue;
 		const role = el.getAttribute('role') ?? '';
@@ -616,10 +624,13 @@ export function measurePage(o: MeasureOptions): PageMeasure {
 			const bottom = top + p.clientHeight;
 			const byBottom = r.bottom - bottom;
 			const byTop = top - r.top;
-			// A window about one item tall (a rolling digit, a clamped line) crops by design.
-			const partly = r.bottom > top && r.top < bottom && p.clientHeight >= 2 * r.height;
 			const by = Math.max(byBottom, byTop);
-			if (partly && by > 1 && !cutSeen.some((c) => c.clipper === p && c.el.contains(el))) {
+			// Wholly inside this clipper (a box sized to its content): the next one out may cut.
+			if (by <= 1) continue;
+			// Wholly outside it, the element is not shown; a window about one item tall (a rolling
+			// digit, a clamped line) crops by design.
+			const partly = r.bottom > top && r.top < bottom && p.clientHeight >= 1.5 * r.height;
+			if (partly && !cutSeen.some((c) => c.clipper === p && c.el.contains(el))) {
 				cutSeen.push({ el, clipper: p });
 				cuts.push({ item: item(el), clipper: item(p), by });
 			}

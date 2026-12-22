@@ -80,7 +80,8 @@ export function writeReport(out: string, run: Run): number {
 		const b = p.before?.firstScreen;
 		lines.push(
 			`- First screen: ${f.texts} text items, ${f.colors.length} colours on ${f.coloured} ` +
-				`elements${b ? ` (original: ${b.texts}, ${b.colors.length} on ${b.coloured})` : ''}`,
+				`elements${b ? ` (original: ${b.texts}, ${b.colors.length} on ${b.coloured})` : ''}` +
+				(run.before && !b ? ' (no original page: cramming not checked)' : ''),
 			''
 		);
 	}

@@ -21,6 +21,8 @@ export type Failure = {
 	numbers: Record<string, number | string>;
 	/** The offending boxes, outlined in the report's cropped shot. */
 	boxes: Box[];
+	/** The element the shot scrolls into view, when not `selector` (a cut row's container). */
+	anchor?: string;
 };
 
 export type Cluster = { at: number; min: number; max: number; members: number[] };
@@ -160,7 +162,8 @@ export function checkSiblings(m: PageMeasure, t: Tolerances): Failure[] {
 				heightSpread: round(off.height),
 				heights: row.cards.map((c) => round(c.box.h)).join(' ')
 			},
-			boxes: row.cards.map((c) => c.box)
+			boxes: row.cards.map((c) => c.box),
+			anchor: row.cards[0].selector
 		});
 	}
 	return failures;
@@ -192,7 +195,8 @@ export function checkLists(m: PageMeasure, t: Tolerances): Failure[] {
 				odd.map((r) => round(r.box.h)).join(', '),
 			selector: list.parent.selector,
 			numbers: { rows: list.rows.length, odd: odd.length, usual },
-			boxes: odd.map((r) => r.box)
+			boxes: odd.map((r) => r.box),
+			anchor: odd[0].selector
 		});
 	}
 	return failures;
@@ -207,7 +211,9 @@ export function checkCuts(m: PageMeasure, t: Tolerances): Failure[] {
 			message: `cut by ${round(c.by)} px by its container ${c.clipper.selector}`,
 			selector: c.item.selector,
 			numbers: { by: round(c.by), height: round(c.item.box.h) },
-			boxes: [c.item.box, c.clipper.box]
+			boxes: [c.item.box, c.clipper.box],
+			// Scrolling the cut row into view would scroll its container and hide the cut.
+			anchor: c.clipper.selector
 		}));
 }
 

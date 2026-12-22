@@ -64,8 +64,10 @@ const read = (file: string): UrlsFile => JSON.parse(readFileSync(file, 'utf8'));
 const app = read(args.urls);
 const original = args.before ? read(args.before) : null;
 const out = resolve(args.out);
-// Shots of an earlier run in the same folder would read as this run's.
-rmSync(join(out, 'shots'), { recursive: true, force: true });
+// Shots and reports of an earlier run in the same folder would read as this run's.
+for (const old of ['shots', 'report.md', 'report.json']) {
+	rmSync(join(out, old), { recursive: true, force: true });
+}
 mkdirSync(join(out, 'shots'), { recursive: true });
 
 async function open(browser: Browser, file: UrlsFile, spec: PageSpec, vp: (typeof VIEWPORTS)[0]) {
@@ -75,7 +77,12 @@ async function open(browser: Browser, file: UrlsFile, spec: PageSpec, vp: (typeo
 		storageState: file.storageState
 	});
 	const page = await context.newPage();
-	await page.goto(new URL(spec.url, file.base).href);
+	const url = new URL(spec.url, file.base).href;
+	const response = await page.goto(url);
+	// An error page in the app's shell would measure as a near-empty page and pass.
+	if (response && !response.ok()) {
+		throw new Error(`${spec.name}: ${url} answered ${response.status()}`);
+	}
 	// A page that polls never goes quiet: give it a few seconds, then measure anyway.
 	await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
 	if (spec.waitFor) await page.locator(spec.waitFor).first().waitFor();
@@ -101,20 +108,27 @@ async function open(browser: Browser, file: UrlsFile, spec: PageSpec, vp: (typeo
 /**
  * A shot with each of `boxes` outlined in red: the first screen, or (with `anchor`) the part of
  * the page around the boxes after scrolling the anchor's element into view. Boxes were measured
- * with every scroller at its top, so the scroll since then is the shift to the viewport.
+ * with the page as it was measured, so the scroll since then is the shift to the viewport; each
+ * shot puts the scroll back afterwards.
  */
 async function shoot(page: Page, boxes: Box[], file: string, anchor: string | null) {
 	const clip = await page.evaluate(
 		({ boxes, anchor }) => {
 			const el = anchor ? document.querySelector(anchor) : null;
-			el?.scrollIntoView({ block: 'center', inline: 'nearest' });
-			let dx = scrollX;
-			let dy = scrollY;
 			// The window's own scroll is scrollX and scrollY, not the root's scrollTop again.
+			const chain: HTMLElement[] = [];
 			for (let p = el?.parentElement; p && p !== document.documentElement; p = p.parentElement) {
-				dx += p.scrollLeft;
-				dy += p.scrollTop;
+				chain.push(p);
 			}
+			const saved = { x: scrollX, y: scrollY, at: chain.map((p) => [p.scrollLeft, p.scrollTop]) };
+			(window as unknown as { layoutCheckScroll: typeof saved }).layoutCheckScroll = saved;
+			el?.scrollIntoView({ block: 'center', inline: 'nearest' });
+			let dx = scrollX - saved.x;
+			let dy = scrollY - saved.y;
+			chain.forEach((p, i) => {
+				dx += p.scrollLeft - saved.at[i][0];
+				dy += p.scrollTop - saved.at[i][1];
+			});
 			const layer = document.createElement('div');
 			layer.id = 'layout-check-marks';
 			for (const b of boxes) {
@@ -137,7 +151,18 @@ async function shoot(page: Page, boxes: Box[], file: string, anchor: string | nu
 		{ boxes, anchor }
 	);
 	await page.screenshot({ path: join(out, file), ...(clip ? { clip } : {}) });
-	await page.evaluate(() => document.getElementById('layout-check-marks')?.remove());
+	await page.evaluate((anchor) => {
+		document.getElementById('layout-check-marks')?.remove();
+		const el = anchor ? document.querySelector(anchor) : null;
+		const chain: HTMLElement[] = [];
+		for (let p = el?.parentElement; p && p !== document.documentElement; p = p.parentElement) {
+			chain.push(p);
+		}
+		type Saved = { x: number; y: number; at: number[][] };
+		const saved = (window as unknown as { layoutCheckScroll: Saved }).layoutCheckScroll;
+		chain.forEach((p, i) => p.scrollTo(saved.at[i][0], saved.at[i][1]));
+		scrollTo(saved.x, saved.y);
+	}, anchor);
 }
 
 const MAX_SHOTS = 25;
@@ -149,7 +174,8 @@ for (const vp of VIEWPORTS) {
 	for (const spec of app.pages) {
 		const { page, measure } = await open(browser, app, spec, vp);
 		const twin = original?.pages.find((p) => p.name === spec.name);
-		if (original && !twin) throw new Error(`--before has no page named "${spec.name}"`);
+		// A new route has no original: its other checks still run, cramming says it was skipped.
+		if (original && !twin) console.error(`${spec.name}: no original page, cramming not checked`);
 		let before: PageMeasure | null = null;
 		if (original && twin) {
 			const opened = await open(browser, original, twin, vp);
