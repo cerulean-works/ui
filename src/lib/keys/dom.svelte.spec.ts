@@ -541,6 +541,21 @@ describe('listKeys from a focused row', () => {
 	});
 });
 
+describe('listKeys with shift', () => {
+	it('ticks every row passed over by ⇧ End', () => {
+		const ul = list(4);
+		const stop = listKeys()(ul);
+		press('ArrowDown');
+		press('End', window, { shiftKey: true });
+		const ticked = [...ul.querySelectorAll('[role="checkbox"]')].map(
+			(b) => b.getAttribute('aria-checked') === 'true'
+		);
+		expect(ticked).toEqual([true, true, true, true]);
+		if (typeof stop === 'function') stop();
+		ul.remove();
+	});
+});
+
 describe('unreachable', () => {
 	it('lists the shown buttons no key reaches', () => {
 		const root = document.createElement('div');

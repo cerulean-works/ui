@@ -100,6 +100,22 @@ describe('ViewBar', () => {
 		await expect.poll(() => document.activeElement?.getAttribute('aria-label')).toBe('Filter');
 	});
 
+	it('brings focus back to Filter when the palette it opened closes after the chip lands', async () => {
+		const field = document.createElement('input');
+		const onfilter = () => {
+			document.body.append(field);
+			field.focus();
+		};
+		const { rerender } = render(ViewBarFixture, { filters: [], onfilter });
+		(page.getByRole('button', { name: 'Filter' }).element() as HTMLElement).focus();
+		await userEvent.keyboard('{Enter}');
+		expect(document.activeElement).toBe(field);
+		await rerender({ filters: [filter('owner', 'Owner', 'bert')], onfilter });
+		// The palette closes: its field goes, focus with it.
+		field.remove();
+		await expect.poll(() => document.activeElement?.getAttribute('aria-label')).toBe('Filter');
+	});
+
 	it('keeps focus in the bar when a filter goes from the keyboard', async () => {
 		const { rerender } = render(ViewBarFixture, {
 			filters: [filter('state', 'State', 'Running'), filter('owner', 'Owner', 'bert')],

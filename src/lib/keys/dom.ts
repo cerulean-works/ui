@@ -253,7 +253,10 @@ export function listKeys(options: ListKeysOptions = {}): Attachment<HTMLElement>
 				e.preventDefault();
 				cursor = to;
 				// ⇧ and the arrows tick the rows passed over, as a shift-click does.
-				if (e.shiftKey) for (const row of [start, cursor]) tick(row);
+				if (e.shiftKey) {
+					const [a, b] = [list.indexOf(start ?? to), list.indexOf(to)].sort((x, y) => x - y);
+					for (const row of list.slice(a, b + 1)) tick(row);
+				}
 				mark(list);
 			};
 			if (key === 'ArrowDown') move(list[at < 0 ? 0 : Math.min(list.length - 1, at + 1)]);
