@@ -1,0 +1,88 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="utf-8" />
+		<style>
+			body {
+				margin: 0;
+				font: 14px/20px sans-serif;
+				color: #222;
+			}
+			main {
+				padding: 24px;
+				max-width: 960px;
+			}
+			.card {
+				background: #f4f4f5;
+				border-radius: 8px;
+				padding: 16px;
+			}
+			h1 {
+				margin: 0 0 16px;
+				font-size: 20px;
+				line-height: 28px;
+			}
+			h3 {
+				margin: 0;
+				font-size: 14px;
+			}
+			p {
+				margin: 0;
+			}
+			.grid {
+				display: grid;
+				grid-template-columns: 1fr 1fr;
+				gap: 12px;
+			}
+			.head {
+				display: flex;
+				justify-content: space-between;
+				align-items: center;
+				margin-bottom: 12px;
+			}
+			.stats {
+				display: flex;
+				gap: 24px;
+				margin-bottom: 12px;
+			}
+			.stats b {
+				display: block;
+				font-size: 24px;
+				line-height: 32px;
+			}
+			.foot {
+				color: #666;
+				font-size: 12px;
+			}
+		</style>
+	</head>
+	<body>
+		<main>
+			<h1>Overview</h1>
+			<div class="grid">
+				<div class="card svelte-x1">
+					<div class="head svelte-x1">
+						<h3>GPU burn</h3>
+						<button>Open</button>
+					</div>
+					<div class="stats svelte-x1">
+						<div><b>41 h</b><span>this week</span></div>
+						<div><b>3</b><span>runs</span></div>
+					</div>
+					<div class="foot svelte-x1"><span>Updated 2 min ago</span></div>
+				</div>
+				<div class="card svelte-x1">
+					<div class="head svelte-x1">
+						<h3>Queue</h3>
+						<button>Open</button>
+					</div>
+					<div class="stats svelte-x1">
+						<div><b>12</b><span>pending</span></div>
+						<div><b>2</b><span>held</span></div>
+					</div>
+					<div class="foot svelte-x1"><span>Updated 2 min ago</span></div>
+				</div>
+			</div>
+		</main>
+	</body>
+</html>

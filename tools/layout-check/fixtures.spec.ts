@@ -50,7 +50,8 @@ describe('a page check fails on its fault and passes the fix', () => {
 		['hidden', 'cut'],
 		['right', 'shared-edges'],
 		['contents', 'equal-siblings'],
-		['selected', 'list-rows']
+		['selected', 'list-rows'],
+		['tallscroll', 'cut']
 	];
 	for (const [fixture, check] of cases) {
 		it(`${fixture}: ${check}`, async () => {

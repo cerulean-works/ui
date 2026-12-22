@@ -117,15 +117,23 @@ export function measurePage(o: MeasureOptions): PageMeasure {
 	function pageScroller(p: Element): boolean {
 		if (!/auto|scroll/.test(styleOf(p).overflowY)) return false;
 		if (p.contains(scope)) return true;
-		// A pane runs from near the window's top to within a page's padding of its bottom, itself
-		// or in the card around it (a table card with a footer under its scroller).
+		// A pane runs from near the window's top to within a page's padding of its bottom, and
+		// ends there (a box running past the window is a page's card, not a pane). It is the
+		// scroller, or a box it grows to fill or the card around it (a pager or footer below it).
 		const pane = (e: Element) => {
 			const r = e.getBoundingClientRect();
-			return r.top < vh / 4 && r.bottom >= vh - 48;
+			return r.top < vh / 4 && r.bottom >= vh - 48 && r.bottom <= vh + 1;
 		};
-		let card: Element | null = p.parentElement;
-		while (card && card !== scope && !painted(styleOf(card))) card = card.parentElement;
-		return pane(p) || (card !== null && card !== scope && pane(card));
+		for (let e: Element | null = p; e;) {
+			if (pane(e)) return true;
+			const up: Element | null = e.parentElement;
+			if (!up || e === scope) return false;
+			const u = styleOf(up);
+			const column = u.display.includes('flex') && u.flexDirection.startsWith('column');
+			const grows: boolean = column && parseFloat(styleOf(e).flexGrow) > 0;
+			e = grows || painted(u) ? up : null;
+		}
+		return false;
 	}
 
 	/** Drawn and not cropped away whole by an overflowing ancestor (a stack's other cards). */
@@ -234,6 +242,18 @@ export function measurePage(o: MeasureOptions): PageMeasure {
 		} else if (isControl(el)) chips.add(el);
 		const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim());
 		if (own) texts.push(el);
+	}
+	// A painted box whose only text is laid over it (a thumbnail with its duration) is a picture.
+	const laidOver = (t: Element, box: Element) => {
+		for (let a: Element | null = t; a && a !== box; a = a.parentElement) {
+			if (/absolute|fixed/.test(styleOf(a).position)) return true;
+		}
+		return false;
+	};
+	for (const el of [...cards]) {
+		if (texts.some((t) => el.contains(t) && !laidOver(t, el))) continue;
+		cards.delete(el);
+		media.push(el);
 	}
 
 	function frameOf(el: Element): HTMLElement {
@@ -407,7 +427,9 @@ export function measurePage(o: MeasureOptions): PageMeasure {
 		let at: Element | null = text ? null : p.el;
 		for (let c = text ? p.el : container(p.el); c; c = container(c)) {
 			const s = at ? styleOf(at) : null;
-			if (s && /absolute|fixed/.test(s.position)) return true;
+			// Placed against its frame (a card's menu button), not over an image inside it.
+			if (s && s.position === 'fixed') return true;
+			if (s && s.position === 'absolute') return (at as HTMLElement).offsetParent === p.frame;
 			const margin = s ? parseFloat(s.marginRight) || 0 : 0;
 			const inner = contentBox(c);
 			if (inner.right - b.right - margin > 1) return false;
@@ -487,7 +509,10 @@ export function measurePage(o: MeasureOptions): PageMeasure {
 			if (g && (oneRow || near || line)) g.push(k);
 			else groups.push([k]);
 		}
-		for (const g of groups.filter((g) => g.length > 1)) {
+		// A sidebar's navigation sits beside the page's cards, not among them.
+		const nav = (k: { el: Element }) =>
+			k.el.matches('nav, aside, [role="navigation"]') || k.el.querySelector('nav, aside') !== null;
+		for (const g of groups.filter((g) => g.length > 1 && !g.some(nav))) {
 			rows.push({
 				parent: item(el),
 				cards: g.map((k) => ({ selector: selectorOf(k.el), box: box(k.rect), spans: k.spans }))
@@ -505,6 +530,29 @@ export function measurePage(o: MeasureOptions): PageMeasure {
 		OL: ':scope > li',
 		TBODY: ':scope > tr'
 	};
+	// Rows also hold the same parts (a card's header and body are not two rows), and share
+	// classes: one row's hold the other's, as a selected row adds a modifier. A component's
+	// scoping class (svelte-abc123) is on every element it styles.
+	const classes = (c: Element) => [...c.classList].filter((k) => !/^svelte-/.test(k));
+	const shape = (c: Element) => [...c.children].map((k) => k.tagName).join();
+	function alike(a: Element, c: Element): boolean {
+		const [x, y] = [classes(a), classes(c)];
+		const within = (u: string[], v: string[]) => u.every((k) => v.includes(k));
+		const shared = x.length && y.length ? x.some((k) => y.includes(k)) : !x.length && !y.length;
+		const nested = within(x, y) || within(y, x);
+		return c.tagName === a.tagName && shared && nested && shape(c) === shape(a);
+	}
+	// A look-alike child can be a row: not prose, a card or a form field, and holding parts, or
+	// a link or button, or ruled off from the next.
+	const rowish = (c: Element) =>
+		!PROSE.has(c.tagName) &&
+		!cards.has(c as HTMLElement) &&
+		!c.querySelector('input, select, textarea') &&
+		c.getBoundingClientRect().height <= 120 &&
+		(c.children.length > 0 ||
+			['A', 'BUTTON'].includes(c.tagName) ||
+			parseFloat(styleOf(c).borderBottomWidth) > 0 ||
+			parseFloat(styleOf(c).borderTopWidth) > 0);
 	for (const el of all) {
 		if (el instanceof SVGElement) continue;
 		const role = el.getAttribute('role') ?? '';
@@ -512,53 +560,42 @@ export function measurePage(o: MeasureOptions): PageMeasure {
 		if (['list', 'listbox'].includes(role)) rowSel = ':scope > [role="listitem"], :scope > li';
 		if (['rowgroup', 'grid', 'table'].includes(role)) rowSel = ':scope > [role="row"]';
 		const children = (rowSel ? [...el.querySelectorAll(rowSel)] : laidOut(el)).filter(shown);
-		// Rows stack in one column (a grid of cards is a card row), and are not prose, whose blocks
-		// differ in length by nature: a bulleted item, or a block with text of its own.
-		const column = children.every((c, i) => {
-			const prev = i ? children[i - 1].getBoundingClientRect() : null;
-			return !prev || c.getBoundingClientRect().top >= prev.bottom - 1;
-		});
+		// Rows stack in one column (a grid of cards is a card row), and are not a bulleted list,
+		// whose items differ in length by nature.
+		const stacked = (rs: Element[]) =>
+			rs.every((c, i) => {
+				const prev = i ? rs[i - 1].getBoundingClientRect() : null;
+				return !prev || c.getBoundingClientRect().top >= prev.bottom - 1;
+			});
 		const bullets = children.some(
 			(c) => styleOf(c).display === 'list-item' && styleOf(c).listStyleType !== 'none'
 		);
-		const parts = children.every(
-			(c) => ![...c.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim())
-		);
-		let kids: Element[] = [];
-		if (rowSel && column && !bullets) kids = children;
+		const runs: Element[][] = [];
+		if (rowSel && stacked(children) && !bullets) runs.push(children);
 		if (!rowSel) {
-			// Look-alike children make a list unless they are prose, cards or form fields.
-			// Alike: one tag, and one row's classes hold the other's (a selected row adds a modifier).
-			// A component's scoping class (svelte-abc123) is on every element it styles.
-			const first = children[0];
-			const classes = (c: Element) => [...c.classList].filter((k) => !/^svelte-/.test(k));
-			const look = (c: Element) => {
-				const [a, b] = [classes(first), classes(c)];
-				const within = (x: string[], y: string[]) => x.every((k) => y.includes(k));
-				return c.tagName === first.tagName && (within(a, b) || within(b, a));
-			};
-			const alike = children.every(
-				(c) =>
-					look(c) &&
-					!PROSE.has(c.tagName) &&
-					!cards.has(c as HTMLElement) &&
-					c.children.length > 0 &&
-					!c.querySelector('input, select, textarea')
-			);
-			const short = children.every((c) => c.getBoundingClientRect().height <= 120);
-			if (children.length >= 3 && alike && short && column && parts) kids = children;
+			// Runs of three or more look-alike children (a card's heading does not break its list).
+			let run: Element[] = [];
+			for (const c of [...children, null]) {
+				if (c && rowish(c) && (!run.length || alike(run[0], c))) {
+					run.push(c);
+					continue;
+				}
+				if (run.length >= 3 && stacked(run)) runs.push(run);
+				run = c && rowish(c) ? [c] : [];
+			}
 		}
-		// An expanded row, or one holding a list of its own, is a different kind of row.
-		kids = kids.filter(
-			(k) =>
-				shown(k) &&
-				k.getAttribute('aria-hidden') !== 'true' &&
-				k.textContent?.trim() &&
-				!k.querySelector('[aria-expanded="true"], ul, ol, table, [role="list"]')
-		);
-		if (kids.length < 2) continue;
-		lists.push({ parent: item(el), rows: kids.map(item) });
-		for (const k of kids) rowEls.add(k);
+		for (const found of runs) {
+			// An expanded row, or one holding a list of its own, is a different kind of row.
+			const kids = found.filter(
+				(k) =>
+					k.getAttribute('aria-hidden') !== 'true' &&
+					k.textContent?.trim() &&
+					!k.querySelector('[aria-expanded="true"], ul, ol, table, [role="list"]')
+			);
+			if (kids.length < 2) continue;
+			lists.push({ parent: item(el), rows: kids.map(item) });
+			for (const k of kids) rowEls.add(k);
+		}
 	}
 
 	// Cuts: a card, list row or text whose box an overflowing ancestor crops part way, top or
