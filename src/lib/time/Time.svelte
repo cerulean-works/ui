@@ -30,12 +30,20 @@
 	const valid = $derived(Number.isFinite(ms));
 	// On the server the clock never ticks (and is shared by every request): its own now.
 	const text = $derived(ago(ms, typeof window === 'undefined' ? Date.now() : clock.now));
-	// Local first, its zone named, then UTC: one hover answers "when, for me and for the server".
-	const detail = $derived(
-		valid
-			? `${date(ms, { time: true })} ${zoneName()}\n${date(ms, { utc: true, time: true })} UTC`
-			: ''
-	);
+	// Local first, its offset named (`GMT+8`; today says Today), then UTC: one hover answers
+	// "when, for me and for the server".
+	// Its own derived, so the hint's text changes once a day, not on every tick.
+	const today = $derived(date(ms) === date(clock.now));
+	const detail = $derived.by(() => {
+		if (!valid) return '';
+		const clockTime = date(ms, { time: true }).split(', ').at(-1);
+		const local = today ? `Today, ${clockTime}` : date(ms, { time: true });
+		const offset =
+			new Intl.DateTimeFormat('en-US', { timeZoneName: 'shortOffset' })
+				.formatToParts(ms)
+				.find((p) => p.type === 'timeZoneName')?.value ?? '';
+		return `${local} ${offset}\n${date(ms, { utc: true, time: true })} UTC`;
+	});
 </script>
 
 <!--

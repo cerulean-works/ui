@@ -12,7 +12,9 @@
 </script>
 
 <div class="flex items-center gap-3 text-body">
-	<!-- Not disabled when none are left: a disabled button drops the focus it holds. -->
-	<Button onclick={archive}>Archive 3 runs</Button>
+	<!-- Off when none are left, by aria-disabled: a disabled button would drop the focus it holds. -->
+	<Button aria-disabled={!archived.length} onclick={archive}>
+		{archived.length ? `Archive ${archived.length} runs` : 'Archive runs'}
+	</Button>
 	<span class="text-muted-foreground">{archived.length ? archived.join(', ') : 'None left'}</span>
 </div>

@@ -100,9 +100,10 @@
 		/** 32px rows for one-line content; default 36px, Linear's. */
 		dense?: boolean;
 		/**
-		 * The rows are on their way: this many placeholder rows in the columns' own tracks, shown
-		 * once the wait has run past 400 ms, in an empty table only: rows already there stay (a
-		 * refetch, a poll). No empty state while loading; the header always shows.
+		 * The rows are on their way: an empty table keeps room for this many rows from the start,
+		 * with placeholder bars in the columns' own tracks past 400 ms. Rows already there stay (a
+		 * refetch, a poll), and past 400 ms a hairline on the header's rule says it is working.
+		 * No empty state while loading; the header always shows.
 		 */
 		loading?: number;
 	};
@@ -347,6 +348,14 @@
 			role="row"
 			hidden={!loading && !sorted.length && !!(empty || onclear)}
 		>
+			<!-- A refresh past 400 ms: a quiet hairline on the header's rule, the rows left alone. -->
+			{#if loading && sorted.length && late.current}
+				<span
+					aria-hidden="true"
+					data-refreshing
+					class="pointer-events-none absolute inset-x-0 -bottom-px h-px animate-pulse bg-primary motion-reduce:animate-none"
+				></span>
+			{/if}
 			{#if selected}
 				<div class="flex items-center pl-3" role="columnheader">
 					<Checkbox
@@ -455,27 +464,29 @@
 			<!-- Rows already there stay through a load (a refetch, a poll): placeholders only fill an
 				empty table, past 400 ms. -->
 			{#if loading && !sorted.length}
-				{#if late.current}
-					{#each { length: loading }, r (r)}
-						<div
-							class={[ROW, 'items-center border-b border-divider', dense ? 'h-8' : 'h-9']}
-							role="row"
-						>
-							{#if selected}<div role="cell"></div>{/if}
-							{#each shown as c, i (c.id)}
-								<div class={cellClass(c)} role="cell">
+				<!-- The rows' room from the first frame, so the table doesn't collapse and jump; the bars
+					only past 400 ms. -->
+				{#each { length: loading }, r (r)}
+					<div
+						class={[ROW, 'items-center border-b border-divider', dense ? 'h-8' : 'h-9']}
+						role="row"
+					>
+						{#if selected}<div role="cell"></div>{/if}
+						{#each shown as c, i (c.id)}
+							<div class={cellClass(c)} role="cell">
+								{#if late.current}
 									<Skeleton
 										class={c.align === 'end'
 											? 'ml-auto w-10'
 											: SKELETON_WIDTHS[(r + i) % SKELETON_WIDTHS.length]}
 									/>
-								</div>
-							{/each}
-							{#if !fills}<div></div>{/if}
-							{#if hidden || menu}<div></div>{/if}
-						</div>
-					{/each}
-				{/if}
+								{/if}
+							</div>
+						{/each}
+						{#if !fills}<div></div>{/if}
+						{#if hidden || menu}<div></div>{/if}
+					</div>
+				{/each}
 			{:else}
 				{#each sorted as row (key(row))}
 					{@const k = key(row)}

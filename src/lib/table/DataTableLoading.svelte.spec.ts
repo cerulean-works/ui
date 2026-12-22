@@ -18,12 +18,14 @@ const props = {
 };
 
 describe('DataTable loading', () => {
-	it('shows nothing for the first 400 ms, then placeholder rows in the real columns', async () => {
+	it("keeps the rows' room from the start, and draws placeholders in the real columns past 400 ms", async () => {
 		render(DataTable<{ id: string }>, props);
 		expect(document.querySelector('[role="table"]')?.getAttribute('aria-busy')).toBe('true');
+		const bars = () => document.querySelectorAll('[role="cell"] > span[aria-hidden="true"]');
+		expect(bodyRows()).toHaveLength(3);
 		await sleep(300);
-		expect(bodyRows()).toHaveLength(0);
-		await expect.poll(() => bodyRows().length, { timeout: 400 }).toBe(3);
+		expect(bars()).toHaveLength(0);
+		await expect.poll(() => bars().length, { timeout: 400 }).toBeGreaterThanOrEqual(6);
 		expect(bodyRows()[0].querySelectorAll('[role="cell"]').length).toBeGreaterThanOrEqual(2);
 	});
 
@@ -44,7 +46,12 @@ describe('DataTable loading', () => {
 			empty: undefined
 		});
 		await rerender({ ...props, rows, loading: 2 });
-		await sleep(600);
+		const refreshing = () => document.querySelector('[data-refreshing]');
+		await sleep(300);
+		expect(refreshing()).toBeNull();
+		await sleep(300);
+		// Past 400 ms the header's rule says it is working; the rows stay.
+		expect(refreshing()).not.toBeNull();
 		expect(bodyRows()).toHaveLength(2);
 		expect(bodyRows()[0].textContent).toContain('sweep-17');
 		await rerender({ ...props, rows: [], loading: 2 });

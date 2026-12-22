@@ -35,6 +35,10 @@ describe('Time', () => {
 		expect(time.textContent?.trim()).toBe('3h ago');
 		expect(time.getAttribute('datetime')).toBe(new Date(at).toISOString());
 		expect(time.getAttribute('aria-description')).toMatch(/UTC$/);
+		// A time today says so, with its offset rather than a zone id.
+		const said = time.getAttribute('aria-description') ?? '';
+		if (new Date(at).toDateString() === new Date().toDateString()) expect(said).toMatch(/^Today, /);
+		expect(said).toMatch(/ (GMT|UTC)([+-]\d+(:\d\d)?)?\n/);
 	});
 
 	it('counts up as the clock ticks', async () => {
