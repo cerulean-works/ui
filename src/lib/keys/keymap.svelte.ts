@@ -48,6 +48,8 @@ export interface Shortcut {
 	label: string;
 	/** As drawn: `'⌘ K'`, `'N'`, `'⇧ S'`, `'G R'`. */
 	keys: string;
+	/** More keys that run it, not drawn: `['+']` beside `'='` for zoom in. */
+	also?: string[];
 	/** Its heading in the sheet (default `General`). */
 	group?: string;
 	/** What the keys do. Without it the shortcut is only listed (keys a list or field handles). */
@@ -209,7 +211,13 @@ export class Keymap {
 			}));
 		const shortcuts = this.shortcuts
 			.filter((s) => s.run && s.when?.() !== false)
-			.map((s) => ({ chords: parseKeys(s.keys), anywhere: !!s.anywhere, run: s.run! }));
+			.flatMap((s) =>
+				[s.keys, ...(s.also ?? [])].map((keys) => ({
+					chords: parseKeys(keys),
+					anywhere: !!s.anywhere,
+					run: s.run!
+				}))
+			);
 		return [...shortcuts.reverse(), ...places.reverse()];
 	}
 }

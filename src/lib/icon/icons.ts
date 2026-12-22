@@ -76,6 +76,7 @@ import LogInIcon from '@lucide/svelte/icons/log-in';
 import LogOutIcon from '@lucide/svelte/icons/log-out';
 import MailIcon from '@lucide/svelte/icons/mail';
 import Maximize2Icon from '@lucide/svelte/icons/maximize-2';
+import ScanIcon from '@lucide/svelte/icons/scan';
 import MenuIcon from '@lucide/svelte/icons/menu';
 import MessageSquareIcon from '@lucide/svelte/icons/message-square';
 import MinusIcon from '@lucide/svelte/icons/minus';
@@ -201,6 +202,8 @@ export const icons = {
 	'log-out': LogOutIcon,
 	mail: MailIcon,
 	'maximize-2': Maximize2Icon,
+	// Fit to view (a canvas's zoom).
+	scan: ScanIcon,
 	menu: MenuIcon,
 	'message-square': MessageSquareIcon,
 	minus: MinusIcon,

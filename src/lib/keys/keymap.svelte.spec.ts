@@ -31,6 +31,18 @@ afterEach(() => {
 });
 
 describe('Keymap', () => {
+	it('runs a shortcut by its other keys too, listing only its own', () => {
+		const zoom = vi.fn();
+		const map = new Keymap({
+			navigate: vi.fn(),
+			shortcuts: [{ id: 'zoom-in', label: 'Zoom in', keys: '=', also: ['+'], run: zoom }]
+		});
+		expect(map.press(key('+'))).toBe(true);
+		expect(map.press(key('='))).toBe(true);
+		expect(zoom).toHaveBeenCalledTimes(2);
+		expect(map.lookup('zoom-in')).toBe('=');
+	});
+
 	it('goes to a place by G then its key, through the navigate it was given', () => {
 		const { map, navigate } = keymap();
 		expect(map.press(key('g'))).toBe(true);
