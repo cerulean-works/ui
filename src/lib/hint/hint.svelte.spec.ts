@@ -67,3 +67,25 @@ describe('hint', () => {
 		expect(document.activeElement).toBe(node);
 	});
 });
+
+describe('hint, beside a live list', () => {
+	it('still shows on time while other hinted nodes are torn down', async () => {
+		const { node } = button('Pause', 'Pause the run');
+		// Past the warm spell an earlier test's hint may have left.
+		await new Promise((r) => setTimeout(r, 450));
+		let started = 0;
+		node.addEventListener('pointerenter', () => (started = performance.now()), { once: true });
+		await userEvent.hover(node);
+		// A live list beside it: a hinted row made and torn down ten times a second.
+		const churn = setInterval(() => button('', 'Row').stop(), 100);
+		try {
+			// The control's 600ms wait, to a frame either way.
+			await new Promise((r) => setTimeout(r, 584 - (performance.now() - started)));
+			expect(tip.owner).not.toBe(node);
+			await expect.poll(() => tip.owner, { timeout: 100, interval: 4 }).toBe(node);
+			expect(performance.now() - started).toBeLessThan(616 + 16);
+		} finally {
+			clearInterval(churn);
+		}
+	});
+});
