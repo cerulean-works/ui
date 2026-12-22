@@ -519,14 +519,15 @@ export class PaletteController {
 			return true;
 		}
 		const level = this.level;
+		// A folded inline list has no row to act on, whatever it last showed.
+		const folded = !this.visible;
 
 		// Ctrl+X on text selected in the field cuts it (Windows, Linux): the row's value stays.
 		const selected = !!caret && caret.selectionStart !== caret.selectionEnd;
 		if (event.ctrlKey && !event.metaKey && key.toLowerCase() === 'x' && !selected)
-			return this.#remove();
+			return !folded && this.#remove();
 		const meta = event.metaKey || event.ctrlKey;
-		// A folded inline list has no row to act on, whatever it last showed.
-		if (key === 'Enter' && !this.visible) return false;
+		if (key === 'Enter' && folded) return false;
 		// ⇧ ↵: the place in a new tab, this page left as it is. A row with no place (a run, a
 		// checklist's tick) takes it as Enter.
 		const href = this.activeRow?.item.href;

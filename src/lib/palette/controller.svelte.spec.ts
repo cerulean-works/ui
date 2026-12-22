@@ -861,10 +861,11 @@ describe('inline', () => {
 	it('acts on no row once the inline list has folded, whatever it last showed', () => {
 		const navigate = vi.fn();
 		const openInNewTab = vi.fn();
+		const remove = vi.fn();
 		const palette = new PaletteController({ navigate, variant: 'inline', openInNewTab });
 		palette.source({
 			id: 'a',
-			items: () => [{ id: 'h', label: 'Home', group: 'Go to', href: '/' }]
+			items: () => [{ id: 'h', label: 'Home', group: 'Go to', href: '/', remove }]
 		});
 		palette.query = 'home';
 		expect(palette.visible).toBe(true);
@@ -872,8 +873,10 @@ describe('inline', () => {
 		expect(palette.visible).toBe(false);
 		expect(press(palette, 'Enter')).toBe(false);
 		expect(press(palette, 'Enter', { shiftKey: true })).toBe(false);
+		expect(press(palette, 'x', { ctrlKey: true })).toBe(false);
 		expect(navigate).not.toHaveBeenCalled();
 		expect(openInNewTab).not.toHaveBeenCalled();
+		expect(remove).not.toHaveBeenCalled();
 	});
 
 	it('lets Tab go on to the page unless it opens a level', () => {

@@ -66,6 +66,8 @@
 	/** What the list was when `held` was taken: a new level, or rows after none, takes it again. */
 	let heldFor: { level: unknown; rows: boolean } | null = null;
 	let frame = 0;
+	/** The bar eases only from a height it already showed: on opening it takes its first at once. */
+	let eased = $state(false);
 	$effect(() => () => cancelAnimationFrame(frame));
 	$effect(() => {
 		const level = palette.level;
@@ -73,6 +75,7 @@
 		if (palette.variant !== 'bar' || !palette.open) {
 			cancelAnimationFrame(frame);
 			held = 0;
+			eased = false;
 			heldFor = null;
 			return;
 		}
@@ -90,7 +93,9 @@
 		// after layout): a measure from before the opening or the level would be the old list's.
 		frame = requestAnimationFrame(() => {
 			frame = requestAnimationFrame(() => {
-				if (heldFor === now && contentHeight) held = contentHeight + LIST_PADDING;
+				if (heldFor !== now || !contentHeight) return;
+				eased = !!held;
+				held = contentHeight + LIST_PADDING;
 			});
 		});
 	});
@@ -281,7 +286,7 @@
 		class={[
 			'max-h-[min(60vh,28rem)] overflow-y-auto p-1.5',
 			palette.variant === 'bar' && 'flex flex-col',
-			(palette.variant === 'bar' ? held : contentHeight) &&
+			(palette.variant === 'bar' ? eased : contentHeight) &&
 				'transition-[height] duration-(--motion-fast)'
 		]}
 		style:height={palette.variant === 'bar'
