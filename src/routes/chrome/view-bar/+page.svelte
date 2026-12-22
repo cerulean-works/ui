@@ -1,9 +1,11 @@
 <script lang="ts">
 	import { Page, Segmented, ViewBar, type ViewFilter } from '@cerulean-works/ui';
+	import { browser } from '$app/environment';
 	import { page } from '$app/state';
 
 	// A runs list's bar: its views in the URL, two filters in use, the count and a search.
-	const view = $derived(page.url.searchParams.get('view') ?? 'all');
+	// The view is in the URL; the gallery is prerendered, where it has no query to read.
+	const view = $derived((browser && page.url.searchParams.get('view')) || 'all');
 	const here = page.url.pathname;
 	const views = [
 		{ id: 'all', label: 'All runs', href: here },

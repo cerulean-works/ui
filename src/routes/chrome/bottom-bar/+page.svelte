@@ -13,15 +13,17 @@
 
 	// A dashboard-style app (Breadcrumbs' shape): its places, sites and passes in the bar's
 	// palette, the operator's state as live status on the left, the theme on the right.
-	let path = $state('/sites');
+	// Places are this page with a query, so the gallery's prerender finds no dead link.
+	const at = (place: string) => `/chrome/bottom-bar?at=${place}`;
+	let path = $state(at('sites'));
 	const keymap = setKeymap(
 		new Keymap({
 			navigate: (href) => (path = href),
 			places: [
-				{ id: 'home', label: 'Home', href: '/', icon: 'house', key: 'G H' },
-				{ id: 'sites', label: 'Sites', href: '/sites', icon: 'globe', key: 'G T' },
-				{ id: 'settings', label: 'Settings', href: '/settings', icon: 'settings', key: 'G S' },
-				{ id: 'nodes', label: 'Nodes', href: '/nodes', nav: false }
+				{ id: 'home', label: 'Home', href: at('home'), icon: 'house', key: 'G H' },
+				{ id: 'sites', label: 'Sites', href: at('sites'), icon: 'globe', key: 'G T' },
+				{ id: 'settings', label: 'Settings', href: at('settings'), icon: 'settings', key: 'G S' },
+				{ id: 'nodes', label: 'Nodes', href: at('nodes'), nav: false }
 			]
 		})
 	);
@@ -37,7 +39,7 @@
 				group: 'Sites',
 				detail: `${(i + 2) * 113} passes`,
 				icon: 'globe',
-				href: `/sites/${name}`
+				href: at(`sites/${name}`)
 			}))
 	});
 	palette.source({
@@ -51,7 +53,7 @@
 							group: 'Operator',
 							icon: 'sparkles',
 							write: true,
-							run: () => (path = `/operator?ask=${encodeURIComponent(query.trim())}`)
+							run: () => (path = at(`operator?ask=${encodeURIComponent(query.trim())}`))
 						}
 					]
 				: []
