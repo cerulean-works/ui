@@ -69,10 +69,9 @@
 	let watching: MutationObserver | null = null;
 
 	/**
-	 * Runs a change from the keyboard without losing focus: once the focused control has gone
-	 * (now, or when the app's filters update), focus moves to the chip's neighbour's ×, else (or
-	 * with `at` -1, the Filter button redrawn as the first chip lands) the Filter button, never
-	 * the page's body.
+	 * Runs a removal from the keyboard without losing focus: once the focused × has gone (now,
+	 * or when the app's filters update), focus moves to the chip's neighbour's ×, else the
+	 * Filter button, never the page's body.
 	 */
 	function keeping(run: () => void, at = 0) {
 		return () => {
@@ -82,28 +81,22 @@
 			const root = bar;
 			const settle = () => {
 				const focus = document.activeElement;
-				// Focus in the bar, or moved on elsewhere (the palette it opened): nothing to do yet.
+				// Focus in the bar, or moved on elsewhere: nothing to do.
 				if (root.contains(focus)) return false;
 				if (focus && focus !== document.body) return false;
 				const removes = root.querySelectorAll<HTMLElement>('[data-filter-remove]');
-				const next = at < 0 ? null : removes[Math.min(at, removes.length - 1)];
+				const next = removes[Math.min(at, removes.length - 1)];
 				(next ?? root.querySelector<HTMLElement>('[data-filter-button]'))?.focus();
 				return true;
 			};
 			// One watch at a time: a new press ends the last.
 			watching?.disconnect();
-			const check = () => {
-				if (settle() || root.contains(document.activeElement)) watch.disconnect();
-			};
-			// Again on the next frame: the palette that picked the filter closes after its chip
-			// lands, and its focus has nowhere to go back to (the old Filter button).
 			const watch = new MutationObserver(() => {
-				check();
-				requestAnimationFrame(check);
+				if (settle() || root.contains(document.activeElement)) watch.disconnect();
 			});
 			watching = watch;
 			watch.observe(root, { childList: true, subtree: true });
-			// Long enough for a filter picked from a palette or menu to land; it stops with the
+			// Long enough for the app's filters to update (a URL round trip); it stops with the
 			// first change that leaves focus in the bar.
 			setTimeout(() => watch.disconnect(), 60_000);
 		};
@@ -189,27 +182,20 @@
 		{/each}
 	</ul>
 	{#if onfilter}
-		<!-- Alone it says Filter; after chips it is a quiet icon, as Linear's. -->
-		{#if filters.length}
-			<Button
-				variant="quiet"
-				size="icon-bar"
-				icon="list-filter"
-				aria-label="Filter"
-				data-filter-button
-				onclick={keeping(onfilter, -1)}
-			/>
-		{:else}
-			<Button
-				variant="quiet"
-				size="bar"
-				icon="list-filter"
-				data-filter-button
-				onclick={keeping(onfilter, -1)}
-			>
-				Filter
-			</Button>
-		{/if}
+		<!-- Alone it says Filter; after chips it is a quiet icon, as Linear's. One button either
+		way: redrawn, it would drop the focus on it, and the palette it opened has nowhere to
+		hand focus back. -->
+		<Button
+			variant="quiet"
+			size={filters.length ? 'icon-bar' : 'bar'}
+			icon="list-filter"
+			aria-label="Filter"
+			data-filter-button
+			{@attach filters.length ? hint('Filter') : undefined}
+			onclick={onfilter}
+		>
+			{#if !filters.length}Filter{/if}
+		</Button>
 	{/if}
 	{#if onclear && filters.length > 1}
 		<Button variant="quiet" size="bar" onclick={keeping(onclear)}>Clear filters</Button>

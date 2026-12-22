@@ -92,7 +92,7 @@ describe('ViewBar', () => {
 		expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
 	});
 
-	it('keeps focus on Filter when the first filter lands and the button is redrawn', async () => {
+	it('keeps focus on Filter as the first filter lands', async () => {
 		const { rerender } = render(ViewBarFixture, { filters: [], onfilter: vi.fn() });
 		(page.getByRole('button', { name: 'Filter' }).element() as HTMLElement).focus();
 		await userEvent.keyboard('{Enter}');
@@ -100,20 +100,13 @@ describe('ViewBar', () => {
 		await expect.poll(() => document.activeElement?.getAttribute('aria-label')).toBe('Filter');
 	});
 
-	it('brings focus back to Filter when the palette it opened closes after the chip lands', async () => {
-		const field = document.createElement('input');
-		const onfilter = () => {
-			document.body.append(field);
-			field.focus();
-		};
-		const { rerender } = render(ViewBarFixture, { filters: [], onfilter });
-		(page.getByRole('button', { name: 'Filter' }).element() as HTMLElement).focus();
-		await userEvent.keyboard('{Enter}');
-		expect(document.activeElement).toBe(field);
-		await rerender({ filters: [filter('owner', 'Owner', 'bert')], onfilter });
-		// The palette closes: its field goes, focus with it.
-		field.remove();
-		await expect.poll(() => document.activeElement?.getAttribute('aria-label')).toBe('Filter');
+	it('keeps the same Filter button as chips come and go, so a palette can hand focus back', async () => {
+		const { rerender } = render(ViewBarFixture, { filters: [], onfilter: vi.fn() });
+		const before = page.getByRole('button', { name: 'Filter', exact: true }).element();
+		await rerender({ filters: [filter('owner', 'Owner', 'bert')], onfilter: vi.fn() });
+		expect(page.getByRole('button', { name: 'Filter', exact: true }).element()).toBe(before);
+		await rerender({ filters: [], onfilter: vi.fn() });
+		expect(page.getByRole('button', { name: 'Filter', exact: true }).element()).toBe(before);
 	});
 
 	it('keeps focus in the bar when a filter goes from the keyboard', async () => {
