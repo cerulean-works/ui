@@ -7,6 +7,7 @@
 		value = $bindable(),
 		orientation = 'horizontal',
 		class: className,
+		'aria-label': label,
 		...rest
 	}: WithoutChildrenOrChild<SliderPrimitive.RootProps> = $props();
 </script>
@@ -15,7 +16,8 @@
 	@component
 	A value on a range, dragged or stepped with the arrows: smoothing, a panel's setting. Give
 	`type="single"` (or `multiple` for a range) as bits-ui's Slider takes it. The cast: a
-	discriminated union and the destructuring a bindable needs don't get along.
+	discriminated union and the destructuring a bindable needs don't get along. `aria-label` names
+	the thumb, the element a screen reader lands on (a range's two: "…, start" and "…, end").
 
 	```svelte
 	<Slider type="single" bind:value={smoothing} min={0} max={0.99} step={0.01} aria-label="Smoothing" />
@@ -48,6 +50,9 @@
 		{#each thumbItems as thumb (thumb.index)}
 			<SliderPrimitive.Thumb
 				index={thumb.index}
+				aria-label={label && thumbItems.length > 1
+					? `${label}, ${thumb.index === 0 ? 'start' : 'end'}`
+					: label}
 				class="relative block size-3 shrink-0 rounded-full border border-ring bg-background select-none after:absolute after:-inset-2 disabled:pointer-events-none disabled:opacity-50"
 			/>
 		{/each}

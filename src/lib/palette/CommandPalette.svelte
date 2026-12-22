@@ -273,15 +273,16 @@
 {#snippet list()}
 	<!-- The list is as tall as its rows, up to its cap, and eases to each new height as typing
 		narrows it (Harry, 2026-12-22); the rows themselves paint in the key's frame. The bar keeps
-		one height while it has rows, and a short one when none match, so it never grows as you
-		type. An input level with no rows draws no list. -->
+		one height while typing, taken anew (and eased to) on opening and on each level, and a short
+		one when none match. An input level with no rows draws no list. -->
 	<div
 		bind:this={scroller}
 		onscroll={() => (scrolled = true)}
 		class={[
 			'max-h-[min(60vh,28rem)] overflow-y-auto p-1.5',
 			palette.variant === 'bar' && 'flex flex-col',
-			palette.variant !== 'bar' && contentHeight && 'transition-[height] duration-(--motion-fast)'
+			(palette.variant === 'bar' ? held : contentHeight) &&
+				'transition-[height] duration-(--motion-fast)'
 		]}
 		style:height={palette.variant === 'bar'
 			? held

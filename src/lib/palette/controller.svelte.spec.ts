@@ -558,6 +558,26 @@ describe('rows', () => {
 		expect(names(palette)).toEqual(['Go to']);
 	});
 
+	it('brings the cursor back to a Top hit row in its own group after its level', () => {
+		const palette = new PaletteController({ navigate: vi.fn() });
+		const opens = { level: () => ({ id: 'in', label: 'Inside', items: () => [] }) };
+		palette.source({
+			id: 'a',
+			items: () => [
+				{ ...item('alpha', 'Projects'), ...opens },
+				{ ...item('sweep-17', 'Runs'), ...opens },
+				item('sweep guide', 'Go to')
+			]
+		});
+		palette.show();
+		palette.query = 'sweep';
+		expect(names(palette)[0]).toBe(TOP_HIT);
+		expect(palette.enter()).toBe(true);
+		palette.up();
+		expect(palette.activeRow?.item.label).toBe('sweep-17');
+		expect(palette.activeRow?.key).toBe(`Runs/${palette.activeRow?.item.id}`);
+	});
+
 	it("stands a page's source in for the app's with its id, until the page goes", () => {
 		const palette = new PaletteController({ navigate: vi.fn() });
 		palette.source({ id: 'recent', items: () => [item('app-recent', 'Recent')] });

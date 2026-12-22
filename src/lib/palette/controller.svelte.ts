@@ -458,7 +458,9 @@ export class PaletteController {
 		const next = opens();
 		const typed = this.#text;
 		this.#stopSearch();
-		this.#stack = [...this.#stack, { level: next, from: row.key }];
+		// A Top hit row is gone once the query is: the cursor comes back to it in its own group.
+		const from = row.key.startsWith(`${TOP_HIT}/`) ? `${row.item.group}/${row.item.id}` : row.key;
+		this.#stack = [...this.#stack, { level: next, from }];
 		this.#direction = 1;
 		this.#op = 0;
 		this.#loaded = NO_ANSWER;
