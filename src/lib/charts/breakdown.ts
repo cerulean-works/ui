@@ -19,6 +19,14 @@ export interface ShownPart extends Part {
 	other?: boolean;
 }
 
+/** What the parts add up to: the ones a breakdown draws (above 0). */
+export function partsSum(parts: readonly Part[]): number {
+	return parts.reduce(
+		(sum, p) => (Number.isFinite(p.value) && p.value > 0 ? sum + p.value : sum),
+		0
+	);
+}
+
 /** The label of the row the smallest parts fold into. */
 export const OTHER = 'Other';
 

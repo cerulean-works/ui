@@ -29,7 +29,7 @@
 <script lang="ts">
 	import { num, percent } from '../format/format.js';
 	import { cn } from '../utils/index.js';
-	import { shownParts } from './breakdown.js';
+	import { partsSum, shownParts } from './breakdown.js';
 	import { seriesColors } from './series.js';
 	import StackBar from './StackBar.svelte';
 
@@ -45,10 +45,13 @@
 		class: className
 	}: BreakdownProps = $props();
 
-	const shown = $derived(shownParts(parts, colors, { total }));
+	const shown = $derived(
+		shownParts(parts, colors, { total: total && Math.max(total, partsSum(parts)) })
+	);
 	const sum = $derived(shown.reduce((all, p) => all + p.value, 0));
 	const whole = $derived(Math.max(total ?? sum, sum));
-	const left = $derived(whole - sum);
+	// A rounding crumb between the parts and a total that is their sum is no part.
+	const left = $derived(whole - sum > whole * 1e-9 ? whole - sum : 0);
 </script>
 
 <!--
@@ -69,7 +72,7 @@
 <div class={cn('grid w-64 gap-2.5 text-small', className)}>
 	<div class="grid gap-2">
 		<p class="font-medium text-foreground">{title}</p>
-		<StackBar {parts} {total} {colors} />
+		<StackBar {parts} total={whole} {colors} />
 	</div>
 	<table class="w-full border-collapse tabular-nums">
 		<tbody>

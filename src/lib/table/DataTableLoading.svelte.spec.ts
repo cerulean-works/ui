@@ -35,7 +35,7 @@ describe('DataTable loading', () => {
 		expect(bodyRows()[0].textContent).toContain('sweep-17');
 	});
 
-	it('keeps the rows there through a quick reload, and the header with an empty state', async () => {
+	it('keeps the rows there through a reload, and the header with an empty state', async () => {
 		const rows = [{ id: 'sweep-17' }, { id: 'sweep-18' }];
 		const { rerender } = render(DataTable<{ id: string }>, {
 			...props,
@@ -44,7 +44,7 @@ describe('DataTable loading', () => {
 			empty: undefined
 		});
 		await rerender({ ...props, rows, loading: 2 });
-		await sleep(200);
+		await sleep(600);
 		expect(bodyRows()).toHaveLength(2);
 		expect(bodyRows()[0].textContent).toContain('sweep-17');
 		await rerender({ ...props, rows: [], loading: 2 });

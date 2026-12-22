@@ -53,6 +53,15 @@ describe('DataTable selection', () => {
 		expect(state().selected).toEqual(['r1', 'r3']);
 	});
 
+	it('ticks one row on a click with no ⇧ after a shift-click (as X does)', async () => {
+		render(DataTableFixture);
+		await box('Select sft-run-2').click();
+		await box('Select dpo-run-1').click({ modifiers: ['Shift'] });
+		expect(state().selected).toEqual(['r1', 'r2', 'r3']);
+		(box('Select sft-run-2').element() as HTMLElement).click();
+		await expect.poll(() => state().selected).toEqual(['r2', 'r3']);
+	});
+
 	it('checks a row and all rows with Space', async () => {
 		render(DataTableFixture);
 		(box('Select sft-run-2').element() as HTMLElement).focus();

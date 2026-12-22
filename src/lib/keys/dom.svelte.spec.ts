@@ -253,6 +253,41 @@ describe('listKeys', () => {
 		if (typeof stop === 'function') stop();
 	});
 
+	it("gives the row in its place the cursor when the focused row's own menu takes it away", async () => {
+		const ul = list(3);
+		const stop = listKeys()(ul);
+		ul.querySelectorAll('a')[1].focus();
+		ul.querySelectorAll('li')[1].remove();
+		await new Promise((r) => setTimeout(r));
+		expect(cursor(ul)).toBe(1);
+		if (typeof stop === 'function') stop();
+	});
+
+	it('lets the cursor go when many rows go at once (a search)', async () => {
+		const ul = list(4);
+		const stop = listKeys()(ul);
+		press('ArrowDown');
+		press('ArrowDown');
+		for (const li of [...ul.querySelectorAll('li')].slice(1)) li.remove();
+		await new Promise((r) => setTimeout(r));
+		expect(cursor(ul)).toBe(-1);
+		if (typeof stop === 'function') stop();
+	});
+
+	it('answers with focus on a container around it that a click focused', () => {
+		const wrap = document.createElement('div');
+		wrap.tabIndex = -1;
+		const ul = list(2);
+		wrap.append(ul);
+		document.body.append(wrap);
+		const stop = listKeys()(ul);
+		wrap.focus();
+		press('ArrowDown', wrap);
+		expect(cursor(ul)).toBe(0);
+		if (typeof stop === 'function') stop();
+		wrap.remove();
+	});
+
 	it('moves only one of two lists: the first, or the one holding the cursor or focus', () => {
 		const first = list(2);
 		const second = list(2);

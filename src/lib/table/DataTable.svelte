@@ -101,8 +101,8 @@
 		dense?: boolean;
 		/**
 		 * The rows are on their way: this many placeholder rows in the columns' own tracks, shown
-		 * once the wait has run past 400 ms. Before then the rows there stay (none: no empty
-		 * state); the header always shows.
+		 * once the wait has run past 400 ms, in an empty table only: rows already there stay (a
+		 * refetch, a poll). No empty state while loading; the header always shows.
 		 */
 		loading?: number;
 	};
@@ -451,8 +451,9 @@
 			onpointerovercapture={describeCut}
 			{@attach cellHints}
 		>
-			<!-- Rows already there stay until the wait runs past 400 ms: a quick load never blanks. -->
-			{#if loading && (late.current || !sorted.length)}
+			<!-- Rows already there stay through a load (a refetch, a poll): placeholders only fill an
+				empty table, past 400 ms. -->
+			{#if loading && !sorted.length}
 				{#if late.current}
 					{#each { length: loading }, r (r)}
 						<div
@@ -503,7 +504,13 @@
 						{#if selected}
 							<div class="flex items-center pl-3" role="cell">
 								<Checkbox
-									bind:checked={() => on, () => check(k, shiftHeld)}
+									bind:checked={
+										() => on,
+										() => {
+											check(k, shiftHeld);
+											shiftHeld = false;
+										}
+									}
 									aria-label="Select {rowLabel(row)}"
 									onpointerdown={(e) => (shiftHeld = e.shiftKey)}
 									onkeydown={(e) => (shiftHeld = e.shiftKey)}

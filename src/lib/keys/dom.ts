@@ -114,7 +114,7 @@ function owner(node: HTMLElement): boolean {
 		shown.sort((a, b) =>
 			a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
 		)[0];
-	return chosen === node || !shown.length;
+	return chosen === node;
 }
 
 /** A row's nesting depth, from its `aria-level` (a tree's rows); 1 when it has none. */
@@ -143,6 +143,13 @@ export function listKeys(options: ListKeysOptions = {}): Attachment<HTMLElement>
 		let cursor: HTMLElement | null = null;
 		const rows = () => [...node.querySelectorAll<HTMLElement>('[data-keyrow]')];
 		const live = () => (cursor && node.contains(cursor) ? cursor : null);
+		// The keys are the list's with focus in it, or nowhere: the body, or a container around
+		// the list that took focus from a click on nothing focusable (a split's content).
+		const mine = (focus: Element | null) =>
+			!focus ||
+			focus === document.body ||
+			node.contains(focus) ||
+			(focus.contains(node) && focus.getAttribute('tabindex') === '-1');
 		// ⌘ K's actions: the app's, else the row's own ⋯ menu (a DataTable's `menu`).
 		const menuOf = (row: HTMLElement) => row.querySelector<HTMLElement>('[data-row-menu]');
 		const actions = options.actions ?? ((row: HTMLElement) => menuOf(row)?.click());
@@ -158,6 +165,7 @@ export function listKeys(options: ListKeysOptions = {}): Attachment<HTMLElement>
 			const row = live();
 			if (e.defaultPrevented || e.isComposing || inField(e.target) || layerOpen()) return;
 			if (!matchesChord(e, actionKeys) || !hasActions(row) || !owner(node)) return;
+			if (!mine(document.activeElement)) return;
 			e.preventDefault();
 			e.stopImmediatePropagation();
 			actions(row!);
@@ -167,6 +175,15 @@ export function listKeys(options: ListKeysOptions = {}): Attachment<HTMLElement>
 		const mark = (list: HTMLElement[]) => {
 			cursorAt = cursor ? list.indexOf(cursor) : -1;
 			for (const row of list) row.toggleAttribute('data-cursor', row === cursor);
+			// Focus on another row's control follows the cursor, so the ring and the cursor agree.
+			const focus = document.activeElement;
+			if (cursor && focus && node.contains(focus) && !cursor.contains(focus)) {
+				const row = focus.closest('[data-keyrow]');
+				if (row)
+					cursor
+						.querySelector<HTMLElement>('[data-row-open], a[href]')
+						?.focus({ preventScroll: true });
+			}
 			cursor?.scrollIntoView({ block: 'nearest' });
 			if (cursor) announce(cursor);
 		};
@@ -192,7 +209,7 @@ export function listKeys(options: ListKeysOptions = {}): Attachment<HTMLElement>
 			if (cursor && !list.includes(cursor)) cursor = null;
 			// The keys on a control outside the list (a toolbar's button, a tab) are its own.
 			const focus = document.activeElement;
-			const ours = !focus || focus === document.body || node.contains(focus);
+			const ours = mine(focus);
 			const key = e.key === 'j' ? 'ArrowDown' : e.key === 'k' ? 'ArrowUp' : e.key;
 			const letter = key !== e.key;
 			// Up, Down, Home and End are the list's too from a control that has no use for them
@@ -248,12 +265,29 @@ export function listKeys(options: ListKeysOptions = {}): Attachment<HTMLElement>
 			mark(rows());
 		};
 		// The cursor's row gone: the row now in its place takes the cursor (or the last row).
+		// A row taken away (archived, from its menu or ⌘ K): the row now in its place takes the
+		// cursor, if the cursor or focus was on it. Many going at once (a search, a page) is a new
+		// list: the cursor goes.
+		let count = rows().length;
+		let focusedRow: Element | null = null;
+		let focusedAt = -1;
+		const onfocusin = (e: FocusEvent) => {
+			focusedRow = (e.target as Element).closest('[data-keyrow]');
+			focusedAt = focusedRow ? rows().indexOf(focusedRow as HTMLElement) : -1;
+		};
 		const gone = new MutationObserver(() => {
-			if (!cursor || node.contains(cursor)) return;
 			const list = rows();
-			cursor = list[Math.min(cursorAt, list.length - 1)] ?? null;
+			const one = list.length === count - 1;
+			count = list.length;
+			const lostCursor = !!cursor && !node.contains(cursor);
+			const lostFocus = !!focusedRow && !focusedRow.isConnected;
+			if (!lostCursor && !lostFocus) return;
+			const at = lostCursor ? cursorAt : focusedAt;
+			focusedRow = null;
+			cursor = one ? (list[Math.min(at, list.length - 1)] ?? null) : null;
 			mark(list);
 		});
+		node.addEventListener('focusin', onfocusin);
 		gone.observe(node, { childList: true, subtree: true });
 		lists.add(node);
 		window.addEventListener('keydown', onkeydown);
@@ -261,6 +295,7 @@ export function listKeys(options: ListKeysOptions = {}): Attachment<HTMLElement>
 		node.addEventListener('pointermove', onpointermove);
 		return () => {
 			gone.disconnect();
+			node.removeEventListener('focusin', onfocusin);
 			lists.delete(node);
 			window.removeEventListener('keydown', onkeydown);
 			window.removeEventListener('keydown', onactions, true);

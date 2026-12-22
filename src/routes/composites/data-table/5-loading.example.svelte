@@ -18,8 +18,9 @@
 	const widths = persisted<Record<string, number>>('gallery:datasets:widths', {});
 	const hidden = persisted<string[]>('gallery:datasets:hidden', []);
 
-	function reload(ms: number) {
-		rows = [];
+	/** A refresh keeps the rows on screen; a first load (no rows yet) shows placeholders past 400 ms. */
+	function load(ms: number, first = false) {
+		if (first) rows = [];
 		loading = 3;
 		setTimeout(() => {
 			rows = all;
@@ -30,8 +31,8 @@
 
 <div class="grid gap-3">
 	<div class="flex gap-2">
-		<Button size="sm" onclick={() => reload(200)}>Load in 200 ms</Button>
-		<Button size="sm" onclick={() => reload(2000)}>Load in 2 s</Button>
+		<Button size="sm" onclick={() => load(2000)}>Refresh, 2 s</Button>
+		<Button size="sm" onclick={() => load(2000, true)}>First load, 2 s</Button>
 	</div>
 	<DataTable
 		label="Datasets"

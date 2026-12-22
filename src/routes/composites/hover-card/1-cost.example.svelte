@@ -14,11 +14,12 @@
 
 {#snippet breakdown()}
 	<Breakdown
-		title="Cost this month"
+		title="This month's budget"
 		parts={costs}
-		{total}
+		total={500}
+		rest="Budget left"
 		format={money}
-		footnote="Billed hourly, updated 5 minutes ago"
+		footnote="Billed hourly"
 	/>
 {/snippet}
 
