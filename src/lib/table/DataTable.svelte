@@ -28,7 +28,18 @@
 		sortable?: boolean;
 		/** Listed in the columns menu. Default true; false for the column naming the row. */
 		hideable?: boolean;
+		/** Shown from this window width up (Tailwind's breakpoints); always shown when omitted. */
+		from?: Breakpoint;
+		/** What the column holds, said on hovering its header (in place of an ⓘ). */
+		hint?: string;
 	}
+
+	/** Tailwind's breakpoints, as window widths. */
+	export const BREAKPOINTS = { sm: 640, md: 768, lg: 1024, xl: 1280, '2xl': 1536 } as const;
+	export type Breakpoint = keyof typeof BREAKPOINTS;
+
+	/** The key column (the first that fills) takes its content's width up to this first. */
+	const KEY_CAP = '28rem';
 
 	export type DataTableProps<Row> = Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'hidden'> & {
 		rows: readonly Row[];
@@ -54,8 +65,25 @@
 		rowLabel?: (row: Row) => string;
 		/** The table's name, for screen readers. */
 		label?: string;
-		/** Drawn in place of the rows when there are none: an `EmptyState`. */
+		/**
+		 * Drawn in place of the rows when there are none: a compact `EmptyState`. The header goes
+		 * too, so an empty table is one line.
+		 */
 		empty?: Snippet;
+		/** Before the first column's content on each row: its icon. */
+		lead?: Snippet<[Row]>;
+		/** A row's menu items (`DropdownMenu.Item`s): a ⋯ at the row's end, shown on hover. */
+		menu?: Snippet<[Row]>;
+		/** Opens under a row, the table's full width, when its chevron is pressed. */
+		expand?: Snippet<[Row]>;
+		/** The keys of the rows open (`expand`). Bindable. */
+		expanded?: string[];
+		/** A header cell's content in place of its label: a column that filters. */
+		head?: Snippet<[DataTableColumn<Row>]>;
+		/** Under the rows: Show more, an error. */
+		footer?: Snippet;
+		/** 32px rows for one-line content; default 36px, Linear's. */
+		dense?: boolean;
 	};
 </script>
 
@@ -83,13 +111,30 @@
 		rowLabel = key,
 		label,
 		empty,
+		lead,
+		menu,
+		expand,
+		expanded = $bindable([]),
+		head,
+		footer,
+		dense = false,
 		class: className,
 		...rest
 	}: DataTableProps<Row> = $props();
 
 	const MIN_WIDTH = 64;
 
-	const shown = $derived(columns.filter((c) => !hidden?.includes(c.id)));
+	/** The window's width; on the server, a laptop's, so wide columns render and stay. */
+	let windowWidth = $state(BREAKPOINTS.xl);
+	const shown = $derived(
+		columns.filter(
+			(c) => !hidden?.includes(c.id) && (!c.from || windowWidth >= BREAKPOINTS[c.from])
+		)
+	);
+	/** The column naming the row: the first that fills (no width, not right-aligned). */
+	const keyColumn = $derived(
+		shown.find((c) => widths?.[c.id] === undefined && !c.width && c.align !== 'end')
+	);
 	const sortable = (c: DataTableColumn<Row>) => !!c.value && (c.sortable ?? true);
 	const sorted = $derived.by(() => {
 		const by = columns.find((c) => c.id === sort?.id);
@@ -114,22 +159,31 @@
 		const min = c.minWidth ?? MIN_WIDTH;
 		const set = widths?.[c.id] ?? c.width;
 		if (set !== undefined) return `${Math.max(min, set)}px`;
-		return c.align === 'end' ? `minmax(${min}px,max-content)` : `minmax(${min}px,1fr)`;
+		// Dates, numbers and times fit their widest value.
+		if (c.align === 'end' || rows.some((row) => c.value?.(row) instanceof Date))
+			return `minmax(${min}px,max-content)`;
+		// The key column is sized before the others share what's left, so it is cut only once
+		// they are; past its cap the spare goes to them, beside it.
+		if (c === keyColumn) return `fit-content(${KEY_CAP})`;
+		return `minmax(${min}px,1fr)`;
 	};
-	const fills = $derived(
-		shown.some((c) => widths?.[c.id] === undefined && !c.width && c.align !== 'end')
-	);
+	const fills = $derived(shown.some((c) => c !== keyColumn && track(c).endsWith('1fr)')));
 	const tracks = $derived(
 		[
 			selected && '2.25rem',
 			...shown.map(track),
 			// With no column taking the spare width, an empty track does, so rows reach the edge.
 			!fills && 'minmax(0,1fr)',
-			hidden && '2.25rem'
+			(hidden || menu) && '2.25rem'
 		]
 			.filter(Boolean)
 			.join(' ')
 	);
+
+	const open = $derived(new Set(expanded));
+	function toggleOpen(k: string) {
+		expanded = open.has(k) ? expanded.filter((e) => e !== k) : [...expanded, k];
+	}
 
 	function resize(id: string, px: number) {
 		widths = { ...widths, [id]: px };
@@ -195,8 +249,8 @@
 
 <!--
 	@component
-	The dense table: a sticky header, 32px rows, sorting, selection, resizable and hideable
-	columns. Each feature turns on when its state is passed: `selected` adds checkboxes, `widths`
+	The dense table: a sticky header, 36px rows (32px `dense`), sorting, selection, resizable and
+	hideable columns, columns shown `from` a width, a row's lead icon, ⋯ menu and expansion. Each feature turns on when its state is passed: `selected` adds checkboxes, `widths`
 	lets headers be dragged, `hidden` adds the columns menu. Give it a height (`min-h-0 flex-1` in
 	a column) for the header to stay while the rows scroll.
 
@@ -220,6 +274,8 @@
 	```
 	Rows carry `data-keyrow`, so `{@attach listKeys()}` on the table moves a j/k cursor over them.
 -->
+<svelte:window bind:innerWidth={windowWidth} />
+
 <div
 	data-slot="data-table"
 	class={cn(
@@ -233,9 +289,10 @@
 		<div
 			class={[
 				ROW,
-				'sticky top-0 z-3 h-8 border-b border-divider bg-background text-small text-muted-foreground'
+				'sticky top-0 z-3 h-9 border-b border-divider bg-background text-small text-muted-foreground'
 			]}
 			role="row"
+			hidden={!sorted.length && !!empty}
 		>
 			{#if selected}
 				<div class="flex items-center pl-3" role="columnheader">
@@ -254,8 +311,11 @@
 					class={['relative', cellClass(c)]}
 					role="columnheader"
 					aria-sort={on ? (sort?.desc ? 'descending' : 'ascending') : undefined}
+					{@attach hint(c.hint ?? null)}
 				>
-					{#if sortable(c)}
+					{#if head}
+						{@render head(c)}
+					{:else if sortable(c)}
 						<button
 							type="button"
 							class={[
@@ -288,6 +348,9 @@
 				</div>
 			{/each}
 			{#if !fills}<div aria-hidden="true"></div>{/if}
+			{#if menu && !hidden}
+				<div role="columnheader"><span class="sr-only">Actions</span></div>
+			{/if}
 			{#if hidden}
 				<div class="flex items-center justify-center" role="columnheader">
 					<DropdownMenu.Root>
@@ -337,7 +400,8 @@
 				<div
 					class={[
 						ROW,
-						'group/row relative h-8 items-center border-b border-divider',
+						'group/row relative items-center border-b border-divider',
+						dense ? 'h-8' : 'h-9',
 						'data-cursor:shadow-[inset_2px_0_0_var(--ring)]',
 						on ? 'bg-selection/50' : 'hover:bg-muted data-cursor:bg-muted',
 						// Controls in a cell sit above the row's link (the same list as CONTROL).
@@ -360,7 +424,27 @@
 						</div>
 					{/if}
 					{#each shown as c, i (c.id)}
-						<div class={['overflow-hidden', cellClass(c)]} role="cell">
+						<div class={['overflow-hidden', cellClass(c), i === 0 && 'gap-2']} role="cell">
+							{#if i === 0 && expand}
+								<button
+									type="button"
+									class="-ml-1 grid size-5 flex-none place-items-center rounded-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+									aria-expanded={open.has(k)}
+									aria-label="{open.has(k) ? 'Close' : 'Open'} {rowLabel(row)}"
+									onclick={() => toggleOpen(k)}
+								>
+									<Icon
+										name="chevron-right"
+										size="xs"
+										class={['transition-transform', open.has(k) && 'rotate-90']}
+									/>
+								</button>
+							{/if}
+							{#if i === 0 && lead}
+								<span class="flex flex-none items-center text-muted-foreground">
+									{@render lead(row)}
+								</span>
+							{/if}
 							{#if c.cell}
 								{@render c.cell(row)}
 							{:else}
@@ -388,14 +472,37 @@
 							{/if}
 						</div>
 					{/each}
+					{#if menu}
+						{#if !fills}<div aria-hidden="true"></div>{/if}
+						<div class="flex items-center justify-center" role="cell">
+							<DropdownMenu.Root>
+								<DropdownMenu.Trigger
+									variant="quiet"
+									size="icon-xs"
+									icon="ellipsis"
+									class="opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100"
+									aria-label="Actions for {rowLabel(row)}"
+								/>
+								<DropdownMenu.Content align="end">{@render menu(row)}</DropdownMenu.Content>
+							</DropdownMenu.Root>
+						</div>
+					{/if}
 				</div>
+				{#if expand && open.has(k)}
+					<div class={[ROW, 'border-b border-divider bg-muted/40']} role="row">
+						<div class="col-span-full px-3 py-2" role="cell">{@render expand(row)}</div>
+					</div>
+				{/if}
 			{:else}
 				{#if empty}
 					<div class={ROW} role="row">
-						<div class="col-span-full px-3 py-6" role="cell">{@render empty()}</div>
+						<div class="col-span-full" role="cell">{@render empty()}</div>
 					</div>
 				{/if}
 			{/each}
 		</div>
+		{#if footer}
+			<div class="col-span-full">{@render footer()}</div>
+		{/if}
 	</div>
 </div>
