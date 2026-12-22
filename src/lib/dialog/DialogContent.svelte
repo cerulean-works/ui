@@ -5,7 +5,9 @@
 
 	/** The centred panel Dialog and AlertDialog share. */
 	export const dialogContentClass = [
-		'fixed top-1/2 left-1/2 z-50 grid w-[calc(100%-2rem)] max-w-sm -translate-1/2 gap-4',
+		// Never taller than the window: a long form scrolls inside it, its buttons within reach.
+		'fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-sm',
+		'-translate-1/2 gap-4 overflow-y-auto',
 		'rounded-xl bg-popover p-5 text-body text-popover-foreground shadow-popover outline-none',
 		'data-[state=closed]:animate-rise-out data-[state=open]:animate-rise-in'
 	];

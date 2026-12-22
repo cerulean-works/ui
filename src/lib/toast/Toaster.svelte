@@ -1,7 +1,10 @@
 <script lang="ts" module>
 	import type { ToasterProps as SonnerProps } from 'svelte-sonner';
 
-	export type ToasterProps = Omit<SonnerProps, 'theme'> & {
+	/** One place for toasts in every app: apps pass no `position`. */
+	export const TOAST_POSITION = 'bottom-right';
+
+	export type ToasterProps = Omit<SonnerProps, 'theme' | 'position'> & {
 		/** Forces a mode. By default it follows the `.dark` class on the root element. */
 		theme?: 'light' | 'dark';
 	};
@@ -11,7 +14,7 @@
 	import { Toaster as Sonner } from 'svelte-sonner';
 	import Icon from '../icon/Icon.svelte';
 
-	let { theme, toastOptions, ...rest }: ToasterProps = $props();
+	let { theme, toastOptions, offset, ...rest }: ToasterProps = $props();
 
 	/** The root element's mode, kept in step with its class (not the OS's preference). */
 	let rootMode = $state<'light' | 'dark'>('light');
@@ -40,8 +43,12 @@
 	</script>
 	```
 -->
+<!-- Above a BottomBar when one is mounted (it sets `--bottom-bar-clear`), so none sits on it. -->
 <Sonner
 	theme={theme ?? rootMode}
+	position={TOAST_POSITION}
+	offset={offset ?? { bottom: 'calc(24px + var(--bottom-bar-clear, 0px))' }}
+	mobileOffset={{ bottom: 'calc(16px + var(--bottom-bar-clear, 0px))' }}
 	style="--normal-bg: var(--popover); --normal-text: var(--popover-foreground); --normal-border: var(--border); --border-radius: var(--radius);"
 	toastOptions={{
 		...toastOptions,

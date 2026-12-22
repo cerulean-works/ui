@@ -56,6 +56,8 @@ describe('BottomBar', () => {
 		const current = links().filter((a) => a.getAttribute('aria-current') === 'page');
 		expect(current.map((a) => a.getAttribute('href'))).toEqual(['/sites']);
 		expect(document.querySelector('[data-testid="status"]')).not.toBeNull();
+		// What floats at the foot (toasts) keeps clear of it.
+		expect(document.documentElement.style.getPropertyValue('--bottom-bar-clear')).toBe('72px');
 	});
 
 	it('sits closed as one 44px row at the foot of the window', async () => {

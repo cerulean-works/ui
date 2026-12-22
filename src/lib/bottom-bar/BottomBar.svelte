@@ -54,6 +54,13 @@
 	const listed = $derived(keymap.places.filter((p) => p.nav !== false && !p.parent));
 	const current = $derived(placeAt(listed, path));
 	const go = goOnPress((href) => keymap.navigate(href));
+
+	// The room the page keeps clear, for what floats at the foot too (toasts sit above the bar).
+	$effect(() => {
+		const root = document.documentElement;
+		root.style.setProperty('--bottom-bar-clear', `${BOTTOM_BAR_CLEAR}px`);
+		return () => root.style.removeProperty('--bottom-bar-clear');
+	});
 </script>
 
 {#snippet places()}
