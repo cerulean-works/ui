@@ -34,4 +34,21 @@ describe('DataTable loading', () => {
 		await expect.poll(() => bodyRows().length).toBe(1);
 		expect(bodyRows()[0].textContent).toContain('sweep-17');
 	});
+
+	it('keeps the rows there through a quick reload, and the header with an empty state', async () => {
+		const rows = [{ id: 'sweep-17' }, { id: 'sweep-18' }];
+		const { rerender } = render(DataTable<{ id: string }>, {
+			...props,
+			rows,
+			loading: undefined,
+			empty: undefined
+		});
+		await rerender({ ...props, rows, loading: 2 });
+		await sleep(200);
+		expect(bodyRows()).toHaveLength(2);
+		expect(bodyRows()[0].textContent).toContain('sweep-17');
+		await rerender({ ...props, rows: [], loading: 2 });
+		const header = document.querySelector<HTMLElement>('[role="table"] > [role="rowgroup"]');
+		expect(header?.hidden).toBe(false);
+	});
 });

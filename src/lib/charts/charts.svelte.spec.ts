@@ -84,3 +84,22 @@ describe('Breakdown', () => {
 		expect(total[2].getBoundingClientRect().right).toBe(amount[2].getBoundingClientRect().right);
 	});
 });
+
+describe('Breakdown of a quota', () => {
+	it('holds what the parts leave in its rest row, so the rows add up to the total', () => {
+		render(Breakdown, {
+			title: 'Storage',
+			parts: [
+				{ label: 'Checkpoints', value: 5 },
+				{ label: 'Other', value: 1 }
+			],
+			total: 8,
+			rest: 'Free'
+		});
+		const texts = [...document.querySelectorAll('tr')].map((tr) =>
+			[...tr.querySelectorAll('td')].map((td) => td.textContent?.trim()).join('|')
+		);
+		expect(texts).toContain('|Free|2|25%');
+		expect(texts.at(-1)).toBe('|Total|8|');
+	});
+});

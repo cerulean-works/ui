@@ -52,7 +52,7 @@
 	aria-label={label ? `${label}: ${described}` : undefined}
 	aria-hidden={label ? undefined : true}
 >
-	{#each shown as part (part.label)}
+	{#each shown as part, i (i)}
 		<div
 			class="h-full min-w-px"
 			style:flex="0 0 calc({part.share * 100}% - 1px)"

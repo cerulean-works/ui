@@ -7,8 +7,13 @@
 		title: string;
 		/** The parts; at most five rows, the smallest folded into Other. */
 		parts: readonly Part[];
-		/** The whole, on the Total row; past the parts' sum the bar's track shows. Default their sum. */
+		/**
+		 * The whole (a quota, a budget), on the Total row; default the parts' sum. Past their sum
+		 * the bar's track shows and a `rest` row holds the difference, so the rows add up.
+		 */
 		total?: number;
+		/** The row for what the parts leave of `total`: `Free`, `Left`. Default `Left`. */
+		rest?: string;
 		/** Said after the total: `GPU h`. Money says its own in `format`. */
 		unit?: string;
 		/** Writes a value: `money`, `bytes`, `duration`. Default `num`. */
@@ -32,6 +37,7 @@
 		title,
 		parts,
 		total,
+		rest = 'Left',
 		unit,
 		format = num,
 		footnote,
@@ -40,7 +46,9 @@
 	}: BreakdownProps = $props();
 
 	const shown = $derived(shownParts(parts, colors, { total }));
-	const whole = $derived(total ?? shown.reduce((sum, p) => sum + p.value, 0));
+	const sum = $derived(shown.reduce((all, p) => all + p.value, 0));
+	const whole = $derived(Math.max(total ?? sum, sum));
+	const left = $derived(whole - sum);
 </script>
 
 <!--
@@ -65,7 +73,7 @@
 	</div>
 	<table class="w-full border-collapse tabular-nums">
 		<tbody>
-			{#each shown as part (part.label)}
+			{#each shown as part, i (i)}
 				<tr class="h-6">
 					<td class="w-3 pr-2">
 						<span class="block size-2 rounded-xs" style:background={part.color}></span>
@@ -77,6 +85,16 @@
 					<td class="w-9 text-right text-muted-foreground">{percent(part.share)}</td>
 				</tr>
 			{/each}
+			{#if left > 0}
+				<tr class="h-6 text-muted-foreground">
+					<td class="w-3 pr-2">
+						<span class="block size-2 rounded-xs border border-faint"></span>
+					</td>
+					<td class="max-w-0 truncate pr-3">{rest}</td>
+					<td class="pr-2 text-right whitespace-nowrap">{format(left)}</td>
+					<td class="w-9 text-right">{percent(left / whole)}</td>
+				</tr>
+			{/if}
 		</tbody>
 		<tfoot>
 			<tr class="h-7 border-t border-divider font-medium">

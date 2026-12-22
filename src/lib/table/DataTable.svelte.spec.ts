@@ -53,6 +53,18 @@ describe('DataTable selection', () => {
 		expect(state().selected).toEqual(['r1', 'r3']);
 	});
 
+	it('checks a row and all rows with Space', async () => {
+		render(DataTableFixture);
+		(box('Select sft-run-2').element() as HTMLElement).focus();
+		await userEvent.keyboard(' ');
+		expect(state().selected).toEqual(['r1']);
+		(box('Select all rows').element() as HTMLElement).focus();
+		await userEvent.keyboard(' ');
+		expect(state().selected.length).toBeGreaterThan(1);
+		await userEvent.keyboard(' ');
+		expect(state().selected).toEqual([]);
+	});
+
 	it('selects a range on a shift-click anywhere on a row', async () => {
 		render(DataTableFixture);
 		await box('Select sft-run-2').click();

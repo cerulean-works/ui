@@ -13,7 +13,8 @@
 		title="Storage"
 		parts={storage}
 		total={8e12}
+		rest="Free"
 		format={bytes}
-		footnote="Of an 8 TB quota"
+		footnote="The team's quota, counted hourly"
 	/>
 </div>

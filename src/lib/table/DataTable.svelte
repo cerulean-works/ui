@@ -101,7 +101,8 @@
 		dense?: boolean;
 		/**
 		 * The rows are on their way: this many placeholder rows in the columns' own tracks, shown
-		 * once the wait has run past 400 ms (nothing before; no empty state meanwhile).
+		 * once the wait has run past 400 ms. Before then the rows there stay (none: no empty
+		 * state); the header always shows.
 		 */
 		loading?: number;
 	};
@@ -152,6 +153,8 @@
 
 	const MIN_WIDTH = 64;
 	const late = new Late(() => !!loading);
+	/** ⇧ held as a row's checkbox is pressed (click or Space): it ticks the run of rows between. */
+	let shiftHeld = false;
 	/** Placeholder widths, varied so the rows read as text, not as a grid of bars. */
 	const SKELETON_WIDTHS = ['w-3/4', 'w-1/2', 'w-2/3', 'w-5/6', 'w-2/5'];
 
@@ -341,16 +344,20 @@
 				'sticky top-0 z-3 h-9 border-b border-divider bg-background text-small text-muted-foreground'
 			]}
 			role="row"
-			hidden={!sorted.length && !!(empty || onclear)}
+			hidden={!loading && !sorted.length && !!(empty || onclear)}
 		>
 			{#if selected}
 				<div class="flex items-center pl-3" role="columnheader">
 					<Checkbox
-						bind:checked={() => allChecked, () => {}}
+						bind:checked={
+							() => allChecked,
+							() => {
+								selected = toggleAll(selected ?? [], keys);
+							}
+						}
 						bind:indeterminate={() => someChecked, () => {}}
 						disabled={!keys.length}
 						aria-label="Select all rows"
-						onclick={() => (selected = toggleAll(selected ?? [], keys))}
 					/>
 				</div>
 			{/if}
@@ -444,7 +451,8 @@
 			onpointerovercapture={describeCut}
 			{@attach cellHints}
 		>
-			{#if loading}
+			<!-- Rows already there stay until the wait runs past 400 ms: a quick load never blanks. -->
+			{#if loading && (late.current || !sorted.length)}
 				{#if late.current}
 					{#each { length: loading }, r (r)}
 						<div
@@ -495,9 +503,10 @@
 						{#if selected}
 							<div class="flex items-center pl-3" role="cell">
 								<Checkbox
-									bind:checked={() => on, () => {}}
+									bind:checked={() => on, () => check(k, shiftHeld)}
 									aria-label="Select {rowLabel(row)}"
-									onclick={(e) => check(k, e.shiftKey)}
+									onpointerdown={(e) => (shiftHeld = e.shiftKey)}
+									onkeydown={(e) => (shiftHeld = e.shiftKey)}
 								/>
 							</div>
 						{/if}
