@@ -58,7 +58,10 @@ export interface PaletteOptions {
 	 * lets the search go wide again.
 	 */
 	scopes?: Record<string, string>;
-	/** What ⌘ K on any row offers after Open and Open in a new tab: `Ask about this`. */
+	/**
+	 * What ⌘ K on any row offers after Open and Open in a new tab: `Ask about this`. Given (or a
+	 * row's own `actions`), ⌘ K on a row lists them; otherwise ⌘ K closes the palette.
+	 */
 	rowActions?: (item: CommandItem) => CommandItem[];
 	/** Opens a place in a new tab (⇧ ↵, Open in a new tab); default `window.open`. */
 	openInNewTab?: (href: string) => void;
@@ -312,8 +315,7 @@ export class PaletteController {
 		if (item?.remove) return { label: item.removeLabel ?? 'Remove', keys: '⌃ X' };
 		if (this.level?.checklist) return { label: 'Done', keys: 'Esc' };
 		if (item?.level && (item.href || item.run)) return { label: 'Look inside', keys: 'Tab' };
-		if (item && !this.level && (item.href || item.actions || this.#options.rowActions))
-			return { label: 'Actions', keys: '⌘ K' };
+		if (item && !this.level && this.#hasActions(item)) return { label: 'Actions', keys: '⌘ K' };
 		return null;
 	});
 
@@ -527,10 +529,11 @@ export class PaletteController {
 			this.#openNew(href);
 			return true;
 		}
-		// ⌘ K on a row: what else it does, as a level (Open, Open in a new tab, its actions).
+		// ⌘ K on a row: what else it does, as a level (Open, Open in a new tab, its actions). Only
+		// where the app offers row actions: elsewhere ⌘ K closes the palette, as it opened it.
 		if (meta && key.toLowerCase() === 'k' && this.visible && !level?.input) {
 			const row = this.activeRow;
-			if (!row) return false;
+			if (!row || !this.#hasActions(row.item)) return false;
 			const actions = this.#actionsOf(row.item);
 			this.enter({ ...row, item: { ...row.item, level: () => actions } });
 			// The cursor starts on Open, not on an action the search's words happen to name.
@@ -600,6 +603,11 @@ export class PaletteController {
 			return true;
 		}
 		return false;
+	}
+
+	/** ⌘ K lists the row's actions: it has some, or the app gives rows theirs. */
+	#hasActions(item: CommandItem): boolean {
+		return !!item.actions || !!this.#options.rowActions;
 	}
 
 	#openNew(href: string) {

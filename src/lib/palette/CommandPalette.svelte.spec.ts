@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { Keymap } from '../keys/keymap.svelte.js';
-import { PaletteController } from './controller.svelte.js';
+import { PaletteController, type PaletteOptions } from './controller.svelte.js';
 import PaletteFixture from './PaletteFixture.spec.svelte';
 import type { CommandItem, Level } from './types.js';
 import '../../routes/layout.css';
@@ -11,7 +11,7 @@ import '../../routes/layout.css';
 let answer: (query: string) => Promise<[string, string][]>;
 
 /** Flock's palette: its places, a project to look inside, its runs, and a run's pages. */
-function flock(options: { idlePerSection?: number } = {}) {
+function flock(options: Partial<PaletteOptions> = {}) {
 	const navigate = vi.fn();
 	const keymap = new Keymap({
 		navigate,
@@ -298,8 +298,8 @@ describe('CommandPalette, keys', () => {
 describe("CommandPalette, Breadcrumbs' bar kept", () => {
 	const meta = /Mac/.test(navigator.platform) ? 'Meta' : 'Control';
 
-	it("opens a row's actions on ⌘ K, staying open", async () => {
-		const { palette } = flock();
+	it("opens a row's actions on ⌘ K where the app gives them, staying open", async () => {
+		const { palette } = flock({ rowActions: () => [] });
 		await show(palette);
 		await userEvent.keyboard('bert');
 		await expect.element(option(/bert/)).toBeVisible();
@@ -320,5 +320,14 @@ describe("CommandPalette, Breadcrumbs' bar kept", () => {
 			.click();
 		await expect.poll(() => palette.sections.find((s) => s.name === before.name)?.more).toBe(0);
 		await expect.element(page.getByRole('combobox')).toHaveFocus();
+	});
+
+	it('closes on ⌘ K where the app gives no row actions', async () => {
+		const { palette } = flock();
+		await show(palette);
+		await userEvent.keyboard(`{${meta}>}k{/${meta}}`);
+		await expect
+			.element(page.getByRole('dialog', { name: 'Command palette' }))
+			.not.toBeInTheDocument();
 	});
 });
