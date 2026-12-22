@@ -45,7 +45,9 @@ describe('a page check fails on its fault and passes the fix', () => {
 		['siblings', 'equal-siblings'],
 		['list', 'list-rows'],
 		['cut', 'cut'],
-		['dead', 'dead-space']
+		['dead', 'dead-space'],
+		['button', 'shared-edges'],
+		['hidden', 'cut']
 	];
 	for (const [fixture, check] of cases) {
 		it(`${fixture}: ${check}`, async () => {
@@ -53,6 +55,10 @@ describe('a page check fails on its fault and passes the fix', () => {
 			expect(await pageChecks(`${fixture}.good.html`)).toEqual([]);
 		});
 	}
+
+	it('passes prose, inline runs, a stat tile, a form, a status dot and a spanning card', async () => {
+		expect(await pageChecks('clean.html')).toEqual([]);
+	});
 
 	it('names the offending element and its numbers', async () => {
 		const [cut] = await pageChecks('cut.bad.html');

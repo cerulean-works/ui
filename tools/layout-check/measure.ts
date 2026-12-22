@@ -59,7 +59,8 @@ export type MeasureOptions = {
 export function measurePage(o: MeasureOptions): PageMeasure {
 	const vw = window.innerWidth;
 	const vh = window.innerHeight;
-	const scope = document.querySelector<HTMLElement>(o.scope) ?? document.body;
+	const scope = document.querySelector<HTMLElement>(o.scope);
+	if (!scope) throw new Error(`layout-check: no element matches the scope "${o.scope}"`);
 
 	function box(r: DOMRect): Box {
 		return { x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height };
@@ -107,13 +108,13 @@ export function measurePage(o: MeasureOptions): PageMeasure {
 	}
 
 	/**
-	 * The page's own scroller: around the scope, or a pane from near the top of the window to
-	 * its bottom. What lies below its fold is scrolled to, not cropped or cut.
+	 * The page's own scroller: one that scrolls and holds the scope, or a scrolling pane from near
+	 * the top of the window to its bottom. What lies below its fold is scrolled to, not cut.
 	 */
 	function pageScroller(p: Element): boolean {
+		if (!/auto|scroll/.test(styleOf(p).overflowY)) return false;
 		const r = p.getBoundingClientRect();
-		const pane = r.top < vh / 4 && r.bottom >= vh - 2 && r.width >= vw / 2;
-		return p.contains(scope) || (pane && /auto|scroll/.test(styleOf(p).overflowY));
+		return p.contains(scope) || (r.top < vh / 4 && r.bottom >= vh - 2 && r.width >= vw / 2);
 	}
 
 	/** Drawn and not cropped away whole by an overflowing ancestor (a stack's other cards). */
@@ -203,14 +204,16 @@ export function measurePage(o: MeasureOptions): PageMeasure {
 		return scope;
 	}
 
-	function textBox(el: HTMLElement): DOMRect {
+	/** The box of a block's text, each line its full line height (the leading is not a gap). */
+	function textBox(el: HTMLElement, nodes: Text[]): DOMRect {
 		const range = document.createRange();
 		let rect: DOMRect | null = null;
-		for (const n of el.childNodes) {
-			if (n.nodeType !== 3 || !n.textContent?.trim()) continue;
+		let line = 0;
+		for (const n of nodes) {
 			range.selectNodeContents(n);
 			const r = range.getBoundingClientRect();
 			if (r.width === 0 && r.height === 0) continue;
+			line ||= range.getClientRects()[0]?.height ?? r.height;
 			rect = rect
 				? new DOMRect(
 						Math.min(rect.left, r.left),
@@ -220,7 +223,11 @@ export function measurePage(o: MeasureOptions): PageMeasure {
 					)
 				: r;
 		}
-		return rect ?? el.getBoundingClientRect();
+		if (!rect) return el.getBoundingClientRect();
+		const s = styleOf(el);
+		const lh = parseFloat(s.lineHeight) || 1.2 * parseFloat(s.fontSize);
+		const pad = Math.max(0, (lh - line) / 2);
+		return new DOMRect(rect.left, rect.top - pad, rect.width, rect.height + 2 * pad);
 	}
 
 	/** The outermost chip or control around `el` inside its frame: its text lines up as one box. */
@@ -233,29 +240,90 @@ export function measurePage(o: MeasureOptions): PageMeasure {
 		return found;
 	}
 
-	// The things content is laid out from: text (or the chip or control around it), media, cards.
-	type Piece = { el: Element; rect: DOMRect; kind: 'content' | 'card'; frame: HTMLElement };
+	// The things content is laid out from: text blocks (or the chip or control around the text),
+	// chips and controls with no text (an input, a status dot), media, cards. A card's own text
+	// is framed by that card.
+	type Piece = {
+		el: Element;
+		rect: DOMRect;
+		kind: 'content' | 'card';
+		frame: HTMLElement;
+		chip: boolean;
+		ragged: boolean;
+		marker: boolean;
+	};
+	const ownFrame = (el: Element) =>
+		cards.has(el as HTMLElement) ? (el as HTMLElement) : frameOf(el);
 	const pieces: Piece[] = [];
 	const seen = new Set<Element>();
+	const blocks = new Map<HTMLElement, Text[]>();
 	for (const el of texts) {
 		const chip = chipOf(el);
 		if (chip) {
 			if (seen.has(chip)) continue;
 			seen.add(chip);
+			const rect = chip.getBoundingClientRect();
 			pieces.push({
 				el: chip,
-				rect: chip.getBoundingClientRect(),
+				rect,
 				kind: 'content',
-				frame: frameOf(chip)
+				frame: frameOf(chip),
+				chip: true,
+				ragged: false,
+				marker: false
 			});
-		} else pieces.push({ el, rect: textBox(el), kind: 'content', frame: frameOf(el) });
+			continue;
+		}
+		// A run inside a paragraph (a link, code, bold) is part of the paragraph's text.
+		let block = el;
+		while (block !== scope && styleOf(block).display === 'inline' && block.parentElement) {
+			block = block.parentElement;
+		}
+		const nodes = [...el.childNodes].filter(
+			(n): n is Text => n.nodeType === 3 && Boolean(n.textContent?.trim())
+		);
+		blocks.set(block, [...(blocks.get(block) ?? []), ...nodes]);
+	}
+	for (const [el, nodes] of blocks) {
+		const rect = textBox(el, nodes);
+		// Left-aligned text that does not fill its box ends where its words run out, not on an edge.
+		const s = styleOf(el);
+		const r = el.getBoundingClientRect();
+		const end = r.right - parseFloat(s.paddingRight) - parseFloat(s.borderRightWidth);
+		const lines = rect.height / (parseFloat(s.lineHeight) || 1.2 * parseFloat(s.fontSize));
+		const ragged = !/right|end/.test(s.textAlign) && (end - rect.right > 1 || lines > 1.5);
+		const frame = ownFrame(el);
+		pieces.push({ el, rect, kind: 'content', frame, chip: false, ragged, marker: false });
+	}
+	for (const el of chips) {
+		if (seen.has(el) || chipOf(el) !== el) continue;
+		let rect = el.getBoundingClientRect();
+		// A rule or hairline a few px thick is decoration, not content.
+		if (rect.width < 4 || rect.height < 4) continue;
+		// A control with no box of its own (a ghost icon button) shows only its icon.
+		const icons = media.filter((m) => el.contains(m)).map((m) => m.getBoundingClientRect());
+		if (!painted(styleOf(el)) && icons.length) {
+			const left = Math.min(...icons.map((r) => r.left));
+			const top = Math.min(...icons.map((r) => r.top));
+			const right = Math.max(...icons.map((r) => r.right));
+			const bottom = Math.max(...icons.map((r) => r.bottom));
+			rect = new DOMRect(left, top, right - left, bottom - top);
+		}
+		// A marker (a status dot) is centred in its slot: it is content beside its text, not an edge.
+		const marker = rect.width < 16 && rect.height < 16;
+		const frame = frameOf(el);
+		pieces.push({ el, rect, kind: 'content', frame, chip: true, ragged: false, marker });
 	}
 	for (const el of media) {
 		if (chipOf(el)) continue;
-		pieces.push({ el, rect: el.getBoundingClientRect(), kind: 'content', frame: frameOf(el) });
+		const rect = el.getBoundingClientRect();
+		const frame = ownFrame(el);
+		pieces.push({ el, rect, kind: 'content', frame, chip: false, ragged: false, marker: false });
 	}
 	for (const el of cards) {
-		pieces.push({ el, rect: el.getBoundingClientRect(), kind: 'card', frame: frameOf(el) });
+		const rect = el.getBoundingClientRect();
+		const frame = frameOf(el);
+		pieces.push({ el, rect, kind: 'card', frame, chip: false, ragged: false, marker: false });
 	}
 
 	function sameLine(a: DOMRect, b: DOMRect): boolean {
@@ -263,19 +331,36 @@ export function measurePage(o: MeasureOptions): PageMeasure {
 		return overlap > 0.5 * Math.min(a.height, b.height);
 	}
 
+	/**
+	 * Centred on purpose: centred text, or a box well under half its container's width sitting
+	 * evenly inside it (an empty state's icon). A box that fills its container is judged by
+	 * the container. A control's own text is centred inside it, which says nothing of the control.
+	 */
 	function centered(p: Piece): boolean {
-		const f = p.frame.getBoundingClientRect();
-		const left = p.rect.left - f.left;
-		const right = f.right - p.rect.right;
-		if (p.kind === 'content' && getComputedStyle(p.el).textAlign === 'center') return true;
-		return left > 24 && Math.abs(left - right) <= 2;
+		const text = p.kind === 'content' && !p.chip && p.el !== p.frame;
+		if (text && styleOf(p.el).textAlign === 'center') return true;
+		let b = p.rect;
+		for (let c = text ? p.el : p.el.parentElement; c; c = c.parentElement) {
+			const s = styleOf(c);
+			const r = c.getBoundingClientRect();
+			const inLeft = r.left + parseFloat(s.borderLeftWidth) + parseFloat(s.paddingLeft);
+			const inRight = r.right - parseFloat(s.borderRightWidth) - parseFloat(s.paddingRight);
+			const left = b.left - inLeft;
+			const right = inRight - b.right;
+			if (left > 1 || right > 1) {
+				return Math.abs(left - right) <= 2 && b.width < 0.5 * (inRight - inLeft);
+			}
+			if (c === p.frame) return false;
+			b = r;
+		}
+		return false;
 	}
 
 	// A piece starts a line when nothing in its frame sits to its left on that line, and ends one
 	// on the right when nothing follows it and it reaches near the frame's right edge.
 	const edges: Edge[] = [];
 	for (const p of pieces) {
-		if (centered(p)) continue;
+		if (p.marker || centered(p)) continue;
 		const mates = pieces.filter((q) => q !== p && q.frame === p.frame);
 		const line = mates.filter((q) => sameLine(p.rect, q.rect));
 		const f = p.frame.getBoundingClientRect();
@@ -285,7 +370,7 @@ export function measurePage(o: MeasureOptions): PageMeasure {
 			edges.push({ ...base, side: 'left', offset: p.rect.left - f.left });
 		}
 		const last = !line.some((q) => q.rect.left >= p.rect.right - 1);
-		if (last && f.right - p.rect.right <= o.rightReach) {
+		if (last && !p.ragged && f.right - p.rect.right <= o.rightReach) {
 			edges.push({ ...base, side: 'right', offset: f.right - p.rect.right });
 		}
 	}
@@ -311,26 +396,32 @@ export function measurePage(o: MeasureOptions): PageMeasure {
 		const s = getComputedStyle(el);
 		const flexRow = s.display.includes('flex') && s.flexDirection.startsWith('row');
 		if (!flexRow && !s.display.includes('grid')) continue;
+		// A row that does not wrap is one row whatever its children's tops.
+		const oneRow = flexRow && s.flexWrap === 'nowrap';
 		const sorted = [...el.children]
 			.filter(shown)
-			.map((c) => ({ el: c, rect: cardsBox(c) }))
-			.filter((k): k is { el: Element; rect: DOMRect } => k.rect !== null)
+			.map((c) => {
+				const g = styleOf(c);
+				const span = /span\s*([2-9]|\d\d)/.test(`${g.gridRowStart} ${g.gridRowEnd}`);
+				const spans = span || parseInt(g.gridRowEnd) - parseInt(g.gridRowStart) >= 2;
+				return { el: c, rect: cardsBox(c), spans };
+			})
+			.filter((k): k is { el: Element; rect: DOMRect; spans: boolean } => k.rect !== null)
 			.sort((a, b) => a.rect.top - b.rect.top);
+		// A row is the cards that start with its first, or share a line with one that spans no rows.
 		const groups: (typeof sorted)[] = [];
 		for (const k of sorted) {
 			const g = groups.at(-1);
-			const lead = g?.[0].rect;
-			if (g && lead && (k.rect.top - lead.top <= o.rowSnap || sameLine(lead, k.rect))) g.push(k);
+			const ref = g?.find((m) => !m.spans);
+			const near = g && k.rect.top - g[0].rect.top <= o.rowSnap;
+			const line = ref && !k.spans && sameLine(ref.rect, k.rect);
+			if (g && (oneRow || near || line)) g.push(k);
 			else groups.push([k]);
 		}
 		for (const g of groups.filter((g) => g.length > 1)) {
 			rows.push({
 				parent: item(el),
-				cards: g.map((k) => ({
-					selector: selectorOf(k.el),
-					box: box(k.rect),
-					spans: /span\s*([2-9]|\d\d)/.test(getComputedStyle(k.el).gridRowEnd)
-				}))
+				cards: g.map((k) => ({ selector: selectorOf(k.el), box: box(k.rect), spans: k.spans }))
 			});
 		}
 	}
@@ -338,6 +429,8 @@ export function measurePage(o: MeasureOptions): PageMeasure {
 	// Lists: semantic ones, and runs of three or more look-alike children stacked in a column.
 	const lists: ListRows[] = [];
 	const rowEls = new Set<Element>();
+	// Prose (paragraphs, headings) stacks too, but its blocks differ in length by nature.
+	const PROSE = new Set(['P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE', 'PRE', 'LABEL']);
 	const ROW_OF: Record<string, string> = {
 		UL: ':scope > li',
 		OL: ':scope > li',
@@ -353,7 +446,9 @@ export function measurePage(o: MeasureOptions): PageMeasure {
 		if (!rowSel) {
 			const children = [...el.children].filter(shown);
 			const look = (c: Element) => `${c.tagName}|${c.className}`;
-			const alike = children.every((c) => look(c) === look(children[0]));
+			const alike = children.every(
+				(c) => look(c) === look(children[0]) && !PROSE.has(c.tagName) && c.children.length > 0
+			);
 			const stacked = children.every((c, i) => {
 				const r = c.getBoundingClientRect();
 				const prev = i ? children[i - 1].getBoundingClientRect() : null;
@@ -427,7 +522,7 @@ export function measurePage(o: MeasureOptions): PageMeasure {
 		if (inner.width <= 0 || inner.height <= 0) continue;
 		const leaves: DOMRect[] = [];
 		for (const p of pieces) {
-			if (p.el === el || !el.contains(p.el)) continue;
+			if ((p.kind === 'card' && p.el === el) || !el.contains(p.el)) continue;
 			if (p.kind === 'card' && p.frame !== el) continue;
 			if (p.kind === 'content' && p.frame !== el && cards.has(p.frame)) continue;
 			// Content in a list row fills the row: the gaps between a list's lines are not empty.
@@ -511,6 +606,9 @@ export function measurePage(o: MeasureOptions): PageMeasure {
 		[...document.querySelectorAll(o.header)].find(shown) ??
 		null;
 	let column: Element | null = o.content ? document.querySelector(o.content) : null;
+	if (o.content && !column) {
+		throw new Error(`layout-check: no element matches the content "${o.content}"`);
+	}
 	if (!o.content) {
 		for (const p of pieces) {
 			if (headerEl?.contains(p.el)) continue;
@@ -521,6 +619,9 @@ export function measurePage(o: MeasureOptions): PageMeasure {
 		for (let a = column; a && a !== scope; a = a.parentElement) {
 			if (cards.has(a as HTMLElement)) column = a;
 		}
+		// One piece alone (an empty state's line) is no column: the scope is.
+		const held = pieces.filter((p) => column?.contains(p.el) && !headerEl?.contains(p.el));
+		if (held.length < 2) column = scope;
 	}
 	let content: Item | null = null;
 	if (column) {

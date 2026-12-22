@@ -146,6 +146,7 @@ for (const vp of VIEWPORTS) {
 	for (const spec of app.pages) {
 		const { page, measure } = await open(browser, app, spec, vp);
 		const twin = original?.pages.find((p) => p.name === spec.name);
+		if (original && !twin) throw new Error(`--before has no page named "${spec.name}"`);
 		let before: PageMeasure | null = null;
 		if (original && twin) {
 			const opened = await open(browser, original, twin, vp);
