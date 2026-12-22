@@ -122,6 +122,16 @@ describe('BottomBar', () => {
 		await vi.waitFor(() => expect(document.activeElement).toBe(button));
 	});
 
+	it('opened from its own field, keeps focus there when Escape closes it', async () => {
+		const { palette } = await mount();
+		field().focus();
+		await vi.waitFor(() => expect(palette.open).toBe(true));
+		await userEvent.keyboard('{Escape}');
+		expect(palette.open).toBe(false);
+		await new Promise((r) => setTimeout(r, MOTION.base + 40));
+		expect(document.activeElement).toBe(field());
+	});
+
 	it('opens on a click in the field and closes on a press outside', async () => {
 		const { palette } = await mount();
 		await userEvent.click(field());
