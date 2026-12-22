@@ -32,7 +32,7 @@
 </script>
 
 {#snippet gpuHours(id: string)}
-	<Breakdown title="GPU hours, {id}" parts={byId[id].gpu} unit="GPU h" format={num} />
+	<Breakdown title="GPU hours by stage, {id}" parts={byId[id].gpu} format={num} />
 {/snippet}
 
 <table class="w-full max-w-md text-body tabular-nums">

@@ -2,13 +2,13 @@
 	import { Breakdown, card, money } from '@cerulean-works/ui';
 
 	const costs = [
-		{ label: 'GPU hours', value: 312.4 },
-		{ label: 'Storage', value: 61.9 },
-		{ label: 'Egress', value: 22.75 },
-		{ label: 'Checkpoints', value: 9.8 },
-		{ label: 'Logs', value: 3.1 },
-		{ label: 'Snapshots', value: 2.05 }
+		{ label: 'GPU hours', value: 312 },
+		{ label: 'Storage', value: 62 },
+		{ label: 'Egress', value: 23 },
+		{ label: 'Checkpoints, logs and snapshots', value: 15, other: true }
 	];
+	// One precision on the card: whole dollars, so the rows add up to the total as read.
+	const dollars = (n: number) => money(n, 'USD', { cents: false });
 	const budget = 500;
 	const total = costs.reduce((sum, c) => sum + c.value, 0);
 </script>
@@ -19,7 +19,7 @@
 		parts={costs}
 		total={budget}
 		rest="Budget left"
-		format={money}
+		format={dollars}
 		footnote="Billed hourly"
 	/>
 {/snippet}

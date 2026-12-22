@@ -150,14 +150,14 @@ describe('cards', () => {
 		expect(shown.owner).toBe(b);
 	});
 
-	it('opens beside the cell, so the cells below stay in view', async () => {
+	it('opens past the row, so no cell of the table is covered', async () => {
 		render(Fixture);
 		const a = page.getByTestId('a').element() as HTMLElement;
 		await userEvent.hover(a);
 		await expect.poll(() => layer()?.textContent).toContain('Row a');
 		await expect
 			.poll(() => layer()!.getBoundingClientRect().left)
-			.toBeGreaterThanOrEqual(a.getBoundingClientRect().right);
+			.toBeGreaterThanOrEqual(a.closest('tr')!.getBoundingClientRect().right);
 	});
 
 	it('shows a focused cell its card', async () => {

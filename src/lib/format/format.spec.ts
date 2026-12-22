@@ -65,6 +65,12 @@ describe('amount', () => {
 });
 
 describe('money', () => {
+	it('holds one precision when asked', () => {
+		expect(money(61.9, 'USD', { cents: false })).toBe('$62');
+		expect(money(312.4, 'USD', { cents: true })).toBe('$312.40');
+		expect(money(2_500_000, 'USD', { cents: true })).toBe('$2.5M');
+	});
+
 	it('keeps a currency with no minor unit whole', () => {
 		expect(money(41, 'JPY')).toBe('¥41');
 	});

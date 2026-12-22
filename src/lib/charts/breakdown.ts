@@ -61,3 +61,28 @@ export function shownParts(
 	}
 	return shown;
 }
+
+/**
+ * Whole percentages of `shares` (0 to 1) that add up as the shares do: largest remainder, so
+ * parts of a whole read 100%, never 101%. A share above 0 that rounds to nothing reads `<1%`,
+ * and nearly all beside one reads `>99%`.
+ */
+export function sharePercents(shares: readonly number[]): string[] {
+	const exact = shares.map((s) => (Number.isFinite(s) && s > 0 ? s * 100 : 0));
+	const floors = exact.map(Math.floor);
+	let spare = Math.round(exact.reduce((a, b) => a + b, 0)) - floors.reduce((a, b) => a + b, 0);
+	const order = exact
+		.map((e, i) => i)
+		.sort((a, b) => exact[b] - floors[b] - (exact[a] - floors[a]));
+	for (const i of order) {
+		if (spare <= 0) break;
+		floors[i] += 1;
+		spare -= 1;
+	}
+	const others = (i: number) => exact.some((e, j) => j !== i && e > 0);
+	return floors.map((f, i) => {
+		if (f === 0 && exact[i] > 0) return '<1%';
+		// Nearly all, beside a sliver: never the whole.
+		return f >= 100 && others(i) ? '>99%' : `${f}%`;
+	});
+}

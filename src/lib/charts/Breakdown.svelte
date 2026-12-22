@@ -27,9 +27,9 @@
 </script>
 
 <script lang="ts">
-	import { num, percent } from '../format/format.js';
+	import { num } from '../format/format.js';
 	import { cn } from '../utils/index.js';
-	import { partsSum, shownParts } from './breakdown.js';
+	import { partsSum, sharePercents, shownParts } from './breakdown.js';
 	import { seriesColors } from './series.js';
 	import StackBar from './StackBar.svelte';
 
@@ -54,6 +54,10 @@
 	const whole = $derived(Math.max(total ?? sum, sum));
 	// A rounding crumb between the parts and a total that is their sum is no part.
 	const left = $derived(whole - sum > whole * 1e-9 ? whole - sum : 0);
+	// Rounded together, the rest row's with them: the shares read as they add up.
+	const percents = $derived(
+		sharePercents([...shown.map((p) => p.share), ...(left > 0 ? [left / whole] : [])])
+	);
 </script>
 
 <!--
@@ -87,7 +91,7 @@
 						{part.label}
 					</td>
 					<td class="pr-2 text-right whitespace-nowrap">{format(part.value)}</td>
-					<td class="w-9 text-right text-muted-foreground">{percent(part.share)}</td>
+					<td class="w-9 text-right text-muted-foreground">{percents[i]}</td>
 				</tr>
 			{/each}
 			{#if left > 0}
@@ -97,7 +101,7 @@
 					</td>
 					<td class="max-w-0 truncate pr-3">{rest}</td>
 					<td class="pr-2 text-right whitespace-nowrap">{format(left)}</td>
-					<td class="w-9 text-right">{percent(left / whole)}</td>
+					<td class="w-9 text-right">{percents[shown.length]}</td>
 				</tr>
 			{/if}
 		</tbody>

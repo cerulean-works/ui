@@ -15,8 +15,8 @@
 	const EDGE = 8;
 
 	// Under the element, its left edges in line; above it when there is no room below (near the
-	// window's foot), and pulled in from the right edge. `side`: right of it, top edges in line
-	// (left of it without room), pulled up from the foot. Placed in the frame it is drawn in.
+	// window's foot), and pulled in from the right edge. `side`: past its table row's end (or
+	// right of it, or left without room), top edges in line, pulled up from the foot. Placed in the frame it is drawn in.
 	$effect(() => {
 		const owner = shown.owner;
 		if (!owner || shown.pinned || !box) return;
@@ -28,11 +28,16 @@
 		const within = (value: number, size: number, room: number) =>
 			Math.max(EDGE, Math.min(value, room - EDGE - size));
 		if (shown.side) {
-			const right = at.right + GAP + width <= innerWidth - EDGE;
-			place = {
-				left: right ? at.right + GAP : Math.max(EDGE, at.left - GAP - width),
-				top: within(at.top - 4, height, innerHeight)
-			};
+			// Past the row's end when it fits, so no column of the table is covered; else beside
+			// the cell, else left of it.
+			const row = owner.closest('tr')?.getBoundingClientRect().right ?? at.right;
+			const fits = (x: number) => x + GAP + width <= innerWidth - EDGE;
+			const left = fits(row)
+				? row + GAP
+				: fits(at.right)
+					? at.right + GAP
+					: Math.max(EDGE, at.left - GAP - width);
+			place = { left, top: within(at.top - 4, height, innerHeight) };
 			return;
 		}
 		const below = at.bottom + GAP + height <= innerHeight - EDGE;

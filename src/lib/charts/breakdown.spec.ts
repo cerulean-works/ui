@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { OTHER, partsSum, shownParts } from './breakdown.js';
+import { OTHER, partsSum, sharePercents, shownParts } from './breakdown.js';
 import { SERIES_OTHER, seriesColors } from './series.js';
 
 const part = (label: string, value: number) => ({ label, value });
@@ -82,5 +82,22 @@ describe('partsSum', () => {
 
 	it('is 0 of nothing', () => {
 		expect(partsSum([])).toBe(0);
+	});
+});
+
+describe('sharePercents', () => {
+	it('adds up to 100% for the parts of a whole, never 101%', () => {
+		// 52.5 + 23.75 + 2.6 + 21.15: each rounded alone reads 53 + 24 + 3 + 21 = 101.
+		expect(sharePercents([0.525, 0.2375, 0.026, 0.2115])).toEqual(['52%', '24%', '3%', '21%']);
+	});
+
+	it('keeps a part short of the whole short of it', () => {
+		expect(sharePercents([0.3, 0.2])).toEqual(['30%', '20%']);
+	});
+
+	it('marks slivers and nearly all', () => {
+		expect(sharePercents([0.996, 0.004])).toEqual(['>99%', '<1%']);
+		expect(sharePercents([1])).toEqual(['100%']);
+		expect(sharePercents([0, NaN])).toEqual(['0%', '0%']);
 	});
 });

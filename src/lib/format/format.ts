@@ -84,14 +84,20 @@ export function amount(n: number): string {
 /**
  * Money in a currency (an ISO 4217 code, default `USD`): its minor unit under 100 (`$41.20`,
  * `¥41`), whole
- * above (`$412`), compact from a million (`$1.2M`). `NTD` is read as `TWD`.
+ * above (`$412`), compact from a million (`$1.2M`). `NTD` is read as `TWD`. `cents` holds one
+ * precision for figures shown together (a card's rows): `false` whole, `true` the minor unit.
  */
-export function money(n: number | null | undefined, currency = 'USD'): string {
+export function money(
+	n: number | null | undefined,
+	currency = 'USD',
+	options: { cents?: boolean } = {}
+): string {
 	if (!there(n)) return MISSING;
 	const asked = (currency || 'USD').toUpperCase();
 	const code = asked === 'NTD' ? 'TWD' : asked;
 	const size = Math.abs(n);
-	const style = size >= 1_000_000 ? 'compact' : size < 100 ? 'cents' : 'whole';
+	const cents = options.cents ?? size < 100;
+	const style = size >= 1_000_000 ? 'compact' : cents ? 'cents' : 'whole';
 	const key = `${code}:${style}`;
 	let format = moneyFormats.get(key);
 	if (!format) {
