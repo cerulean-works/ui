@@ -94,6 +94,10 @@ function announce(row: HTMLElement) {
 	region.textContent = name.replace(/\s+/g, ' ').trim().slice(0, 120);
 }
 
+/** Controls that move with the arrows themselves: a list leaves the arrows to them. */
+const USES_ARROWS =
+	'input, textarea, select, [contenteditable="true"], [role="tablist"], [role="toolbar"], [role="menu"], [role="menubar"], [role="radiogroup"], [role="listbox"], [role="grid"], [role="tree"], [role="slider"], [role="spinbutton"], [role="combobox"]';
+
 /** Every list with keys on the page: one answers a key at a time. */
 const lists = new Set<HTMLElement>();
 
@@ -191,7 +195,11 @@ export function listKeys(options: ListKeysOptions = {}): Attachment<HTMLElement>
 			const ours = !focus || focus === document.body || node.contains(focus);
 			const key = e.key === 'j' ? 'ArrowDown' : e.key === 'k' ? 'ArrowUp' : e.key;
 			const letter = key !== e.key;
-			if (!ours && !letter && e.key !== 'x') return;
+			// Up, Down, Home and End are the list's too from a control that has no use for them
+			// (a toolbar's plain button), not from one that moves with them (tabs, a menu, a field).
+			const moving = ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(key);
+			const free = moving && !!focus && !focus.closest(USES_ARROWS);
+			if (!ours && !letter && !free && e.key !== 'x') return;
 			const move = (to: HTMLElement) => {
 				e.preventDefault();
 				const from = cursor;

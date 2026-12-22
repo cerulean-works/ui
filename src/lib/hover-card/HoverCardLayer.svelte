@@ -21,6 +21,7 @@
 		const owner = shown.owner;
 		if (!owner || shown.pinned || !box) return;
 		void shown.arg;
+		void moved;
 		const at = owner.getBoundingClientRect();
 		const width = box.offsetWidth;
 		const height = box.offsetHeight;
@@ -98,13 +99,20 @@
 			if (owner) tick().then(() => refocus(owner));
 		}
 	};
-	/** A scroll that moves the card's element closes it; one elsewhere (a list turning on its
-	 * own beside it) leaves it open. */
+	/** Bumped by a scroll that moves the card's element: the card follows it. */
+	let moved = $state(0);
+
+	/** A scroll that moves the card's element: the card follows while the element shows (focus
+	 * scrolled it into view), and closes once it leaves the window. One elsewhere (a list turning
+	 * on its own beside it) changes nothing. */
 	function onscroll(event: Event) {
 		const owner = shown.owner;
 		if (!owner || shown.pinned) return;
 		const target = event.target;
-		if (target === document || (target instanceof Node && target.contains(owner))) closeCard();
+		if (target !== document && !(target instanceof Node && target.contains(owner))) return;
+		const at = owner.getBoundingClientRect();
+		if (at.bottom < 0 || at.top > innerHeight || at.right < 0 || at.left > innerWidth) closeCard();
+		else moved++;
 	}
 </script>
 

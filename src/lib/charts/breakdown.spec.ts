@@ -55,4 +55,20 @@ describe('shownParts', () => {
 		expect(shown.find((p) => p.label === 'storage')?.color).toBe('var(--series-2)');
 		expect(shown.find((p) => p.label === 'x')?.color).toBe('red');
 	});
+
+	it('keeps a part the source marked other last and grey, joined to the fold', () => {
+		const shown = shownParts(
+			[
+				{ label: 'Rest', value: 90, other: true },
+				{ label: 'a', value: 10 },
+				{ label: 'b', value: 5 }
+			],
+			seriesColors()
+		);
+		expect(shown.map((p) => [p.label, p.value, p.other ?? false])).toEqual([
+			['a', 10, false],
+			['b', 5, false],
+			['Other', 90, true]
+		]);
+	});
 });

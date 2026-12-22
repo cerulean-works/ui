@@ -218,6 +218,26 @@ describe('listKeys', () => {
 		if (typeof stop === 'function') stop();
 	});
 
+	it('takes Up and Down from a plain button, not from a control that moves with them', () => {
+		const ul = list(2);
+		const stop = listKeys()(ul);
+		const button = document.createElement('button');
+		const tabs = document.createElement('div');
+		tabs.setAttribute('role', 'tablist');
+		const tab = document.createElement('button');
+		tabs.append(tab);
+		document.body.append(button, tabs);
+		button.focus();
+		press('ArrowDown', button);
+		expect(cursor(ul)).toBe(0);
+		tab.focus();
+		press('ArrowDown', tab);
+		expect(cursor(ul)).toBe(0);
+		button.remove();
+		tabs.remove();
+		if (typeof stop === 'function') stop();
+	});
+
 	it('hands the cursor to the row in its place when its row is taken away', async () => {
 		const ul = list(3);
 		const stop = listKeys()(ul);
@@ -284,7 +304,7 @@ describe('listKeys', () => {
 		if (typeof stop === 'function') stop();
 	});
 
-	it('leaves Enter and the arrows to a control focused outside the list', () => {
+	it('leaves Enter to a control focused outside the list, Down moving the cursor on', () => {
 		const ul = list(2);
 		const stop = listKeys()(ul);
 		const open = vi.fn((e: Event) => e.preventDefault());
@@ -294,9 +314,11 @@ describe('listKeys', () => {
 		press('j');
 		button.focus();
 		expect(press('Enter', button)).toBe(true);
-		expect(press('ArrowDown', button)).toBe(true);
 		expect(open).not.toHaveBeenCalled();
-		expect(cursor(ul)).toBe(0);
+		// A plain button has no use for Down: it moves the list's cursor.
+		press('ArrowDown', button);
+		expect(cursor(ul)).toBe(1);
+		press('ArrowUp', button);
 		// A row's own control is the list's.
 		ul.querySelector<HTMLElement>('[role="checkbox"]')!.focus();
 		press('Enter', document.activeElement!);

@@ -90,14 +90,18 @@ describe('card', () => {
 		await expect.poll(() => document.activeElement?.textContent).toBe('Pause');
 	});
 
-	it('closes on a scroll that moves its element, not on one elsewhere', async () => {
+	it('follows a scroll that moves its element, closing once it leaves the window', async () => {
 		render(Fixture);
-		await userEvent.hover(page.getByTestId('mark').element());
+		const mark = page.getByTestId('mark').element() as HTMLElement;
+		await userEvent.hover(mark);
 		await expect.poll(() => shown.owner).not.toBeNull();
 		const elsewhere = document.createElement('div');
 		document.body.append(elsewhere);
 		elsewhere.dispatchEvent(new Event('scroll'));
-		expect(shown.owner).not.toBeNull();
+		document.dispatchEvent(new Event('scroll'));
+		expect(shown.owner).toBe(mark);
+		mark.style.position = 'relative';
+		mark.style.top = '-2000px';
 		document.dispatchEvent(new Event('scroll'));
 		expect(shown.owner).toBeNull();
 		elsewhere.remove();
