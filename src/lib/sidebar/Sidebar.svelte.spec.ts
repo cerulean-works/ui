@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { Keymap, type Place } from '../keys/keymap.svelte.js';
 import SidebarFixture from './SidebarFixture.spec.svelte';
@@ -172,5 +172,24 @@ describe('Sidebar', () => {
 		expect([sidebar.open, sidebar.width]).toEqual([false, 300]);
 		const odd = new SidebarState({ key: 'test', kept: '{"open":false}' });
 		expect([odd.open, odd.width]).toEqual([true, SIDEBAR_WIDTH.default]);
+	});
+	it('moves focus over the places with the arrows, Home and End', async () => {
+		await mount();
+		rows()[0].focus();
+		await userEvent.keyboard('{ArrowDown}');
+		expect(document.activeElement).toBe(rows()[1]);
+		await userEvent.keyboard('{End}');
+		expect(document.activeElement).toBe(rows().at(-1));
+		await userEvent.keyboard('{Home}');
+		expect(document.activeElement).toBe(rows()[0]);
+	});
+
+	it('gives focus to the page header toggle when it hides from inside', async () => {
+		await mount();
+		page.getByRole('button', { name: 'Hide sidebar' }).element().focus();
+		await userEvent.keyboard('{Enter}');
+		await expect
+			.poll(() => document.activeElement?.getAttribute('aria-label'))
+			.toBe('Show sidebar');
 	});
 });

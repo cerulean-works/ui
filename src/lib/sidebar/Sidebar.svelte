@@ -16,7 +16,7 @@
 </script>
 
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
 	import { hint } from '../hint/hint.svelte.js';
 	import Icon from '../icon/Icon.svelte';
@@ -53,6 +53,35 @@
 			]
 		})
 	);
+
+	let aside = $state<HTMLElement | null>(null);
+
+	// Focus inside a sidebar about to hide (beside the page, `[` or its toggle) goes to the toggle
+	// left showing, the page header's, never to the page's body. The drawer gives focus back itself.
+	$effect.pre(() => {
+		const shown = sidebar.shown;
+		untrack(() => {
+			if (shown || sidebar.drawer || !aside?.contains(document.activeElement)) return;
+			tick().then(() => document.querySelector<HTMLElement>('[data-sidebar-toggle]')?.focus());
+		});
+	});
+
+	/** Up and Down (and Home, End) move focus over the places, as in any list. */
+	function moveFocus(e: KeyboardEvent) {
+		const keys = ['ArrowDown', 'ArrowUp', 'Home', 'End'];
+		if (!keys.includes(e.key) || e.altKey || e.metaKey || e.ctrlKey) return;
+		const links = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('a[href]')];
+		const at = links.indexOf(document.activeElement as HTMLElement);
+		if (at < 0) return;
+		e.preventDefault();
+		const to =
+			e.key === 'Home'
+				? 0
+				: e.key === 'End'
+					? links.length - 1
+					: Math.max(0, Math.min(links.length - 1, at + (e.key === 'ArrowDown' ? 1 : -1)));
+		links[to].focus();
+	}
 
 	onMount(() => {
 		const narrow = matchMedia(`(max-width: ${DRAWER_BELOW - 1}px)`);
@@ -177,11 +206,13 @@
 		role={sidebar.drawer ? 'dialog' : undefined}
 		aria-modal={sidebar.drawer || undefined}
 		{@attach sidebar.drawer && modal}
+		bind:this={aside}
 	>
 		{#if header}<div class="flex h-11 flex-none items-center gap-1 px-2">
 				{@render header()}
 			</div>{/if}
-		<nav class="min-h-0 flex-1 overflow-y-auto px-2 py-1" aria-label={label}>
+		<!-- svelte-ignore a11y_no_noninteractive_element_interactions -- arrows between its links -->
+		<nav class="min-h-0 flex-1 overflow-y-auto px-2 py-1" aria-label={label} onkeydown={moveFocus}>
 			<ul class="grid gap-px">
 				{#each top as p (p.id)}
 					<li>

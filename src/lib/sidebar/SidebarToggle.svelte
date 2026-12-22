@@ -16,6 +16,7 @@
 	size="icon-bar"
 	icon="panel-left"
 	aria-label={name}
+	data-sidebar-toggle
 	onclick={() => sidebar.toggle()}
 	{@attach hint(`${name}  [`)}
 />
