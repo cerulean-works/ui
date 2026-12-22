@@ -40,7 +40,7 @@
 				detail: `${(i + 2) * 113} passes`,
 				icon: 'globe',
 				href: at(`sites/${name}`),
-				// Tab looks inside a site: its passes, read live.
+				// Tab looks inside a site: its passes.
 				level: () => ({
 					id: `passes-${name}`,
 					label: name,

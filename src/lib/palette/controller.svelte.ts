@@ -468,11 +468,12 @@ export class PaletteController {
 		this.#active = null;
 		next.opened?.();
 		// Found by one of its rows' names ("logs" finds the run): the cursor starts on that row.
-		if (typed && next.items && !next.checklist) this.#active = bestKey(typed, next.items(''));
 		// Otherwise on the value it holds now (a theme's current choice), as a picker opens.
-		else if (next.items && !next.checklist) {
-			const now = next.items('').find((item) => item.checked);
-			if (now) this.#active = `${now.group}/${now.id}`;
+		if (next.items && !next.checklist) {
+			const items = next.items('');
+			const now = items.find((item) => item.checked);
+			this.#active =
+				(typed ? bestKey(typed, items) : null) ?? (now ? `${now.group}/${now.id}` : null);
 		}
 		this.#syncLevel();
 		this.#rest();

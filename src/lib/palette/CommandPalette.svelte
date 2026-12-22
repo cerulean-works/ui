@@ -94,9 +94,9 @@
 		// Effects run once the DOM is updated: the rows are laid out, so this is their height now.
 		// The content is measured, not the list, so the list's own height (still the last) is where
 		// an ease starts.
-		const measured = untrack(() => content)?.offsetHeight ?? 0;
-		if (!measured) return;
-		held = measured + LIST_PADDING;
+		const measured = untrack(() => content);
+		// No rows yet (a level loading, its sketch not shown): its padding alone, never the cap.
+		if (measured) held = measured.offsetHeight + LIST_PADDING;
 	});
 	/** The list was scrolled since the last search: the next one starts it at the top. */
 	let scrolled = false;
@@ -291,8 +291,8 @@
 {#snippet list()}
 	<!-- The list is as tall as its rows, up to its cap, and eases to each new height as typing
 		narrows it (Harry, 2026-12-22); the rows themselves paint in the key's frame. The bar's height
-		is set in the script above: its rows', taken at once on opening, eased to on a level or a
-		later answer, held while typing (no match included). An input level draws no list. -->
+		is set in the script above: its rows', taken at once on opening and eased to on typing, a
+		level or a later answer. An input level draws no list. -->
 	<div
 		bind:this={scroller}
 		onscroll={() => (scrolled = true)}
@@ -328,7 +328,7 @@
 					style:--slide="{palette.direction * 8}px"
 				>
 					{#if sketching}
-						<!-- Until it shows, it takes no room: the list shrinks to its footer, then grows once. -->
+						<!-- Until it shows it takes no room, so the list is its padding alone, then eases to it. -->
 						<div aria-hidden="true" class={[!sketchShown && 'hidden']}>
 							<div class="px-2 pt-2 pb-1">
 								<span class="block h-2 w-12 rounded-full bg-muted"></span>

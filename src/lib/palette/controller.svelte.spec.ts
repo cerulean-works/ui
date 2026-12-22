@@ -578,6 +578,11 @@ describe('rows', () => {
 		palette.show();
 		expect(palette.enter()).toBe(true);
 		expect(palette.activeRow?.item.label).toBe('System');
+		// Found by its own name, not one of its rows': still on the current value.
+		palette.up();
+		palette.query = 'theme';
+		expect(palette.enter()).toBe(true);
+		expect(palette.activeRow?.item.label).toBe('System');
 	});
 
 	it('brings the cursor back to a Top hit row in its own group after its level', () => {

@@ -257,6 +257,13 @@ describe('BottomBar', () => {
 			for (const h of heights.filter(Boolean)) expect(Math.abs(h - open)).toBeLessThanOrEqual(1);
 		});
 
+		it('opened straight into a loading level, shows its padding, never the cap', async () => {
+			const { palette } = await mount();
+			palette.show({ id: 'slow', label: 'Slow', load: () => new Promise(() => {}) });
+			const heights = (await frames(10)).filter(Boolean);
+			expect(Math.max(...heights)).toBeLessThan(60);
+		});
+
 		it('takes the height of an answer that comes later, rows or none, with nothing typed', async () => {
 			const { palette } = await mount();
 			palette.show(level(3));
