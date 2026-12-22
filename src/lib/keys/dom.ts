@@ -98,6 +98,9 @@ function announce(row: HTMLElement) {
 const USES_ARROWS =
 	'input, textarea, select, [contenteditable="true"], [role="tablist"], [role="toolbar"], [role="menu"], [role="menubar"], [role="radiogroup"], [role="listbox"], [role="grid"], [role="tree"], [role="slider"], [role="spinbutton"], [role="combobox"]';
 
+/** Layers a row opens (its menu, a dialog): focus in them is still the row's. */
+const LAYERS = '[role="menu"], [role="dialog"], [role="alertdialog"], [role="listbox"]';
+
 /** A focused region that scrolls (a pane, a log): its arrows scroll it. */
 const scrolls = (el: Element) =>
 	el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY);
@@ -282,8 +285,9 @@ export function listKeys(options: ListKeysOptions = {}): Attachment<HTMLElement>
 		// Focus gone on elsewhere: a row removed later (a poll) is no reason for a cursor. Focus
 		// dropped to nothing (its row taken away under it) keeps the row in mind.
 		const onfocusout = (e: FocusEvent) => {
-			const to = e.relatedTarget as Node | null;
-			if (to && !node.contains(to)) focusedRow = null;
+			const to = e.relatedTarget as Element | null;
+			// Into a layer the row opened (its ⋯ menu, a dialog): still the row's.
+			if (to && !node.contains(to) && !to.closest(LAYERS)) focusedRow = null;
 		};
 		const gone = new MutationObserver(() => {
 			const list = rows();

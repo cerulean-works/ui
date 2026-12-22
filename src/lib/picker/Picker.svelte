@@ -263,7 +263,7 @@
 	/**
 	 * Escape clears the filter first, then leaves a level; on an empty one at the top it closes,
 	 * as usual. Backspace on an empty filter, or ← at its start, leaves a level; Tab and → (at
-	 * the end) open one. Space on an empty filter ticks the row in a multiple picker.
+	 * the end) open one. Space on an empty filter ticks the row (chooses it, in a single picker).
 	 */
 	function onkeydown(e: KeyboardEvent) {
 		const field = e.currentTarget as HTMLInputElement;
@@ -283,8 +283,9 @@
 		) {
 			take();
 			up();
-		} else if (e.key === ' ' && !query && multiple) {
-			// Space ticks the row in the cursor, the filter being empty (a space can't start one).
+		} else if (e.key === ' ' && !query) {
+			// Space ticks (or, in a single picker, chooses) the row in the cursor, the filter being
+			// empty (a space can't start one).
 			const row = shown.find((i) => i.value === active);
 			if (row && !row.level) {
 				take();

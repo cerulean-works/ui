@@ -278,6 +278,23 @@ describe('listKeys', () => {
 		if (typeof stop === 'function') stop();
 	});
 
+	it("hands the cursor on when the focused row's own menu, focus in it, takes the row away", async () => {
+		const ul = list(3);
+		const stop = listKeys()(ul);
+		const menu = document.createElement('div');
+		menu.setAttribute('role', 'menu');
+		const item = document.createElement('button');
+		menu.append(item);
+		document.body.append(menu);
+		ul.querySelectorAll('a')[1].focus();
+		item.focus();
+		ul.querySelectorAll('li')[1].remove();
+		menu.remove();
+		await new Promise((r) => setTimeout(r));
+		expect(cursor(ul)).toBe(1);
+		if (typeof stop === 'function') stop();
+	});
+
 	it('lets the cursor go when many rows go at once (a search)', async () => {
 		const ul = list(4);
 		const stop = listKeys()(ul);

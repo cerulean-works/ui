@@ -126,8 +126,11 @@
 		<nav aria-label="Views" class="flex flex-none items-center gap-1">
 			<!-- eslint-disable svelte/no-navigation-without-resolve -- callers pass resolved paths -->
 			{#each views as v (v.id)}
+				<!-- Switching views keeps focus on the view (SvelteKit would reset it to the body). -->
 				<a
 					href={v.href}
+					data-sveltekit-keepfocus
+					data-sveltekit-noscroll
 					aria-current={v.id === view ? 'page' : undefined}
 					class={[
 						'flex h-7 items-center gap-1.5 rounded-md border px-2 text-body whitespace-nowrap',

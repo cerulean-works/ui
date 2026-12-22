@@ -52,6 +52,14 @@ describe('Picker', () => {
 		await expect.element(filterBox('Tag')).not.toBeInTheDocument();
 	});
 
+	it('chooses the row in the cursor with Space in a single picker, the filter empty', async () => {
+		render(PickerFixture);
+		await page.getByRole('button', { name: 'Tag' }).click();
+		await userEvent.keyboard('{ArrowDown}');
+		await userEvent.keyboard(' ');
+		await expect.element(filterBox('Tag')).not.toBeInTheDocument();
+	});
+
 	it('ticks the row in the cursor with Space while the filter is empty', async () => {
 		render(PickerFixture, { multiple: true });
 		await page.getByRole('button', { name: 'sweep' }).click();
