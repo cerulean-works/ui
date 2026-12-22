@@ -56,6 +56,9 @@
 			toast: 'font-sans! text-body! shadow-popover! py-3! px-3.5!',
 			title: 'font-medium!',
 			description: 'text-muted-foreground!',
+			// The action reads as a quiet button beside the message, not sonner's inverted pill.
+			actionButton:
+				'h-7! rounded-md! border! border-border! bg-background! px-2! text-small! font-medium! text-foreground! hover:bg-muted!',
 			...toastOptions?.classes
 		}
 	}}

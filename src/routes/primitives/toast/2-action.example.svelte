@@ -1,11 +1,16 @@
 <script lang="ts">
 	import { Button, toast } from '@cerulean-works/ui';
 
+	let archived = $state(['sweep-15', 'sweep-16', 'sweep-17']);
+
 	function archive() {
-		toast('Archived 3 runs', {
-			action: { label: 'Undo', onClick: () => toast('Restored 3 runs') }
-		});
+		const gone = archived;
+		archived = [];
+		toast.undo(`Archived ${gone.length} runs`, () => (archived = gone));
 	}
 </script>
 
-<Button icon="archive" onclick={archive}>Archive selected</Button>
+<div class="flex items-center gap-3 text-body">
+	<Button onclick={archive} disabled={!archived.length}>Archive 3 runs</Button>
+	<span class="text-muted-foreground">{archived.length ? archived.join(', ') : 'None left'}</span>
+</div>
