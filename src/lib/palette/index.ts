@@ -9,6 +9,14 @@ export {
 	type PaletteOptions
 } from './controller.svelte.js';
 export { LruCache } from './lru.js';
+export {
+	RECENT_BOOST,
+	RecentVisits,
+	pathOf,
+	type RecentOptions,
+	type RecentSourceOptions,
+	type Visit
+} from './recent.svelte.js';
 export { CERULEAN_SITES, ceruleanSites, type CeruleanApp } from './sites.js';
 export { KEYWORD_MAX, near, parseSearch, searchScore, type SearchTerms } from './search.js';
 export type {
