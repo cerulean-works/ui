@@ -71,7 +71,16 @@ All four gates (`check`, `lint`, `test`, `build`) pass before a commit.
 - **Icons** through `<Icon name="…" size="xs|sm|md|lg" />` only; add a missing icon to
   `icon/icons.ts` by its current Lucide name. `md` (16px) in nav rows, `sm` (14px) in 28px
   controls; `xs` (12px) never in a control, only beside small text.
-- **Hints**, not `title=`: `{@attach hint('Text  ⌘ K')}`. Every icon-only button has one.
+- **Hints**, not `title=`: `{@attach hint('Text  ⌘ K')}`. Every icon-only button has one. A
+  button for a keymap action takes `{@attach keymap.action('new-run')}` instead: its hint reads
+  the label and keys from the keymap, so the chip can't drift from the binding.
+- **Touches** (design.md section 3): `card()` / `cards()` for a hover card (one shared layer,
+  mounted by `HintLayer`; never one per cell), `Breakdown` and `StackBar`, `Time`, `copyable`,
+  `toast.undo`, `persisted`, `Skeleton` with `Late`. Figures and times through `format`; no
+  `toLocaleString()` in `src/lib`.
+- **Keys** (design.md section 6): lists take `listKeys`, arrows first. A part that opens a layer
+  gives focus back to what opened it; a part that removes the focused control moves focus to
+  its neighbour, never the page's body.
 - No SvelteKit imports in `src/lib` (`$app/*`): navigation and routing are passed in.
 - Readable top to bottom: no one-call helpers, no trivial wrappers, one job per function,
   lines under 100 columns. Relative imports in `src/lib` end in `.js`.
