@@ -16,6 +16,8 @@
 
 	/** Bars of the loading sketch, as widths of the row. */
 	const SKETCH = [46, 62, 38, 55, 70];
+	/** The list's padding, top and bottom (`p-1.5`), around what it holds. */
+	const LIST_PADDING = 12;
 	/** How long a level loads before its sketch shows: a fast answer never flashes one. */
 	const SKETCH_MS = 200;
 </script>
@@ -54,6 +56,8 @@
 	);
 
 	let scroller = $state<HTMLElement>();
+	/** The height of what the list holds; 0 until measured, when the list takes it unanimated. */
+	let contentHeight = $state(0);
 	/** The list was scrolled since the last search: the next one starts it at the top. */
 	let scrolled = false;
 	let lastQuery = palette.query;
@@ -216,113 +220,125 @@
 {/snippet}
 
 {#snippet list()}
-	<!-- The list keeps one height while it has rows, and a short one when none match, so typing
-		never resizes it (as Linear's). An input level with no rows draws no list. -->
+	<!-- The list is as tall as its rows, up to its cap, and eases to each new height as typing
+		narrows it (Harry, 2026-12-22); the rows themselves paint in the key's frame. The bar keeps
+		one height while it has rows, and a short one when none match, so it never grows as you
+		type. An input level with no rows draws no list. -->
 	<div
 		bind:this={scroller}
 		onscroll={() => (scrolled = true)}
-		class={['overflow-y-auto p-1.5', palette.variant === 'bar' && 'flex flex-col']}
-		style:height={palette.rows.length || sketching ? 'min(60vh, 28rem)' : '6rem'}
+		class={[
+			'max-h-[min(60vh,28rem)] overflow-y-auto p-1.5',
+			palette.variant === 'bar' && 'flex flex-col',
+			palette.variant !== 'bar' && contentHeight && 'transition-[height] duration-(--motion-fast)'
+		]}
+		style:height={palette.variant === 'bar'
+			? palette.rows.length || sketching
+				? 'min(60vh, 28rem)'
+				: '6rem'
+			: contentHeight
+				? `${contentHeight + LIST_PADDING}px`
+				: undefined}
 		hidden={!palette.rows.length && !palette.empty && !sketching}
 	>
-		{#key palette.stack.length}
-			<!-- A level slides in from the side it was entered: in from the right, back from the left. -->
-			<!-- In the bar, a few rows sit at the list's foot, by the field, not far above it. -->
-			<div
-				class={[
-					(palette.stack.length || palette.direction < 0) && 'slide',
-					palette.variant === 'bar' && 'mt-auto'
-				]}
-				style:--slide="{palette.direction * 8}px"
-			>
-				{#if sketching}
-					<div aria-hidden="true" class={[!sketchShown && 'invisible']}>
-						<div class="px-2 pt-2 pb-1">
-							<span class="block h-2 w-12 rounded-full bg-muted"></span>
+		<!-- What the list holds, measured as it changes (a ResizeObserver: no layout read per key). -->
+		<div bind:clientHeight={contentHeight} class={[palette.variant === 'bar' && 'mt-auto']}>
+			{#key palette.stack.length}
+				<!-- A level slides in from the side it was entered: in from the right, back from the left. -->
+				<!-- In the bar, a few rows sit at the list's foot, by the field, not far above it. -->
+				<div
+					class={[(palette.stack.length || palette.direction < 0) && 'slide']}
+					style:--slide="{palette.direction * 8}px"
+				>
+					{#if sketching}
+						<div aria-hidden="true" class={[!sketchShown && 'invisible']}>
+							<div class="px-2 pt-2 pb-1">
+								<span class="block h-2 w-12 rounded-full bg-muted"></span>
+							</div>
+							{#each SKETCH as width, i (i)}
+								<div class="flex h-8 items-center gap-2 px-2">
+									<span class="size-4 flex-none rounded-xs bg-muted"></span>
+									<span class="h-2.5 rounded-full bg-muted" style:width="{width}%"></span>
+								</div>
+							{/each}
 						</div>
-						{#each SKETCH as width, i (i)}
-							<div class="flex h-8 items-center gap-2 px-2">
-								<span class="size-4 flex-none rounded-xs bg-muted"></span>
-								<span class="h-2.5 rounded-full bg-muted" style:width="{width}%"></span>
+					{/if}
+					<div id={listId} role="listbox" aria-label={palette.label}>
+						{#each palette.sections as section, s (section.name)}
+							{@const sameDetail = repeated(section.rows)}
+							{@const gutter =
+								!!palette.level?.checklist || section.rows.some((r) => r.item.icon || r.item.color)}
+							<div role="group" aria-labelledby="{listId}-{s}">
+								<div
+									id="{listId}-{s}"
+									class="px-2 pt-2 pb-1 text-small font-medium text-muted-foreground"
+								>
+									{section.name}
+								</div>
+								{#each section.rows as row (row.key)}
+									{@const item = row.item}
+									<!-- Keys come through the field (aria-activedescendant); the pointer, here. -->
+									<!-- svelte-ignore a11y_click_events_have_key_events -->
+									<div
+										id={optionId(row.key)}
+										role="option"
+										tabindex="-1"
+										aria-selected={row.key === palette.activeKey}
+										aria-disabled={item.disabled || undefined}
+										aria-checked={palette.level?.checklist ? !!item.checked : undefined}
+										class={[
+											'flex h-8 items-center gap-2 rounded-md px-2 text-body',
+											row.key === palette.activeKey &&
+												(item.danger ? 'bg-destructive/10' : 'bg-foreground/7'),
+											item.danger ? 'text-destructive' : 'text-foreground',
+											item.disabled ? 'opacity-50' : 'cursor-pointer'
+										]}
+										onpointermove={() => palette.hover(row)}
+										onclick={() => palette.choose(row)}
+									>
+										{@render lead(item, gutter)}
+										<span class="flex min-w-0 flex-1 items-center gap-1">
+											<span class="truncate">{item.label}</span>
+											<!-- Only the row in the cursor says it opens: Tab goes inside it. -->
+											{#if item.level && row.key === palette.activeKey}
+												<Icon name="chevron-right" size="xs" class="flex-none text-faint" />
+											{/if}
+										</span>
+										{#if item.detail && !sameDetail}
+											<span
+												class={[
+													'max-w-48 min-w-0 truncate',
+													item.danger ? 'text-destructive' : 'text-muted-foreground'
+												]}
+											>
+												{item.detail}
+											</span>
+										{/if}
+										{#if item.checked && !palette.level?.checklist}
+											<Icon name="check" size="sm" class="text-foreground" aria-label="Current" />
+										{/if}
+										{#if row.keys}<Keys keys={row.keys} />{/if}
+									</div>
+								{/each}
+								{#if section.more > 0}
+									<div class="flex h-8 items-center pl-8 text-small text-faint">
+										{section.more.toLocaleString()} more, type to narrow
+									</div>
+								{/if}
 							</div>
 						{/each}
 					</div>
-				{/if}
-				<div id={listId} role="listbox" aria-label={palette.label}>
-					{#each palette.sections as section, s (section.name)}
-						{@const sameDetail = repeated(section.rows)}
-						{@const gutter =
-							!!palette.level?.checklist || section.rows.some((r) => r.item.icon || r.item.color)}
-						<div role="group" aria-labelledby="{listId}-{s}">
-							<div
-								id="{listId}-{s}"
-								class="px-2 pt-2 pb-1 text-small font-medium text-muted-foreground"
-							>
-								{section.name}
-							</div>
-							{#each section.rows as row (row.key)}
-								{@const item = row.item}
-								<!-- Keys come through the field (aria-activedescendant); the pointer, here. -->
-								<!-- svelte-ignore a11y_click_events_have_key_events -->
-								<div
-									id={optionId(row.key)}
-									role="option"
-									tabindex="-1"
-									aria-selected={row.key === palette.activeKey}
-									aria-disabled={item.disabled || undefined}
-									aria-checked={palette.level?.checklist ? !!item.checked : undefined}
-									class={[
-										'flex h-8 items-center gap-2 rounded-md px-2 text-body',
-										row.key === palette.activeKey &&
-											(item.danger ? 'bg-destructive/10' : 'bg-foreground/7'),
-										item.danger ? 'text-destructive' : 'text-foreground',
-										item.disabled ? 'opacity-50' : 'cursor-pointer'
-									]}
-									onpointermove={() => palette.hover(row)}
-									onclick={() => palette.choose(row)}
-								>
-									{@render lead(item, gutter)}
-									<span class="flex min-w-0 flex-1 items-center gap-1">
-										<span class="truncate">{item.label}</span>
-										<!-- Only the row in the cursor says it opens: Tab goes inside it. -->
-										{#if item.level && row.key === palette.activeKey}
-											<Icon name="chevron-right" size="xs" class="flex-none text-faint" />
-										{/if}
-									</span>
-									{#if item.detail && !sameDetail}
-										<span
-											class={[
-												'max-w-48 min-w-0 truncate',
-												item.danger ? 'text-destructive' : 'text-muted-foreground'
-											]}
-										>
-											{item.detail}
-										</span>
-									{/if}
-									{#if item.checked && !palette.level?.checklist}
-										<Icon name="check" size="sm" class="text-foreground" aria-label="Current" />
-									{/if}
-									{#if row.keys}<Keys keys={row.keys} />{/if}
-								</div>
-							{/each}
-							{#if section.more > 0}
-								<div class="flex h-8 items-center pl-8 text-small text-faint">
-									{section.more.toLocaleString()} more, type to narrow
-								</div>
-							{/if}
-						</div>
-					{/each}
 				</div>
-			</div>
-		{/key}
-		<!-- Said as it changes: what's loading, how many rows match, or that none do. Shown only
+			{/key}
+			<!-- Said as it changes: what's loading, how many rows match, or that none do. Shown only
 			when none do; it sits outside the list box, which holds only rows. -->
-		<p
-			role="status"
-			class={palette.empty ? 'px-2 py-6 text-center text-body text-muted-foreground' : 'sr-only'}
-		>
-			{announcement}
-		</p>
+			<p
+				role="status"
+				class={palette.empty ? 'px-2 py-6 text-center text-body text-muted-foreground' : 'sr-only'}
+			>
+				{announcement}
+			</p>
+		</div>
 	</div>
 {/snippet}
 

@@ -5,6 +5,7 @@ import { Keymap } from '../keys/keymap.svelte.js';
 import { PaletteController } from './controller.svelte.js';
 import PaletteFixture from './PaletteFixture.spec.svelte';
 import type { CommandItem, Level } from './types.js';
+import '../../routes/layout.css';
 
 /** Bert's runs as Flock answers them, searched by name; swapped to stop answering. */
 let answer: (query: string) => Promise<[string, string][]>;
@@ -212,20 +213,21 @@ describe('CommandPalette, for a screen reader', () => {
 });
 
 describe('CommandPalette, motion', () => {
-	it('keeps one height while typing, and a short one when nothing matches', async () => {
+	it('is as tall as its rows, and eases to each new height as typing narrows it', async () => {
 		const { palette } = flock();
 		await show(palette);
 		const scroller = page.getByRole('listbox').element().closest<HTMLElement>('.overflow-y-auto')!;
+		const list = page.getByRole('listbox').element() as HTMLElement;
 		// Its layout height: the dialog's fade scales the box while it opens.
 		const height = () => scroller.offsetHeight;
+		// Opened at its rows' height, with no grow-in.
+		await expect.poll(height).toBe(list.offsetHeight + 12);
 		const full = height();
-		await userEvent.keyboard('run');
-		expect(palette.rows.length).toBeGreaterThan(0);
-		expect(height()).toBe(full);
-		await userEvent.keyboard('{Backspace}{Backspace}{Backspace}');
+		expect(getComputedStyle(scroller).transitionDuration).toBe('0.12s');
 		await userEvent.keyboard('zzqx');
+		// The rows go in the key's frame; the box follows them down.
+		expect(palette.rows.length).toBe(0);
 		await expect.poll(height).toBeLessThan(full);
-		expect(getComputedStyle(scroller).transitionDuration).toBe('0s');
 	});
 });
 
