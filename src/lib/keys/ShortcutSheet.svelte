@@ -27,6 +27,10 @@
 		if (!open) filter = '';
 	});
 
+	/** A short list is read at a glance: the filter shows only from this many shortcuts. */
+	const FILTER_FROM = 12;
+	const total = $derived(keymap.groups().reduce((n, group) => n + group.items.length, 0));
+
 	/** The groups, each with only the shortcuts the filter finds (by name, group or keys). */
 	const shown = $derived(
 		keymap
@@ -56,21 +60,27 @@
 	<!-- Focus on the filter: typing narrows the list at once. -->
 	<Dialog.Content
 		class="flex max-h-[80vh] max-w-md flex-col gap-0 overflow-hidden p-0"
-		onOpenAutoFocus={(e) => (e.preventDefault(), field?.focus())}
+		onOpenAutoFocus={(e) => {
+			if (!field) return;
+			e.preventDefault();
+			field.focus();
+		}}
 	>
 		<Dialog.Title class="px-5 pt-4 pb-2">Keyboard shortcuts</Dialog.Title>
-		<label class="mx-5 mb-3 flex h-8 items-center gap-2 rounded-md border border-border px-2">
-			<Icon name="search" size="sm" class="text-muted-foreground" />
-			<input
-				bind:this={field}
-				bind:value={filter}
-				class="min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-faint"
-				placeholder="Filter shortcuts"
-				aria-label="Filter shortcuts"
-				autocomplete="off"
-				spellcheck="false"
-			/>
-		</label>
+		{#if total >= FILTER_FROM}
+			<label class="mx-5 mb-3 flex h-8 items-center gap-2 rounded-md border border-border px-2">
+				<Icon name="search" size="sm" class="text-muted-foreground" />
+				<input
+					bind:this={field}
+					bind:value={filter}
+					class="min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-faint"
+					placeholder="Filter shortcuts"
+					aria-label="Filter shortcuts"
+					autocomplete="off"
+					spellcheck="false"
+				/>
+			</label>
+		{/if}
 		<div class="grid min-h-0 gap-4 overflow-y-auto border-t border-divider px-5 pt-3 pb-5">
 			{#if !shown.length}
 				<p class="py-4 text-center text-body text-muted-foreground">No shortcut matches</p>

@@ -79,7 +79,7 @@ function flock() {
 		]
 	});
 	render(PaletteFixture, { keymap, palette });
-	return { palette, navigate };
+	return { palette, navigate, keymap };
 }
 
 /** Opens the palette, ready for keys once its field has focus. */
@@ -264,8 +264,24 @@ describe('CommandPalette, keys', () => {
 		await expect.element(sheet.getByText('Runs', { exact: true }).first()).toBeVisible();
 	});
 
-	it('filters the sheet as you type in it', async () => {
+	it('shows no filter on a sheet read at a glance', async () => {
 		flock();
+		await userEvent.keyboard('?');
+		const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+		await expect.element(sheet.getByText('New run')).toBeVisible();
+		expect(sheet.getByRole('textbox', { name: 'Filter shortcuts' }).query()).toBeNull();
+	});
+
+	it('filters a long sheet as you type in it', async () => {
+		const { keymap } = flock();
+		keymap.register({
+			shortcuts: Array.from({ length: 12 }, (_, i) => ({
+				id: `extra-${i}`,
+				label: `Extra ${i}`,
+				keys: `G ${i}`,
+				run: vi.fn()
+			}))
+		});
 		await userEvent.keyboard('?');
 		const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
 		await expect.element(sheet.getByRole('textbox', { name: 'Filter shortcuts' })).toHaveFocus();

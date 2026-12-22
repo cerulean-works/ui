@@ -15,7 +15,12 @@
 		],
 		variants: {
 			variant: {
-				primary: 'bg-primary text-primary-foreground hover:bg-primary/85',
+				// Disabled, a neutral fill and a muted label, as Linear's: a faded accent reads as live.
+				primary: [
+					'bg-primary text-primary-foreground hover:bg-primary/85',
+					'disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100',
+					'aria-disabled:bg-muted aria-disabled:text-muted-foreground aria-disabled:opacity-100'
+				],
 				outline: 'border-border bg-background hover:bg-muted aria-expanded:bg-muted',
 				secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/70',
 				ghost: 'hover:bg-muted aria-expanded:bg-muted',

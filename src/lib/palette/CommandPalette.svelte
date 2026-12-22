@@ -189,9 +189,13 @@
 	{/if}
 {/snippet}
 
-{#snippet lead(item: CommandItem)}
-	<!-- One column for the icon, the swatch or the tick box, so the labels line up. -->
-	<span class="grid size-4 flex-none place-items-center" aria-hidden="true">
+{#snippet lead(item: CommandItem, gutter: boolean)}
+	<!-- One column for the icon, the swatch or the tick box, so the labels line up; a section
+		with none of them has no column. -->
+	<span
+		class={['grid size-4 flex-none place-items-center', !gutter && 'hidden']}
+		aria-hidden="true"
+	>
 		{#if palette.level?.checklist && item.checked !== undefined}
 			<span
 				class={[
@@ -247,6 +251,8 @@
 				<div id={listId} role="listbox" aria-label={palette.label}>
 					{#each palette.sections as section, s (section.name)}
 						{@const sameDetail = repeated(section.rows)}
+						{@const gutter =
+							!!palette.level?.checklist || section.rows.some((r) => r.item.icon || r.item.color)}
 						<div role="group" aria-labelledby="{listId}-{s}">
 							<div
 								id="{listId}-{s}"
@@ -275,7 +281,7 @@
 									onpointermove={() => palette.hover(row)}
 									onclick={() => palette.choose(row)}
 								>
-									{@render lead(item)}
+									{@render lead(item, gutter)}
 									<span class="flex min-w-0 flex-1 items-center gap-1">
 										<span class="truncate">{item.label}</span>
 										<!-- Only the row in the cursor says it opens: Tab goes inside it. -->
