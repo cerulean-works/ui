@@ -272,6 +272,10 @@ describe('CommandPalette, keys', () => {
 		const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
 		await expect.element(sheet.getByText('New run')).toBeVisible();
 		expect(sheet.getByRole('textbox', { name: 'Filter shortcuts' }).query()).toBeNull();
+		// Focus on the sheet, not its Close button: no ring and no hint greet the opening.
+		await expect.element(sheet).toHaveFocus();
+		await userEvent.keyboard('{Escape}');
+		await expect.element(sheet).not.toBeInTheDocument();
 	});
 
 	it('filters a long sheet as you type in it', async () => {

@@ -23,6 +23,7 @@
 
 	let filter = $state('');
 	let field = $state<HTMLInputElement | null>(null);
+	let sheetBox = $state<HTMLElement | null>(null);
 	$effect(() => {
 		if (!open) filter = '';
 	});
@@ -57,13 +58,15 @@
 	```
 -->
 <Dialog.Root bind:open>
-	<!-- Focus on the filter: typing narrows the list at once. -->
+	<!-- Focus on the filter: typing narrows the list at once. Without one, on the sheet itself,
+		not its Close button (whose ring and hint would greet every opening); Escape still closes. -->
 	<Dialog.Content
-		class="flex max-h-[80vh] max-w-md flex-col gap-0 overflow-hidden p-0"
+		bind:ref={sheetBox}
+		tabindex={-1}
+		class="flex max-h-[80vh] max-w-md flex-col gap-0 overflow-hidden p-0 outline-none"
 		onOpenAutoFocus={(e) => {
-			if (!field) return;
 			e.preventDefault();
-			field.focus();
+			(field ?? sheetBox)?.focus();
 		}}
 	>
 		<Dialog.Title class="px-5 pt-4 pb-2">Keyboard shortcuts</Dialog.Title>
