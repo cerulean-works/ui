@@ -110,7 +110,8 @@ async function shoot(page: Page, boxes: Box[], file: string, anchor: string | nu
 			el?.scrollIntoView({ block: 'center', inline: 'nearest' });
 			let dx = scrollX;
 			let dy = scrollY;
-			for (let p = el?.parentElement; p; p = p.parentElement) {
+			// The window's own scroll is scrollX and scrollY, not the root's scrollTop again.
+			for (let p = el?.parentElement; p && p !== document.documentElement; p = p.parentElement) {
 				dx += p.scrollLeft;
 				dy += p.scrollTop;
 			}

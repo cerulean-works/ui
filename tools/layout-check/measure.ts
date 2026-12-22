@@ -116,9 +116,16 @@ export function measurePage(o: MeasureOptions): PageMeasure {
 	 */
 	function pageScroller(p: Element): boolean {
 		if (!/auto|scroll/.test(styleOf(p).overflowY)) return false;
-		const r = p.getBoundingClientRect();
-		// Near the bottom: within a page's padding of it.
-		return p.contains(scope) || (r.top < vh / 4 && r.bottom >= vh - 48);
+		if (p.contains(scope)) return true;
+		// A pane runs from near the window's top to within a page's padding of its bottom, itself
+		// or in the card around it (a table card with a footer under its scroller).
+		const pane = (e: Element) => {
+			const r = e.getBoundingClientRect();
+			return r.top < vh / 4 && r.bottom >= vh - 48;
+		};
+		let card: Element | null = p.parentElement;
+		while (card && card !== scope && !painted(styleOf(card))) card = card.parentElement;
+		return pane(p) || (card !== null && card !== scope && pane(card));
 	}
 
 	/** Drawn and not cropped away whole by an overflowing ancestor (a stack's other cards). */
@@ -395,11 +402,18 @@ export function measurePage(o: MeasureOptions): PageMeasure {
 	function pinnedRight(p: Piece): boolean {
 		let b = p.rect;
 		const text = p.kind === 'content' && !p.chip;
+		// The element whose box `b` is (none for a text box): its right margin is set on purpose,
+		// and a box placed absolutely is placed where it is.
+		let at: Element | null = text ? null : p.el;
 		for (let c = text ? p.el : container(p.el); c; c = container(c)) {
+			const s = at ? styleOf(at) : null;
+			if (s && /absolute|fixed/.test(s.position)) return true;
+			const margin = s ? parseFloat(s.marginRight) || 0 : 0;
 			const inner = contentBox(c);
-			if (inner.right - b.right > 1) return false;
+			if (inner.right - b.right - margin > 1) return false;
 			if (b.left - inner.left > 1 || c === p.frame) return true;
 			b = c.getBoundingClientRect();
+			at = c;
 		}
 		return true;
 	}
@@ -514,11 +528,14 @@ export function measurePage(o: MeasureOptions): PageMeasure {
 		if (rowSel && column && !bullets) kids = children;
 		if (!rowSel) {
 			// Look-alike children make a list unless they are prose, cards or form fields.
-			// Alike: one tag, and most classes shared (a selected row adds a modifier or two).
+			// Alike: one tag, and one row's classes hold the other's (a selected row adds a modifier).
+			// A component's scoping class (svelte-abc123) is on every element it styles.
 			const first = children[0];
+			const classes = (c: Element) => [...c.classList].filter((k) => !/^svelte-/.test(k));
 			const look = (c: Element) => {
-				const shared = [...first.classList].filter((k) => c.classList.contains(k)).length;
-				return c.tagName === first.tagName && 2 * shared >= first.classList.length;
+				const [a, b] = [classes(first), classes(c)];
+				const within = (x: string[], y: string[]) => x.every((k) => y.includes(k));
+				return c.tagName === first.tagName && (within(a, b) || within(b, a));
 			};
 			const alike = children.every(
 				(c) =>
