@@ -65,39 +65,26 @@
 	let held = $state(0);
 	/** What the list was when `held` was taken: a new level, or rows after none, takes it again. */
 	let heldFor: { level: unknown; rows: boolean } | null = null;
-	let frame = 0;
-	/** The bar eases only from a height it already showed: on opening it takes its first at once. */
+	/** The bar eases between levels; on opening it takes its height at once, under the bar's own. */
 	let eased = $state(false);
-	$effect(() => () => cancelAnimationFrame(frame));
+	let content: HTMLElement | undefined = $state();
 	$effect(() => {
 		const level = palette.level;
 		const rows = palette.rows.length > 0;
 		if (palette.variant !== 'bar' || !palette.open) {
-			cancelAnimationFrame(frame);
 			held = 0;
 			eased = false;
 			heldFor = null;
 			return;
 		}
 		if (heldFor && heldFor.level === level && (heldFor.rows || !rows)) return;
-		const now = { level, rows };
-		heldFor = now;
-		cancelAnimationFrame(frame);
-		// Until the new rows are measured, the last height stands (on opening, the one measured
-		// while closed): never the full height for a frame.
-		if (!held) {
-			const measured = untrack(() => contentHeight);
-			if (measured) held = measured + LIST_PADDING;
-		}
-		// Taken two frames on, once the rows are laid out and measured (a ResizeObserver reports
-		// after layout): a measure from before the opening or the level would be the old list's.
-		frame = requestAnimationFrame(() => {
-			frame = requestAnimationFrame(() => {
-				if (heldFor !== now || !contentHeight) return;
-				eased = !!held;
-				held = contentHeight + LIST_PADDING;
-			});
-		});
+		const opening = !heldFor;
+		heldFor = { level, rows };
+		// An effect runs after the DOM is updated: the new rows are laid out, so this reads their
+		// height now, never a measure from before the opening or the level.
+		const measured = untrack(() => content)?.offsetHeight ?? 0;
+		eased = !opening;
+		held = measured ? measured + LIST_PADDING : 0;
 	});
 	/** The list was scrolled since the last search: the next one starts it at the top. */
 	let scrolled = false;
@@ -301,7 +288,11 @@
 		hidden={!palette.rows.length && !palette.empty && !sketching}
 	>
 		<!-- What the list holds, measured as it changes (a ResizeObserver: no layout read per key). -->
-		<div bind:clientHeight={contentHeight} class={[palette.variant === 'bar' && 'mt-auto']}>
+		<div
+			bind:this={content}
+			bind:clientHeight={contentHeight}
+			class={[palette.variant === 'bar' && 'mt-auto']}
+		>
 			{#key palette.stack.length}
 				<!-- A level slides in from the side it was entered: in from the right, back from the
 					left. -->

@@ -157,4 +157,70 @@ describe('BottomBar', () => {
 		const list = () => bar().querySelector<HTMLElement>('[role="listbox"]')!;
 		await vi.waitFor(() => expect(list().getBoundingClientRect().height).toBeGreaterThan(300));
 	});
+
+	describe("the list's height, frame by frame", () => {
+		// The height is set on the list's scroller, not on the listbox inside it.
+		const scroller = () =>
+			bar()
+				.querySelector<HTMLElement>('[role="listbox"]')!
+				.closest<HTMLElement>('.overflow-y-auto')!;
+		const level = (n: number) => ({
+			id: `level-${n}`,
+			label: `Level ${n}`,
+			items: () =>
+				Array.from({ length: n }, (_, i) => ({ id: `v${i}`, label: `Value ${i}`, group: '' }))
+		});
+		async function frames(count = 24) {
+			const heights: number[] = [];
+			for (let f = 0; f < count; f++) {
+				await new Promise((r) => requestAnimationFrame(r));
+				heights.push(scroller().offsetHeight);
+			}
+			return heights;
+		}
+
+		it('opens at its rows height, never above it', async () => {
+			const { palette } = await mount();
+			palette.show(level(3));
+			const heights = await frames();
+			const final = heights.at(-1)!;
+			expect(final).toBeLessThan(200);
+			expect(Math.max(...heights)).toBeLessThanOrEqual(final + 1);
+		});
+
+		it('eases from one level to the next, never above the taller', async () => {
+			const { palette } = await mount();
+			palette.show(level(3));
+			await frames();
+			const before = scroller().offsetHeight;
+			palette.enter({
+				key: 'x',
+				item: { id: 'x', label: 'x', group: '', level: () => level(30) }
+			} as never);
+			const heights = await frames();
+			const after = heights.at(-1)!;
+			expect(after).toBeGreaterThan(before + 100);
+			expect(Math.max(...heights)).toBeLessThanOrEqual(after + 1);
+			// Eased: some frame sits strictly between the two heights.
+			expect(heights.some((h) => h > before + 10 && h < after - 10)).toBe(true);
+		});
+
+		it('eases back down on leaving the level, never above where it was', async () => {
+			const { palette } = await mount();
+			palette.show(level(3));
+			await frames();
+			palette.enter({
+				key: 'x',
+				item: { id: 'x', label: 'x', group: '', level: () => level(30) }
+			} as never);
+			await frames();
+			const tall = scroller().offsetHeight;
+			palette.up();
+			const heights = await frames();
+			const short = heights.at(-1)!;
+			expect(short).toBeLessThan(tall - 100);
+			expect(Math.max(...heights)).toBeLessThanOrEqual(tall + 1);
+			expect(heights.some((h) => h > short + 10 && h < tall - 10)).toBe(true);
+		});
+	});
 });
