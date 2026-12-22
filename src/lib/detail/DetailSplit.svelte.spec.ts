@@ -75,4 +75,24 @@ describe('DetailSplit', () => {
 		expect(detailPane.open).toBe(false);
 		expect(document.activeElement?.hasAttribute('data-detail-toggle')).toBe(true);
 	});
+
+	it('is a Tab stop itself, so a pane with no controls is reached', () => {
+		render(DetailSplitFixture);
+		const body = page.getByRole('region', { name: 'Properties' }).element();
+		expect(body.getAttribute('tabindex')).toBe('0');
+	});
+
+	it('on a phone, folds its Details row on ] and Esc from inside, focus on that row', async () => {
+		await page.viewport(600, 800);
+		render(DetailSplitFixture);
+		const row = page.getByRole('button', { name: /Details/ }).element() as HTMLElement;
+		press(']');
+		await expect.poll(() => row.getAttribute('aria-expanded')).toBe('true');
+		const inPane = page.getByTestId('in-pane').element() as HTMLElement;
+		await expect.poll(() => inPane.closest('[inert]')).toBeNull();
+		inPane.focus();
+		await userEvent.keyboard('{Escape}');
+		await expect.poll(() => row.getAttribute('aria-expanded')).toBe('false');
+		expect(document.activeElement).toBe(row);
+	});
 });

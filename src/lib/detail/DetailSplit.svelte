@@ -70,6 +70,12 @@
 	 * page's body (a hidden pane is inert). */
 	function hide() {
 		const inside = !!paneBody?.contains(document.activeElement);
+		// On a phone the pane is the Details row's: it folds, focus going to that row.
+		if (!wide.current) {
+			details = false;
+			if (inside) paneBody?.parentElement?.querySelector<HTMLElement>('[aria-controls]')?.focus();
+			return;
+		}
 		detailPane.open = false;
 		if (!inside) return;
 		const toggle = document.querySelector<HTMLElement>('[data-detail-toggle]');
@@ -78,15 +84,13 @@
 
 	function onkeydown(e: KeyboardEvent) {
 		if (!pane || e.defaultPrevented || typing(e) || layerOpen()) return;
+		const shown = wide.current ? detailPane.open : details;
 		if (e.key === ']') {
 			e.preventDefault();
-			if (detailPane.open) hide();
-			else detailPane.open = true;
-		} else if (
-			e.key === 'Escape' &&
-			detailPane.open &&
-			paneBody?.contains(document.activeElement)
-		) {
+			if (shown) hide();
+			else if (wide.current) detailPane.open = true;
+			else details = true;
+		} else if (e.key === 'Escape' && shown && paneBody?.contains(document.activeElement)) {
 			// Esc from inside the pane closes it (design.md's keyboard table).
 			e.preventDefault();
 			hide();
@@ -158,12 +162,18 @@
 					class={['ml-auto flex-none text-muted-foreground', details && 'rotate-180']}
 				/>
 			</Button>
+			<!-- A scroll region is a Tab stop, so the keyboard reaches a pane with no controls in it
+				(and scrolls it). -->
+			<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 			<div
 				id="{id}-pane"
 				bind:this={paneBody}
 				inert={wide.current ? !detailPane.open : !details}
+				role="region"
+				aria-label={label}
+				tabindex="0"
 				class={[
-					'body px-5 py-4 max-md:max-h-[55dvh] max-md:overflow-y-auto max-md:pt-0 md:h-full md:overflow-y-auto',
+					'body px-5 py-4 focus-visible:-outline-offset-2 max-md:max-h-[55dvh] max-md:overflow-y-auto max-md:pt-0 md:h-full md:overflow-y-auto',
 					!details && 'max-md:hidden'
 				]}
 			>
