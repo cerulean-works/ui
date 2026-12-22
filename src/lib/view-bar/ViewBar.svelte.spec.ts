@@ -92,6 +92,14 @@ describe('ViewBar', () => {
 		expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
 	});
 
+	it('keeps focus on Filter when the first filter lands and the button is redrawn', async () => {
+		const { rerender } = render(ViewBarFixture, { filters: [], onfilter: vi.fn() });
+		(page.getByRole('button', { name: 'Filter' }).element() as HTMLElement).focus();
+		await userEvent.keyboard('{Enter}');
+		await rerender({ filters: [filter('owner', 'Owner', 'bert')], onfilter: vi.fn() });
+		await expect.poll(() => document.activeElement?.getAttribute('aria-label')).toBe('Filter');
+	});
+
 	it('keeps focus in the bar when a filter goes from the keyboard', async () => {
 		const { rerender } = render(ViewBarFixture, {
 			filters: [filter('state', 'State', 'Running'), filter('owner', 'Owner', 'bert')],

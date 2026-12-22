@@ -68,9 +68,10 @@
 	let bar = $state<HTMLElement | null>(null);
 
 	/**
-	 * Runs a removal from the keyboard without losing focus: once the focused control has gone
-	 * (now, or when the app's filters update), focus moves to the chip's neighbour's ×, else the
-	 * Filter button, never the page's body.
+	 * Runs a change from the keyboard without losing focus: once the focused control has gone
+	 * (now, or when the app's filters update), focus moves to the chip's neighbour's ×, else (or
+	 * with `at` -1, the Filter button redrawn as the first chip lands) the Filter button, never
+	 * the page's body.
 	 */
 	function keeping(run: () => void, at = 0) {
 		return () => {
@@ -81,7 +82,7 @@
 			const settle = () => {
 				if (root.contains(document.activeElement)) return false;
 				const removes = root.querySelectorAll<HTMLElement>('[data-filter-remove]');
-				const next = removes[Math.min(at, removes.length - 1)];
+				const next = at < 0 ? null : removes[Math.min(at, removes.length - 1)];
 				(next ?? root.querySelector<HTMLElement>('[data-filter-button]'))?.focus();
 				return true;
 			};
@@ -176,10 +177,16 @@
 				icon="list-filter"
 				aria-label="Filter"
 				data-filter-button
-				onclick={onfilter}
+				onclick={keeping(onfilter, -1)}
 			/>
 		{:else}
-			<Button variant="quiet" size="bar" icon="list-filter" data-filter-button onclick={onfilter}>
+			<Button
+				variant="quiet"
+				size="bar"
+				icon="list-filter"
+				data-filter-button
+				onclick={keeping(onfilter, -1)}
+			>
 				Filter
 			</Button>
 		{/if}
