@@ -73,4 +73,22 @@ describe('ViewBar', () => {
 		await page.getByRole('button', { name: 'Display' }).click();
 		await expect.element(page.getByTestId('display')).toBeVisible();
 	});
+
+	it('keeps a chip whole on a phone: the count goes and the search folds to its icon', async () => {
+		await page.viewport(390, 844);
+		const remove = vi.fn();
+		render(ViewBarFixture, {
+			filters: [filter('role', 'Role', 'Owner', remove)],
+			onfilter: vi.fn()
+		});
+		const x = page.getByRole('button', { name: 'Remove the Role filter' });
+		await expect.element(x).toBeVisible();
+		const box = x.element().getBoundingClientRect();
+		expect(box.right).toBeLessThanOrEqual(390);
+		await x.click();
+		expect(remove).toHaveBeenCalledOnce();
+		await page.getByRole('button', { name: 'Display' }).click();
+		await expect.element(page.getByTestId('display')).toBeVisible();
+		expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
+	});
 });

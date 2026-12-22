@@ -106,4 +106,11 @@ describe('DataTable, as the apps use it', () => {
 			.element(page.getByRole('menuitemcheckbox', { name: /Passes/ }))
 			.toHaveAttribute('aria-checked', 'true');
 	});
+
+	it('reads a px `from` against the table, between the breakpoint steps', async () => {
+		const { rerender } = render(Fixture, { rows: HOSTS, width: 600, from: 580 });
+		await expect.element(page.getByRole('columnheader', { name: /Site/ })).toBeVisible();
+		await rerender({ width: 560 });
+		await expect.element(page.getByRole('columnheader', { name: /Site/ })).not.toBeInTheDocument();
+	});
 });

@@ -9,7 +9,7 @@
 	let search = $state('');
 </script>
 
-<div class="w-[1200px]">
+<div class="w-[1200px] max-w-full">
 	<ViewBar
 		views={[
 			{ id: 'all', label: 'All runs', href: '/runs' },

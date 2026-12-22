@@ -10,8 +10,13 @@
 		description?: string;
 		/** What goes with it, a plain row each: `3 datasets (12 GB)`, `2 models`. */
 		consequences?: string[];
-		/** The change's own fields (a role, a date), above the reason: a `Label` and its input each. */
+		/**
+		 * The change's own fields (a role, a date), above the reason: a `Label` and its input each.
+		 * The first takes focus as the dialog opens.
+		 */
 		children?: Snippet;
+		/** `lg` (512px) for fields or a `Properties` list; default `sm` (384px). */
+		size?: 'sm' | 'lg';
 		/** The fields are complete: the confirming button waits until they are (default true). */
 		ready?: boolean;
 		/**
@@ -69,6 +74,7 @@
 		confirmText,
 		consequences,
 		children,
+		size = 'sm',
 		ready = true,
 		reason,
 		reasonHint = 'Recorded in the audit log',
@@ -84,6 +90,14 @@
 	let edited = $state(false);
 	let field = $state<HTMLInputElement | null>(null);
 	let cancel = $state<HTMLElement | null>(null);
+	let form = $state<HTMLFormElement | null>(null);
+	/** The first of the change's own fields: typing goes there, not to Cancel. */
+	const firstField = () =>
+		children
+			? form?.querySelector<HTMLElement>(
+					'input:not([type="hidden"]), textarea, select, [data-slot="select-trigger"], [role="combobox"]'
+				)
+			: null;
 	let action = $state<HTMLElement | null>(null);
 
 	// Opened again, from here or by the parent, it starts clean.
@@ -136,7 +150,8 @@
 	@component
 	Asks before a destructive or risky change, then does it: the button shows `pending` while
 	`onconfirm` runs, the dialog closes when it resolves, and stays open with the error when it
-	rejects. Focus starts on Cancel, or on the field when a name must be typed. A change with
+	rejects. Focus starts on the first field of its own, else the field where a name must be
+	typed, else Cancel. A change with
 	fields of its own (a role, an expiry) puts them in as children, with `ready`; one an audit
 	log records asks a `reason`.
 
@@ -154,9 +169,10 @@
 -->
 <AlertDialog.Root bind:open={() => open, setOpen}>
 	<AlertDialog.Content
+		class={size === 'lg' ? 'max-w-lg' : undefined}
 		onOpenAutoFocus={(e) => {
 			e.preventDefault();
-			(field ?? cancel)?.focus();
+			(firstField() ?? field ?? cancel)?.focus();
 		}}
 	>
 		<AlertDialog.Header>
@@ -172,7 +188,7 @@
 				{/each}
 			</ul>
 		{/if}
-		<form class="grid gap-4" onsubmit={confirm}>
+		<form bind:this={form} class="grid gap-4" onsubmit={confirm}>
 			{@render children?.()}
 			{#if reason !== undefined}
 				<div class="grid gap-1.5">

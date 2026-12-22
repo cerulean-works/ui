@@ -3,6 +3,7 @@ import { render } from 'vitest-browser-svelte';
 import { describe, expect, it, vi } from 'vitest';
 import { createRawSnippet } from 'svelte';
 import ConfirmDialog from './ConfirmDialog.svelte';
+import '../../routes/layout.css';
 
 /** A promise the test settles by hand. */
 function deferred() {
@@ -143,5 +144,18 @@ describe('ConfirmDialog', () => {
 		await expect.element(page.getByRole('button', { name: 'Share' })).toBeDisabled();
 		await rerender({ ready: true });
 		await expect.element(page.getByRole('button', { name: 'Share' })).toBeEnabled();
+	});
+
+	it('opens on its first field, so typing fills it; lg is 512px wide', async () => {
+		const children = createRawSnippet(() => ({
+			render: () => '<label>Limit <input type="number" /></label>'
+		}));
+		await page.viewport(1280, 800);
+		render(ConfirmDialog, { ...props, children, size: 'lg', onconfirm: vi.fn() });
+		await expect.element(page.getByLabelText('Limit')).toHaveFocus();
+		// Polled: the dialog scales in from just under its size.
+		await expect
+			.poll(() => page.getByRole('alertdialog').element().getBoundingClientRect().width)
+			.toBe(512);
 	});
 });

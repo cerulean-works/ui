@@ -1,16 +1,19 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import Picker, { type PickerItem, type PickerLevel } from './Picker.svelte';
 
 	let {
 		search,
 		levels = false,
 		inline = true,
-		oncreate
+		oncreate,
+		empty
 	}: {
 		search?: (text: string, signal: AbortSignal) => Promise<PickerItem[]>;
 		levels?: boolean;
 		inline?: boolean;
 		oncreate?: (text: string) => void;
+		empty?: string | Snippet<[string]>;
 	} = $props();
 
 	const folder = (name: string, files: string[]): PickerLevel => ({
@@ -36,5 +39,5 @@
 	let value = $state<string | null>(null);
 </script>
 
-<Picker bind:value label="Owner" {items} {search} minSearch={2} {inline} {oncreate} />
+<Picker bind:value label="Owner" {items} {search} minSearch={2} {inline} {oncreate} {empty} />
 <output>{value}</output>

@@ -260,6 +260,11 @@ export function setKeymap(keymap: Keymap): Keymap {
 	return setContext(keymap);
 }
 
+/** A keymap was set above: a part that works without one (in a test, a page alone) asks first. */
+export function hasKeymap(): boolean {
+	return hasContext();
+}
+
 /** The keymap the root layout set. Call it while a component initialises. */
 export function getKeymap(): Keymap {
 	if (!hasContext()) throw new Error('No keymap: call setKeymap(new Keymap(...)) in the layout');

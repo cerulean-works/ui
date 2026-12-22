@@ -5,6 +5,7 @@ export {
 	Keymap,
 	SEQUENCE_MS,
 	getKeymap,
+	hasKeymap,
 	placeAt,
 	setKeymap,
 	type KeymapOptions,

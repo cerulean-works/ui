@@ -16,6 +16,7 @@
 		menuFor,
 		hideSame = false,
 		hidden,
+		from = 'lg',
 		onclear
 	}: {
 		rows: Host[];
@@ -24,12 +25,13 @@
 		menuFor?: string;
 		hideSame?: boolean;
 		hidden?: string[];
+		from?: 'lg' | number;
 		onclear?: () => void;
 	} = $props();
 
 	const columns: DataTableColumn<Host>[] = $derived([
 		{ id: 'name', label: 'Host', value: (h) => h.name, hint: 'The host crawled' },
-		{ id: 'site', label: 'Site', value: (h) => h.site, from: 'lg', hideSame },
+		{ id: 'site', label: 'Site', value: (h) => h.site, from, hideSame },
 		{ id: 'passes', label: 'Passes', value: (h) => h.passes, align: 'end' }
 	]);
 	let expanded = $state<string[]>([]);

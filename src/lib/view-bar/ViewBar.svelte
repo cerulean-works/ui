@@ -160,11 +160,14 @@
 
 	<div class="ml-auto flex flex-none items-center gap-1">
 		{#if count}
-			<span class="px-2 text-small text-muted-foreground tabular-nums" role="status">{count}</span>
+			<!-- On a phone the chips need the room: the count goes, the search folds to its icon. -->
+			<span class="px-2 text-small text-muted-foreground tabular-nums max-sm:sr-only" role="status">
+				{count}
+			</span>
 		{/if}
 		{#if search !== undefined}
 			<label
-				class="flex h-7 w-40 items-center gap-1.5 rounded-md px-2 text-body text-subtle transition-[width] focus-within:w-56 focus-within:bg-muted hover:bg-muted"
+				class="flex h-7 w-40 items-center gap-1.5 rounded-md px-2 text-body text-subtle transition-[width] focus-within:w-56 focus-within:bg-muted hover:bg-muted max-sm:w-7 max-sm:focus-within:w-40"
 			>
 				<Icon name="search" size="sm" class="text-muted-foreground" />
 				<!-- `/` finds it: a list's keys (`listKeys`) focus the page's [data-list-search]. -->
@@ -183,7 +186,9 @@
 				<Popover.Trigger variant="quiet" size="bar" icon="sliders-horizontal">
 					Display
 				</Popover.Trigger>
-				<Popover.Content align="end" class="w-auto min-w-56">{@render display()}</Popover.Content>
+				<Popover.Content align="end" class="w-auto max-w-[calc(100vw-1rem)] min-w-56">
+					{@render display()}
+				</Popover.Content>
 			</Popover.Root>
 		{/if}
 	</div>

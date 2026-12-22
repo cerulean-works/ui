@@ -1,3 +1,4 @@
+import { createRawSnippet } from 'svelte';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { describe, expect, it, vi } from 'vitest';
@@ -116,5 +117,17 @@ describe('Picker, levels', () => {
 		answer([{ value: 'gpu', label: 'gpu' }]);
 		await expect.poll(rowLabels).toEqual(['gpu']);
 		expect(page.getByRole('option', { name: /Create/ }).elements()).toHaveLength(0);
+	});
+
+	it('says what to do next when nobody matches, given the text typed', async () => {
+		const empty = createRawSnippet((text: () => string) => ({
+			render: () => `<p>Invite ${text()}: they appear after their first sign-in</p>`
+		}));
+		render(Fixture, { search: async () => [], empty });
+		await box().click();
+		await userEvent.keyboard('zed');
+		await expect
+			.element(page.getByText('Invite zed: they appear after their first sign-in'))
+			.toBeVisible();
 	});
 });

@@ -69,8 +69,11 @@
 		size?: Extract<ButtonProps['size'], 'sm' | 'bar' | 'md'>;
 		/** A trigger of your own: spread `props` on a Button. */
 		trigger?: Snippet<[{ props: Record<string, unknown>; selected: PickerItem[] }]>;
-		/** Said when nothing matches (default `No matches`). */
-		empty?: string;
+		/**
+		 * Said when nothing matches (default `No matches`), or a snippet given the text typed: what
+		 * to do next (a link to send, a way to add one).
+		 */
+		empty?: string | Snippet<[string]>;
 		/** The list's own classes (its width, in a popover). */
 		class?: string;
 	}
@@ -409,9 +412,13 @@
 				<p class="px-2 py-1.5 text-destructive" role="alert">{failed}</p>
 			{:else if !shown.length}
 				<!-- A first answer on its way says so in words, not a spinner: rows replace it. -->
-				<p class="px-2 py-1.5 text-muted-foreground" role="status">
-					{loading || (remote && !mine) ? 'Searching…' : empty}
-				</p>
+				{#if loading || (remote && !mine)}
+					<p class="px-2 py-1.5 text-muted-foreground" role="status">Searching…</p>
+				{:else if typeof empty === 'string'}
+					<p class="px-2 py-1.5 text-muted-foreground" role="status">{empty}</p>
+				{:else}
+					<div class="px-2 py-1.5" role="status">{@render empty(query.trim())}</div>
+				{/if}
 			{/if}
 		</Command.List>
 	</Command.Root>

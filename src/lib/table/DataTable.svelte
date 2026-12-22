@@ -29,10 +29,11 @@
 		/** Listed in the columns menu. Default true; false for the column naming the row. */
 		hideable?: boolean;
 		/**
-		 * Shown once the table is this wide (Tailwind's breakpoint widths, read against the table,
-		 * not the window: a sidebar beside it counts); always shown when omitted.
+		 * Shown once the table is this wide: a breakpoint's width (Tailwind's) or a number of px,
+		 * read against the table, not the window, so a sidebar beside it counts. Always shown when
+		 * omitted.
 		 */
-		from?: Breakpoint;
+		from?: Breakpoint | number;
 		/** What the column holds, said on hovering its header (in place of an ⓘ). */
 		hint?: string;
 		/**
@@ -153,7 +154,8 @@
 	};
 	/** Why the table itself leaves a column out now, whatever the user chose: for the menu. */
 	const dropped = (c: DataTableColumn<Row>): string | null =>
-		c.from && (tableWidth || BREAKPOINTS.xl) < BREAKPOINTS[c.from]
+		c.from &&
+		(tableWidth || BREAKPOINTS.xl) < (typeof c.from === 'number' ? c.from : BREAKPOINTS[c.from])
 			? 'Too narrow'
 			: c.hideSame && same(c)
 				? 'All the same'
