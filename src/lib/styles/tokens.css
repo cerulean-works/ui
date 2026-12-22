@@ -195,9 +195,11 @@
 	--muted: color-mix(in oklch, var(--theme-pole) calc(6% * var(--k)), var(--background));
 	--popover: color-mix(in oklch, var(--theme-pole) calc(4.5% * var(--k)), var(--background));
 	--sidebar: color-mix(in oklch, black calc(30% * var(--k)), var(--background));
-	--sidebar-accent: color-mix(in oklch, var(--theme-pole) calc(3% * var(--k)), var(--sidebar));
+	/* The current row reads on the sidebar's near-black (3% did not: visual check, 2026-12-22). */
+	--sidebar-accent: color-mix(in oklch, var(--theme-pole) calc(8% * var(--k)), var(--sidebar));
 	--border: color-mix(in oklch, var(--theme-pole) calc(13% * var(--k)), var(--background));
-	--divider: color-mix(in oklch, var(--theme-pole) calc(7% * var(--k)), var(--background));
+	/* A rule must part a popover's footer and field from its list, a step above its 4.5% fill. */
+	--divider: color-mix(in oklch, var(--theme-pole) calc(10% * var(--k)), var(--background));
 	--primary-foreground: oklch(0.16 0.01 265);
 }
 

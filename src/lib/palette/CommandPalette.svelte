@@ -45,7 +45,18 @@
 	let sketchShown = $state(false);
 	$effect(() => {
 		if (!sketching) return void (sketchShown = false);
-		const timer = setTimeout(() => (sketchShown = true), SKETCH_MS);
+		// In the bar a level entered keeps the list's height: its sketch fills it at once.
+		const at = palette.variant === 'bar' && untrack(() => held) > LIST_PADDING ? 0 : SKETCH_MS;
+		const timer = setTimeout(() => (sketchShown = true), at);
+		return () => clearTimeout(timer);
+	});
+
+	/** A search still out after 300ms shows its spinner; a quick one shows nothing (no flicker
+	 * on every key). */
+	let spinning = $state(false);
+	$effect(() => {
+		if (!palette.loading) return void (spinning = false);
+		const timer = setTimeout(() => (spinning = true), 300);
 		return () => clearTimeout(timer);
 	});
 
@@ -60,17 +71,15 @@
 	let contentHeight = $state(0);
 	/**
 	 * The bar's list height, its rows' own, kept as it was until they are measured again: never
-	 * the cap or nothing for a frame. Opening takes it at once (the bar's own animation covers
-	 * it); typing, a level and rows that arrive ease to the new one, as the dialog's list does
-	 * (Harry, 2026-12-22: no empty band over a narrowed list). A pending answer holds it, and
-	 * closing keeps it while the bar folds.
+	 * the cap or nothing for a frame. It changes at once, rows in place, and the clip around it
+	 * (`rowsHeight`, anchored to the field) eases its edge: opening, typing (Harry, 2026-12-22:
+	 * no empty band over a narrowed list), a level, rows that arrive, closing. A pending answer
+	 * holds it, the level's sketch shown inside, so it eases once when the rows come.
 	 */
 	let held = $state(0);
-	let eased = $state(false);
+	let rowsHeight = $state(0);
 	let content: HTMLElement | undefined = $state();
 	let wasOpen = false;
-	let easeFrame = 0;
-	$effect(() => () => cancelAnimationFrame(easeFrame));
 	$effect(() => {
 		if (palette.variant !== 'bar') return;
 		const open = palette.open;
@@ -83,14 +92,9 @@
 		}
 		const opening = !wasOpen;
 		wasOpen = true;
-		if (opening) {
-			eased = false;
-			cancelAnimationFrame(easeFrame);
-			easeFrame = requestAnimationFrame(() => (eased = true));
-		}
-		// A search answering over rows already shown keeps them still; a level with none yet
-		// measures (its footer, then the sketch once shown).
-		if (palette.loading && palette.rows.length && held && !opening) return;
+		// A pending answer (a search over rows shown, a level loading) keeps the height; a list
+		// with nothing in it yet (opened straight into a loading level) takes its own.
+		if (palette.loading && held > LIST_PADDING && !opening) return;
 		// Effects run once the DOM is updated: the rows are laid out, so this is their height now.
 		// The content is measured, not the list, so the list's own height (still the last) is where
 		// an ease starts.
@@ -257,7 +261,7 @@
 		onblur={palette.variant === 'inline' ? palette.fold : undefined}
 	/>
 	<!-- Inline, the beam across the field's top edge says it is loading instead. -->
-	{#if palette.loading && !sketching && palette.variant !== 'inline'}
+	{#if spinning && !sketching && palette.variant !== 'inline'}
 		<Icon name="loader-circle" size="sm" class="animate-spin text-muted-foreground" />
 	{/if}
 {/snippet}
@@ -299,8 +303,7 @@
 		class={[
 			'max-h-[min(60vh,28rem)] overflow-y-auto p-1.5',
 			palette.variant === 'bar' && 'flex flex-col',
-			(palette.variant === 'bar' ? eased : contentHeight) &&
-				'transition-[height] duration-(--motion-fast)'
+			palette.variant !== 'bar' && contentHeight && 'transition-[height] duration-(--motion-fast)'
 		]}
 		style:height={palette.variant === 'bar'
 			? held
@@ -492,13 +495,16 @@
 			if (palette.open && to instanceof Node && !shell?.contains(to)) palette.close();
 		}}
 	>
-		<div class="rows grid" inert={!palette.open}>
-			<!-- Pinned to the field: as the bar opens, the rows nearest it show first. -->
-			<div class="flex min-h-0 flex-col justify-end overflow-hidden">
-				<div class="border-b border-divider">
-					{@render list()}
-					{@render footer()}
-				</div>
+		<!-- A clip anchored to the field: the rows take their place in the key's frame and only its
+			top edge eases, opening, closing, and whenever the list grows or shrinks. -->
+		<div
+			class="rows flex flex-col justify-end overflow-hidden"
+			inert={!palette.open}
+			style:height="{palette.open ? rowsHeight : 0}px"
+		>
+			<div class="flex-none border-b border-divider" bind:offsetHeight={rowsHeight}>
+				{@render list()}
+				{@render footer()}
 			</div>
 		</div>
 		<div class="flex h-11 min-w-0 flex-none items-center gap-1 px-1.5">
@@ -625,14 +631,12 @@
 		--bar-motion: 140ms;
 	}
 	[data-palette-bar] .rows {
-		grid-template-rows: 0fr;
 		opacity: 0;
 		transition:
-			grid-template-rows var(--bar-motion) var(--motion-ease),
+			height var(--bar-motion) var(--motion-ease),
 			opacity var(--bar-motion) var(--motion-ease);
 	}
 	[data-palette-bar][data-open] .rows {
-		grid-template-rows: 1fr;
 		opacity: 1;
 	}
 	/* Status, places and actions fold away while the rows show, so the field has the row. */

@@ -171,12 +171,14 @@ describe('BottomBar', () => {
 			items: () =>
 				Array.from({ length: n }, (_, i) => ({ id: `v${i}`, label: `Value ${i}`, group: '' }))
 		});
-		async function frames(count = 24) {
+		// The list's own height changes at once; the clip around it, anchored to the field, eases.
+		const clip = () => bar().querySelector<HTMLElement>('.rows')!;
+		async function frames(count = 24, of: () => number = () => scroller().offsetHeight) {
 			const heights: number[] = [];
 			for (let f = 0; f < count; f++) {
 				await new Promise((r) => requestAnimationFrame(r));
 				// No list (an input level, closed): no height.
-				heights.push(bar().querySelector('[role="listbox"]') ? scroller().offsetHeight : 0);
+				heights.push(bar().querySelector('[role="listbox"]') ? of() : 0);
 			}
 			return heights;
 		}
@@ -194,16 +196,31 @@ describe('BottomBar', () => {
 			const { palette } = await mount();
 			palette.show(level(3));
 			await frames();
-			const before = scroller().offsetHeight;
+			const before = clip().offsetHeight;
 			palette.enter({
 				key: 'x',
 				item: { id: 'x', label: 'x', group: '', level: () => level(30) }
 			} as never);
-			const heights = await frames();
+			// The row by the field, measured from the field: in place from the key's frame on.
+			const fromField = () => {
+				const options = bar().querySelectorAll('[role="option"]');
+				return Math.round(
+					field().getBoundingClientRect().top -
+						options[options.length - 1].getBoundingClientRect().bottom
+				);
+			};
+			const offsets: number[] = [];
+			const heights: number[] = [];
+			for (let f = 0; f < 24; f++) {
+				await new Promise((r) => requestAnimationFrame(r));
+				offsets.push(fromField());
+				heights.push(clip().offsetHeight);
+			}
+			expect(new Set(offsets).size).toBe(1);
 			const after = heights.at(-1)!;
 			expect(after).toBeGreaterThan(before + 100);
 			expect(Math.max(...heights)).toBeLessThanOrEqual(after + 1);
-			// Eased: some frame sits strictly between the two heights.
+			// Its edge eased: some frame sits strictly between the two heights.
 			expect(heights.some((h) => h > before + 10 && h < after - 10)).toBe(true);
 		});
 
@@ -216,9 +233,9 @@ describe('BottomBar', () => {
 				item: { id: 'x', label: 'x', group: '', level: () => level(30) }
 			} as never);
 			await frames();
-			const tall = scroller().offsetHeight;
+			const tall = clip().offsetHeight;
 			palette.up();
-			const heights = await frames();
+			const heights = await frames(24, () => clip().offsetHeight);
 			const short = heights.at(-1)!;
 			expect(short).toBeLessThan(tall - 100);
 			expect(Math.max(...heights)).toBeLessThanOrEqual(tall + 1);
@@ -255,6 +272,43 @@ describe('BottomBar', () => {
 			// Every frame the list is still there, it is its open height: never more, less or none.
 			expect(heights[0]).toBeGreaterThan(0);
 			for (const h of heights.filter(Boolean)) expect(Math.abs(h - open)).toBeLessThanOrEqual(1);
+		});
+
+		it('entering a level that loads, holds its height until the rows come, then eases once', async () => {
+			const { palette } = await mount();
+			palette.show(level(6));
+			await frames();
+			const before = clip().offsetHeight;
+			palette.enter({
+				key: 'x',
+				item: {
+					id: 'x',
+					label: 'x',
+					group: '',
+					level: () => ({
+						id: 'later',
+						label: 'Later',
+						load: () =>
+							new Promise((r) =>
+								setTimeout(
+									() =>
+										r(
+											Array.from({ length: 20 }, (_, i) => ({
+												id: `l${i}`,
+												label: `Later ${i}`,
+												group: ''
+											}))
+										),
+									150
+								)
+							)
+					})
+				}
+			} as never);
+			const heights = await frames(30, () => clip().offsetHeight);
+			// Never dips below where it was while the answer is out.
+			expect(Math.min(...heights)).toBeGreaterThanOrEqual(before - 1);
+			expect(heights.at(-1)!).toBeGreaterThan(before + 100);
 		});
 
 		it('opened straight into a loading level, shows its padding, never the cap', async () => {

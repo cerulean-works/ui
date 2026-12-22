@@ -334,4 +334,35 @@ describe("CommandPalette, Breadcrumbs' bar kept", () => {
 			.element(page.getByRole('dialog', { name: 'Command palette' }))
 			.not.toBeInTheDocument();
 	});
+
+	it('shows the search spinner only for a search still out after 300ms', async () => {
+		const keymap = new Keymap({ navigate: vi.fn() });
+		const palette = new PaletteController({ keymap });
+		let wait = 60;
+		// A row that matches every search, so the list is never empty (an empty one shows its
+		// sketch, not the spinner).
+		palette.source({
+			id: 'always',
+			items: () => [{ id: 'q', label: 'quick slow', group: 'Here' }]
+		});
+		palette.source({
+			id: 'remote',
+			search: (q) =>
+				new Promise<CommandItem[]>((r) =>
+					setTimeout(() => r([{ id: q, label: q, group: 'Found' }]), wait)
+				)
+		});
+		render(PaletteFixture, { keymap, palette });
+		palette.show();
+		const spinner = () => document.querySelector('[role="dialog"] .animate-spin');
+		let seen = false;
+		const watch = setInterval(() => (seen ||= !!spinner()), 10);
+		palette.query = 'quick';
+		await new Promise((r) => setTimeout(r, 400));
+		expect(seen).toBe(false);
+		wait = 900;
+		palette.query = 'slow';
+		await vi.waitFor(() => expect(spinner()).not.toBeNull(), { timeout: 800 });
+		clearInterval(watch);
+	});
 });
