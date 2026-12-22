@@ -5,14 +5,19 @@
 		id: string;
 		name: string;
 		site: string;
+		tags: string[];
+		bytes: bigint;
 	}
 	const rows: Host[] = [
-		{ id: 'a', name: 'static.crates.io', site: 'rust' },
-		{ id: 'b', name: 'pypi.org', site: 'python' }
+		{ id: 'a', name: 'static.crates.io', site: 'rust', tags: ['cdn'], bytes: 10n },
+		{ id: 'b', name: 'pypi.org', site: 'rust', tags: ['index'], bytes: 20n }
 	];
 	const columns: DataTableColumn<Host>[] = [
 		{ id: 'name', label: 'Host', value: (h) => h.name },
-		{ id: 'site', label: 'Site', cell: site, hideSame: true, head: siteHead }
+		// Every row is rust, but the header holds the filter that made it so: it stays.
+		{ id: 'site', label: 'Site', value: (h) => h.site, cell: site, hideSame: true, head: siteHead },
+		{ id: 'tags', label: 'Tags', value: (h) => new Set(h.tags), hideSame: true },
+		{ id: 'bytes', label: 'Bytes', value: (h) => h.bytes, hideSame: true }
 	];
 </script>
 

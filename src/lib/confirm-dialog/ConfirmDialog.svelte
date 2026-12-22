@@ -90,14 +90,16 @@
 	let edited = $state(false);
 	let field = $state<HTMLInputElement | null>(null);
 	let cancel = $state<HTMLElement | null>(null);
-	let form = $state<HTMLFormElement | null>(null);
-	/** The first of the change's own fields: typing goes there, not to Cancel. */
-	const firstField = () =>
-		children
-			? form?.querySelector<HTMLElement>(
-					'input:not([type="hidden"]), textarea, select, [data-slot="select-trigger"], [role="combobox"]'
-				)
-			: null;
+	let own = $state<HTMLElement | null>(null);
+	/** The first of the change's own fields that takes typing: focus goes there, not to Cancel. */
+	const FIELD = [
+		'input:not([type="hidden"]):not(:disabled):not([readonly])',
+		'textarea:not(:disabled):not([readonly])',
+		'select:not(:disabled)',
+		'[data-slot="select-trigger"]:not(:disabled)',
+		'[role="combobox"]:not([aria-disabled="true"])'
+	].join(', ');
+	const firstField = () => own?.querySelector<HTMLElement>(FIELD) ?? null;
 	let action = $state<HTMLElement | null>(null);
 
 	// Opened again, from here or by the parent, it starts clean.
@@ -188,8 +190,8 @@
 				{/each}
 			</ul>
 		{/if}
-		<form bind:this={form} class="grid gap-4" onsubmit={confirm}>
-			{@render children?.()}
+		<form class="grid gap-4" onsubmit={confirm}>
+			{#if children}<div bind:this={own} class="contents">{@render children()}</div>{/if}
 			{#if reason !== undefined}
 				<div class="grid gap-1.5">
 					<Label for="{uid}-reason"><span {@attach hint(reasonHint)}>Reason</span></Label>

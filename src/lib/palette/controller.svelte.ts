@@ -901,9 +901,14 @@ export class PaletteController {
 			// Only this app's own places: `preloadData` rejects any other, and a read ahead that
 			// fails is no matter (Enter reads it again).
 			const href = item?.href;
+			const preload = this.#options.preload;
+			if (!href || !preload || !URL.canParse(href, location.href)) return;
 			// eslint-disable-next-line svelte/prefer-svelte-reactivity -- read once, never rendered
-			if (href && new URL(href, location.href).origin === location.origin)
-				void Promise.resolve(this.#options.preload?.(href)).catch(() => {});
+			if (new URL(href, location.href).origin !== location.origin) return;
+			// A preload that throws, at once or later, is caught alike.
+			void Promise.resolve()
+				.then(() => preload(href))
+				.catch(() => {});
 		}, REST_MS);
 	}
 

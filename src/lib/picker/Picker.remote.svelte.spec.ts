@@ -126,8 +126,9 @@ describe('Picker, levels', () => {
 		render(Fixture, { search: async () => [], empty });
 		await box().click();
 		await userEvent.keyboard('zed');
-		await expect
-			.element(page.getByText('Invite zed: they appear after their first sign-in'))
-			.toBeVisible();
+		const next = page.getByText('Invite zed: they appear after their first sign-in');
+		await expect.element(next).toBeVisible();
+		// Under the list, not an option in it.
+		expect(next.element().closest('[role="listbox"]')).toBeNull();
 	});
 });

@@ -115,8 +115,10 @@ describe('DataTable, as the apps use it', () => {
 		await expect.element(page.getByRole('columnheader', { name: /Site/ })).not.toBeInTheDocument();
 	});
 
-	it('keeps a hideSame column with no value to compare: its cells are a snippet alone', async () => {
+	it('keeps a hideSame column whose header filters, and compares sets and bigints by value', async () => {
 		render(ColumnFixture);
+		await expect.element(page.getByRole('columnheader', { name: 'Tags' })).toBeVisible();
+		await expect.element(page.getByRole('columnheader', { name: 'Bytes' })).toBeVisible();
 		await expect.element(page.getByRole('columnheader', { name: 'Site' })).toBeVisible();
 		await expect.element(page.getByTestId('site-filter')).toBeVisible();
 		// The other columns keep their own headers, sort buttons included.

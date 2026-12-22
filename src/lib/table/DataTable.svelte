@@ -151,13 +151,28 @@
 
 	/** The table's own width; until measured (the server), a laptop's, so wide columns render. */
 	let tableWidth = $state(0);
-	/** Every row shows the same in it (and there are two or more rows). */
+	/** Sets and maps as their entries, a bigint as its digits: what JSON would drop or refuse. */
+	const plain = (_: string, x: unknown) =>
+		x instanceof Set || x instanceof Map ? [...x] : typeof x === 'bigint' ? `${x}n` : x;
+	/** What a value holds, to compare: a date by its time, an object by its contents. */
+	const held = (v: unknown): unknown => {
+		if (v instanceof Date) return v.getTime();
+		if (typeof v === 'bigint') return `${v}n`;
+		return v !== null && typeof v === 'object' ? JSON.stringify(v, plain) : v;
+	};
+	/**
+	 * Every row shows the same in it (and there are two or more rows). Only a column with a
+	 * `format` or `value` to read, and no header of its own (its filter would go with it).
+	 */
 	const same = (c: DataTableColumn<Row>) => {
-		if (rows.length < 2 || (!c.format && !c.value)) return false;
-		// An object (a date) compares by what it holds, not as `[object Object]`.
-		const shows = (row: Row) => (c.format ? c.format(row) : JSON.stringify(c.value?.(row) ?? null));
-		const first = shows(rows[0]);
-		return rows.every((row) => shows(row) === first);
+		if (rows.length < 2 || (!c.format && !c.value) || c.head) return false;
+		try {
+			const shows = (row: Row) => (c.format ? c.format(row) : held(c.value?.(row)));
+			const first = shows(rows[0]);
+			return rows.every((row) => Object.is(shows(row), first));
+		} catch {
+			return false;
+		}
 	};
 	/** Why the table itself leaves a column out now, whatever the user chose: for the menu. */
 	const dropped = (c: DataTableColumn<Row>): string | null =>

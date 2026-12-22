@@ -416,11 +416,14 @@
 					<p class="px-2 py-1.5 text-muted-foreground" role="status">Searching…</p>
 				{:else if typeof empty === 'string'}
 					<p class="px-2 py-1.5 text-muted-foreground" role="status">{empty}</p>
-				{:else}
-					<div class="px-2 py-1.5" role="status">{@render empty(query.trim())}</div>
 				{/if}
 			{/if}
 		</Command.List>
+		<!-- What to do next sits under the list, not in it: its link or button is no option, and
+			Tab reaches it from the field. -->
+		{#if typeof empty === 'function' && !creates && !failed && !shown.length && !(loading || (remote && !mine))}
+			<div class="border-t border-divider px-3 py-2">{@render empty(query.trim())}</div>
+		{/if}
 	</Command.Root>
 {/snippet}
 

@@ -158,4 +158,18 @@ describe('ConfirmDialog', () => {
 			.poll(() => page.getByRole('alertdialog').element().getBoundingClientRect().width)
 			.toBe(512);
 	});
+
+	it('opens on the name field when its own children hold nothing to type in', async () => {
+		const children = createRawSnippet(() => ({
+			render: () => '<dl><dt>Refs</dt><dd>main</dd><input disabled aria-label="Locked" /></dl>'
+		}));
+		render(ConfirmDialog, {
+			...props,
+			children,
+			reason: '',
+			confirmText: 'sweep-17',
+			onconfirm: vi.fn()
+		});
+		await expect.element(page.getByRole('textbox', { name: /sweep-17/ })).toHaveFocus();
+	});
 });

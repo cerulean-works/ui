@@ -54,8 +54,8 @@
 					label: 'Search',
 					keys: '/',
 					run: () => palette.show(),
-					// A list page's own search field (`listKeys`) takes `/` while it is there.
-					when: () => !document.querySelector('[data-list-search]')
+					// A list that searches (`listKeys`, with a field or its own search) takes `/`.
+					when: () => !keymap.shortcuts.some((s) => s.id === 'list-search' && s.when?.() !== false)
 				}
 			]
 		})
