@@ -7,6 +7,10 @@
 		controller?: PaletteController;
 		/** Inline: drawn behind the field, for a band on its top edge (position it `absolute`). */
 		above?: Snippet;
+		/** Bar: before the field, shown open or closed (live status). */
+		start?: Snippet;
+		/** Bar: after the field, folded away while the rows show (places, actions). */
+		end?: Snippet;
 		class?: string;
 	}
 
@@ -19,13 +23,13 @@
 <script lang="ts">
 	import Icon from '../icon/Icon.svelte';
 	import Keys from '../keys/Keys.svelte';
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import * as Dialog from '../dialog/index.js';
 	import { cn } from '../utils/index.js';
 	import { getPalette } from './controller.svelte.js';
 	import type { CommandItem } from './types.js';
 
-	let { controller, above, class: className }: CommandPaletteProps = $props();
+	let { controller, above, start, end, class: className }: CommandPaletteProps = $props();
 	// Read once: a palette view draws one controller for its life.
 	// svelte-ignore state_referenced_locally
 	const palette = controller ?? getPalette();
@@ -92,6 +96,39 @@
 	function keepFocus(event: PointerEvent) {
 		if (!(event.target instanceof Element && event.target.closest('input'))) event.preventDefault();
 	}
+
+	let input = $state<HTMLInputElement>();
+	let shell = $state<HTMLElement>();
+	/**
+	 * The bar, open: the field takes focus and a press outside closes it (a bar, not a modal: no
+	 * trap). Closed, focus goes back where it was, so ⌘ K and Escape leave the page as it was.
+	 */
+	$effect(() => {
+		if (palette.variant !== 'bar' || !palette.open) return;
+		const before = untrack(() =>
+			document.activeElement instanceof HTMLElement && document.activeElement !== input
+				? document.activeElement
+				: null
+		);
+		input?.focus();
+		const away = (event: PointerEvent) => {
+			if (!shell?.contains(event.target as Node)) palette.close();
+		};
+		document.addEventListener('pointerdown', away, true);
+		return () => {
+			document.removeEventListener('pointerdown', away, true);
+			if (document.activeElement !== input) return;
+			input?.blur();
+			if (before?.isConnected) before.focus();
+		};
+	});
+
+	/** The bar's field, focused while closed (a click, Tab): it opens. */
+	function opened() {
+		if (palette.variant === 'bar') {
+			if (!palette.open) palette.show();
+		} else palette.peek();
+	}
 </script>
 
 <!--
@@ -130,6 +167,7 @@
 
 {#snippet field()}
 	<input
+		bind:this={input}
 		bind:value={palette.query}
 		class="h-full min-w-0 flex-1 bg-transparent text-large outline-none placeholder:text-faint"
 		placeholder={palette.placeholder}
@@ -142,11 +180,11 @@
 		autocomplete="off"
 		spellcheck="false"
 		onkeydown={keydown}
-		onfocus={palette.peek}
+		onfocus={opened}
 		onblur={palette.variant === 'inline' ? palette.fold : undefined}
 	/>
 	<!-- Inline, the beam across the field's top edge says it is loading instead. -->
-	{#if palette.loading && !sketching && palette.variant === 'dialog'}
+	{#if palette.loading && !sketching && palette.variant !== 'inline'}
 		<Icon name="loader-circle" size="sm" class="animate-spin text-muted-foreground" />
 	{/if}
 {/snippet}
@@ -330,6 +368,44 @@
 			{@render footer()}
 		</Dialog.Content>
 	</Dialog.Root>
+{:else if palette.variant === 'bar'}
+	<!-- One surface: the rows open above the 44px field row and fold back into it. The rows keep
+		their height while typing, so only opening and closing move it. -->
+	<div
+		bind:this={shell}
+		role="presentation"
+		data-palette-bar
+		data-open={palette.open || undefined}
+		class={cn(
+			'flex flex-col overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-popover',
+			className
+		)}
+		onpointerdown={(e) => palette.open && keepFocus(e)}
+	>
+		<div class="rows grid" inert={!palette.open}>
+			<div class="min-h-0 overflow-hidden">
+				<div class="border-b border-divider">
+					{@render list()}
+					{@render footer()}
+				</div>
+			</div>
+		</div>
+		<div class="flex h-11 min-w-0 flex-none items-center gap-1 px-1.5">
+			{@render start?.()}
+			<label class="flex h-8 min-w-0 flex-1 cursor-text items-center gap-2 px-1.5">
+				<Icon name="search" size="sm" class="text-muted-foreground" />
+				{@render chips()}
+				{@render field()}
+				{#if !palette.open}<Keys keys="⌘ K" class="max-sm:hidden" />{/if}
+			</label>
+			{#if end}
+				<div class="end flex flex-none items-center gap-0.5 overflow-hidden" inert={palette.open}>
+					<span class="mx-1 h-5 w-px bg-divider" aria-hidden="true"></span>
+					{@render end()}
+				</div>
+			{/if}
+		</div>
+	</div>
 {:else}
 	<div class={cn('relative h-12', className)}>
 		{@render above?.()}
@@ -427,6 +503,34 @@
 			width: 100%;
 			opacity: 0.5;
 		}
+	}
+	/* The bar opens and closes in 140ms: key to settled measures about 20ms more (a frame to
+		start, one to see it end), so 150 to 170ms as Linear's palette (171ms in, 145ms out). Its
+		rows hold one height while typing, so nothing else moves. */
+	[data-palette-bar] {
+		--bar-motion: 140ms;
+	}
+	[data-palette-bar] .rows {
+		grid-template-rows: 0fr;
+		opacity: 0;
+		transition:
+			grid-template-rows var(--bar-motion) var(--motion-ease),
+			opacity var(--bar-motion) var(--motion-ease);
+	}
+	[data-palette-bar][data-open] .rows {
+		grid-template-rows: 1fr;
+		opacity: 1;
+	}
+	/* Places and actions fold away while the rows show, so the field has the row. */
+	[data-palette-bar] .end {
+		max-width: 24rem;
+		transition:
+			max-width var(--bar-motion) var(--motion-ease),
+			opacity var(--motion-fast) var(--motion-ease);
+	}
+	[data-palette-bar][data-open] .end {
+		max-width: 0;
+		opacity: 0;
 	}
 	@keyframes level-in {
 		from {

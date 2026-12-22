@@ -210,6 +210,16 @@ export class Keymap {
 	}
 }
 
+/** The place a path is in: the longest href it starts with, so a run is under Runs. */
+export function placeAt(places: Place[], path: string): Place | null {
+	let best: Place | null = null;
+	for (const p of places) {
+		const inside = path === p.href || path.startsWith(p.href.replace(/\/$/, '') + '/');
+		if (inside && (!best || p.href.length > best.href.length)) best = p;
+	}
+	return best;
+}
+
 /** The list with each id kept once, its latest entry in its first entry's place. */
 export function latest<T extends { id: string }>(list: T[]): T[] {
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- a local, never rendered

@@ -19,7 +19,7 @@
 	import { onMount } from 'svelte';
 	import { hint } from '../hint/hint.svelte.js';
 	import Icon from '../icon/Icon.svelte';
-	import { getKeymap, type Place } from '../keys/keymap.svelte.js';
+	import { getKeymap, placeAt, type Place } from '../keys/keymap.svelte.js';
 	import { goOnPress } from '../keys/press.js';
 	import { DRAWER_BELOW, SIDEBAR_WIDTH, getSidebar } from './state.svelte.js';
 
@@ -62,15 +62,7 @@
 	});
 
 	const listed = $derived(keymap.places.filter((p) => p.nav !== false));
-	// The place the path is in: the longest href it starts with, so a run is under Runs.
-	const current = $derived(
-		listed
-			.filter((p) => path === p.href || path.startsWith(p.href.replace(/\/$/, '') + '/'))
-			.reduce<Place | null>(
-				(best, p) => (best && best.href.length >= p.href.length ? best : p),
-				null
-			)
-	);
+	const current = $derived(placeAt(listed, path));
 	const top = $derived(listed.filter((p) => !p.parent));
 	const under = (id: string) => listed.filter((p) => p.parent === id);
 	const opened = (p: Place) => current?.id === p.id || current?.parent === p.id;

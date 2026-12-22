@@ -35,9 +35,10 @@ export interface PaletteOptions {
 	keymap?: Keymap;
 	/** Goes to a row's href; default the keymap's, else a full page load. */
 	navigate?: (href: string) => void;
-	/** `dialog` (⌘ K, default) or `inline` (a field on a page whose rows open under it: they
-	 * peek on focus and show in full on typing or ↓). */
-	variant?: 'dialog' | 'inline';
+	/** `dialog` (⌘ K, default), `inline` (a field on a page whose rows open under it: they
+	 * peek on focus and show in full on typing or ↓) or `bar` (the field in the bottom bar, its
+	 * rows opening above it; open and closed as the dialog is). */
+	variant?: 'dialog' | 'inline' | 'bar';
 	/** The field's placeholder at the top level (default `Search or jump to…`). */
 	placeholder?: string;
 	/** Rows shown per section; the rest are a search away (default 50). */
@@ -86,7 +87,7 @@ interface Answer {
 const NO_ANSWER: Answer = { query: '', items: [] };
 
 export class PaletteController {
-	readonly variant: 'dialog' | 'inline';
+	readonly variant: 'dialog' | 'inline' | 'bar';
 	readonly #keymap: Keymap | undefined;
 	readonly #navigate: (href: string) => void;
 	readonly #options: PaletteOptions;
@@ -170,9 +171,9 @@ export class PaletteController {
 	/** The level open, or null at the top. */
 	readonly level = $derived(this.#stack.at(-1)?.level ?? null);
 
-	/** The rows show: the dialog is open, or the inline field is in use. */
+	/** The rows show: the dialog or the bar is open, or the inline field is in use. */
 	get visible(): boolean {
-		if (this.variant === 'dialog') return this.#open;
+		if (this.variant !== 'inline') return this.#open;
 		return !!this.#query || this.#stack.length > 0 || this.#expanded || this.#peek;
 	}
 	/** Inline, focused with nothing typed: only the first section shows. */
@@ -521,10 +522,10 @@ export class PaletteController {
 		}
 		if ((key === 'Tab' && !event.shiftKey) || (key === 'ArrowRight' && atEnd)) {
 			if (!this.visible) return false;
-			// In the dialog, Tab stays whether or not the row opens. Inline, it goes on to the page,
-			// and opens nothing from a peek: the list is only being glanced at.
+			// In the dialog and the bar, Tab stays whether or not the row opens. Inline, it goes on
+			// to the page, and opens nothing from a peek: the list is only being glanced at.
 			if (this.variant === 'inline' && this.peeking) return false;
-			return this.enter() || (key === 'Tab' && this.variant === 'dialog');
+			return this.enter() || (key === 'Tab' && this.variant !== 'inline');
 		}
 		const backspace = key === 'Backspace' && !this.#query && !event.repeat;
 		if (this.#stack.length && (backspace || (key === 'ArrowLeft' && atStart))) return this.up();
