@@ -1,5 +1,6 @@
 import type { Attachment } from 'svelte/attachments';
 import type { Keymap, Shortcut } from './keymap.svelte.js';
+import { matchesChord, parseKeys } from './chords.js';
 
 /** Fields keys are typed into: not a checkbox, a radio, a button or a slider. */
 const FIELDS = [
@@ -142,17 +143,21 @@ export function listKeys(options: ListKeysOptions = {}): Attachment<HTMLElement>
 		const menuOf = (row: HTMLElement) => row.querySelector<HTMLElement>('[data-row-menu]');
 		const actions = options.actions ?? ((row: HTMLElement) => menuOf(row)?.click());
 		const hasActions = (row: HTMLElement | null) => !!row && (!!options.actions || !!menuOf(row));
+		// Listed for `?` only: the keys are answered below, ⌘ K before the palette's own.
 		const unlist = options.keymap?.register({
-			shortcuts: LIST_SHORTCUTS.filter((s) => search || s.id !== 'list-search').map((s) =>
-				s.id === 'list-actions'
-					? {
-							...s,
-							when: () => hasActions(live()) && !layerOpen() && owner(node),
-							run: () => actions(live()!)
-						}
-					: s
-			)
+			shortcuts: LIST_SHORTCUTS.filter((s) => search || s.id !== 'list-search')
 		});
+		// ⌘ K on a row in the cursor is the row's: taken in capture, ahead of the palette's ⌘ K
+		// whatever registered last, and only by the list that owns the keys.
+		const actionKeys = parseKeys('⌘ K')[0];
+		const onactions = (e: KeyboardEvent) => {
+			const row = live();
+			if (e.defaultPrevented || e.isComposing || inField(e.target) || layerOpen()) return;
+			if (!matchesChord(e, actionKeys) || !hasActions(row) || !owner(node)) return;
+			e.preventDefault();
+			e.stopImmediatePropagation();
+			actions(row!);
+		};
 		const mark = (list: HTMLElement[]) => {
 			for (const row of list) row.toggleAttribute('data-cursor', row === cursor);
 			cursor?.scrollIntoView({ block: 'nearest' });
@@ -201,7 +206,12 @@ export function listKeys(options: ListKeysOptions = {}): Attachment<HTMLElement>
 			else if (key === 'Enter' || key === 'ArrowRight') {
 				e.preventDefault();
 				const closed = key === 'ArrowRight' && expander(cursor, false);
+				const child = list[at + 1];
+				// An open group's Right goes to its first child, as a tree does.
+				const into =
+					key === 'ArrowRight' && expander(cursor, true) && child && depth(child) > depth(cursor);
 				if (closed) closed.click();
+				else if (into) move(child);
 				else open(cursor);
 			} else if (key === 'ArrowLeft') {
 				e.preventDefault();
@@ -228,10 +238,12 @@ export function listKeys(options: ListKeysOptions = {}): Attachment<HTMLElement>
 		};
 		lists.add(node);
 		window.addEventListener('keydown', onkeydown);
+		window.addEventListener('keydown', onactions, true);
 		node.addEventListener('pointermove', onpointermove);
 		return () => {
 			lists.delete(node);
 			window.removeEventListener('keydown', onkeydown);
+			window.removeEventListener('keydown', onactions, true);
 			node.removeEventListener('pointermove', onpointermove);
 			unlist?.();
 		};

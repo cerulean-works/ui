@@ -57,6 +57,7 @@ describe('listKeys', () => {
 			'list-last',
 			'list-open',
 			'list-back',
+			'list-actions',
 			'list-select',
 			'list-extend',
 			'list-escape'
@@ -191,24 +192,29 @@ describe('listKeys', () => {
 		if (typeof stop === 'function') stop();
 	});
 
-	it('opens the row in the cursor its actions with ⌘ K, through the keymap', () => {
+	it("opens the row in the cursor its actions with ⌘ K, ahead of the palette's", () => {
 		const ul = list(2);
 		const keymap = new Keymap({ navigate: () => {} });
+		const actions = vi.fn();
+		const stop = listKeys({ keymap, actions })(ul);
+		// Registered after the list, as a layout drawing its KeyboardLayer below the page does.
 		const palette = vi.fn();
 		keymap.register({
 			shortcuts: [{ id: 'palette', label: 'P', keys: '⌘ K', anywhere: true, run: palette }]
 		});
-		const actions = vi.fn();
-		const stop = listKeys({ keymap, actions })(ul);
-		const meta = { metaKey: true, ctrlKey: false };
-		const k = (init = meta) =>
-			keymap.press(new KeyboardEvent('keydown', { key: 'k', cancelable: true, ...init }));
+		const onkey = (e: KeyboardEvent) => keymap.press(e);
+		window.addEventListener('keydown', onkey);
+		const k = () =>
+			window.dispatchEvent(
+				new KeyboardEvent('keydown', { key: 'k', metaKey: true, cancelable: true })
+			);
 		k();
 		expect(palette).toHaveBeenCalledOnce();
 		press('ArrowDown');
 		k();
 		expect(actions).toHaveBeenCalledWith(ul.querySelector('li'));
 		expect(palette).toHaveBeenCalledOnce();
+		window.removeEventListener('keydown', onkey);
 		if (typeof stop === 'function') stop();
 	});
 
