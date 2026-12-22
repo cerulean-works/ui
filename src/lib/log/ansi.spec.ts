@@ -76,6 +76,12 @@ describe('parseAnsi', () => {
 		expect(plain(parseAnsi('a\x00b\x07c\x08d\te\r\nf\rg\x7f\x9bh'))).toBe('abcd\te\nf\rgh');
 	});
 
+	it('reads truecolor in the colon form, its colour-space id skipped', () => {
+		const semi = renderLog(`${E}[38;2;255;0;0mfail`, off)[0].spans[0].cls;
+		expect(renderLog(`${E}[38:2::255:0:0mfail`, off)[0].spans[0].cls).toBe(semi);
+		expect(renderLog(`${E}[38:2:0:255:0:0mfail`, off)[0].spans[0].cls).toBe(semi);
+	});
+
 	it('mutes every matching line with a global muted pattern', () => {
 		const lines = renderLog('nest: a\nnest: b\nnest: c', { highlight: false, muted: /^nest: /g });
 		expect(lines.map((l) => l.kind)).toEqual(['platform', 'platform', 'platform']);

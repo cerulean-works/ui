@@ -16,7 +16,7 @@
 </script>
 
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
 	import { hint } from '../hint/hint.svelte.js';
 	import Icon from '../icon/Icon.svelte';
@@ -104,6 +104,11 @@
 	const go = goOnPress((href) => {
 		keymap.navigate(href);
 		sidebar.chosen();
+	});
+	// However the page changed (a tap, Enter, the palette), a drawer over it closes.
+	$effect(() => {
+		void path;
+		untrack(() => sidebar.chosen());
 	});
 
 	// Dragging the right edge: the width follows the pointer, held between the bounds.

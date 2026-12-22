@@ -165,7 +165,7 @@
 	 * `format` or `value` to read, and no header of its own (its filter would go with it).
 	 */
 	const same = (c: DataTableColumn<Row>) => {
-		if (rows.length < 2 || (!c.format && !c.value) || c.head) return false;
+		if (rows.length < 2 || (!c.format && !c.value) || c.head || head) return false;
 		try {
 			const shows = (row: Row) => (c.format ? c.format(row) : held(c.value?.(row)));
 			const first = shows(rows[0]);
@@ -344,7 +344,7 @@
 				'sticky top-0 z-3 h-9 border-b border-divider bg-background text-small text-muted-foreground'
 			]}
 			role="row"
-			hidden={!sorted.length && !!(empty || onclear)}
+			hidden={!sorted.length && !!(empty || onclear) && !head && !columns.some((c) => c.head)}
 		>
 			{#if selected}
 				<div class="flex items-center pl-3" role="columnheader">

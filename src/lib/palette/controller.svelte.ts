@@ -523,6 +523,8 @@ export class PaletteController {
 		if (event.ctrlKey && !event.metaKey && key.toLowerCase() === 'x' && !selected)
 			return this.#remove();
 		const meta = event.metaKey || event.ctrlKey;
+		// A folded inline list has no row to act on, whatever it last showed.
+		if (key === 'Enter' && !this.visible) return false;
 		// ⇧ ↵: the place in a new tab, this page left as it is. A row with no place (a run, a
 		// checklist's tick) takes it as Enter.
 		const href = this.activeRow?.item.href;
@@ -649,6 +651,11 @@ export class PaletteController {
 	}
 
 	#move(by: 1 | -1): boolean {
+		// ↓ past the last row of a capped section shows the rest of it (Show all, by the keys).
+		if (by > 0) {
+			const section = this.sections.find((s) => s.rows.at(-1)?.key === this.activeKey);
+			if (section?.more) this.showAll(section.name);
+		}
 		const rows = this.rows.filter((r) => !r.item.disabled);
 		if (!rows.length) return false;
 		const at = rows.findIndex((r) => r.key === this.activeKey);

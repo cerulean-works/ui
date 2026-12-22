@@ -167,6 +167,19 @@ describe('Sidebar', () => {
 		expect(document.activeElement).toBe(opener);
 	});
 
+	it('closes the drawer once the page changes, however it was chosen (a tap, Enter)', async () => {
+		await page.viewport(600, 800);
+		const navigate = vi.fn();
+		const keymap = new Keymap({ navigate, places: PLACES });
+		const sidebar = new SidebarState();
+		const { rerender } = render(SidebarFixture, { keymap, sidebar, path: '/acme/inbox' });
+		await vi.waitFor(() => expect(sidebar.drawer).toBe(true));
+		sidebar.toggle();
+		expect(sidebar.drawerOpen).toBe(true);
+		await rerender({ path: '/acme/projects' });
+		await vi.waitFor(() => expect(sidebar.drawerOpen).toBe(false));
+	});
+
 	it('starts from the value the server read, so the first paint is already right', () => {
 		const sidebar = new SidebarState({ key: 'test', kept: '0.300' });
 		expect([sidebar.open, sidebar.width]).toEqual([false, 300]);

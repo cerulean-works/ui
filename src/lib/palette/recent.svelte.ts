@@ -42,6 +42,16 @@ export function pathOf(href: string): string {
 /** What Recent lifts its rows' scores by: above an equal match elsewhere. */
 export const RECENT_BOOST = 1.25;
 
+/** A visit the palette can show and search: an href and a label, and a detail if any, as text. */
+const wellFormed = (v: unknown): v is Visit => {
+	const o = v as Partial<Visit> | null;
+	return (
+		typeof o?.href === 'string' &&
+		typeof o.label === 'string' &&
+		(o.detail === undefined || typeof o.detail === 'string')
+	);
+};
+
 /**
  * The pages opened lately, newest first, kept in this browser: the palette lists them first.
  * Record a page once it has loaded, and never one that failed (a 404, no access), so Recent never
@@ -84,6 +94,8 @@ export class RecentVisits {
 
 	/** Puts the visit first; an earlier visit to the same path gives way to it. */
 	record(visit: Visit) {
+		// A page with no title yet records nothing, rather than a row search would throw on.
+		if (!wellFormed(visit)) return;
 		this.all = this.#merge([visit], this.all);
 		this.#save();
 	}
@@ -142,7 +154,7 @@ export class RecentVisits {
 		if (typeof localStorage === 'undefined') return [];
 		try {
 			const raw = JSON.parse(localStorage.getItem(this.#storageKey) ?? '[]');
-			return Array.isArray(raw) ? raw.filter((v) => typeof v?.href === 'string') : [];
+			return Array.isArray(raw) ? raw.filter(wellFormed) : [];
 		} catch {
 			return [];
 		}

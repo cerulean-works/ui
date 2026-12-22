@@ -145,4 +145,16 @@ describe('BottomBar', () => {
 		);
 		expect(navigate).toHaveBeenCalledWith('/settings');
 	});
+
+	it("takes a long level's own height when opened straight into it", async () => {
+		const { palette } = await mount();
+		palette.show({
+			id: 'filter',
+			label: 'Filter',
+			items: () =>
+				Array.from({ length: 30 }, (_, i) => ({ id: `f${i}`, label: `Value ${i}`, group: '' }))
+		});
+		const list = () => bar().querySelector<HTMLElement>('[role="listbox"]')!;
+		await vi.waitFor(() => expect(list().getBoundingClientRect().height).toBeGreaterThan(300));
+	});
 });

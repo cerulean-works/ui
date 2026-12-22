@@ -838,6 +838,24 @@ describe('inline', () => {
 		expect(onclose).toHaveBeenCalledOnce();
 	});
 
+	it('acts on no row once the inline list has folded, whatever it last showed', () => {
+		const navigate = vi.fn();
+		const openInNewTab = vi.fn();
+		const palette = new PaletteController({ navigate, variant: 'inline', openInNewTab });
+		palette.source({
+			id: 'a',
+			items: () => [{ id: 'h', label: 'Home', group: 'Go to', href: '/' }]
+		});
+		palette.query = 'home';
+		expect(palette.visible).toBe(true);
+		palette.query = '';
+		expect(palette.visible).toBe(false);
+		expect(press(palette, 'Enter')).toBe(false);
+		expect(press(palette, 'Enter', { shiftKey: true })).toBe(false);
+		expect(navigate).not.toHaveBeenCalled();
+		expect(openInNewTab).not.toHaveBeenCalled();
+	});
+
 	it('lets Tab go on to the page unless it opens a level', () => {
 		const palette = new PaletteController({ navigate: vi.fn(), variant: 'inline' });
 		palette.source({
@@ -1149,5 +1167,15 @@ describe("Breadcrumbs' bar, kept", () => {
 		palette.close();
 		palette.show();
 		expect(palette.sections.find((s) => s.name === 'Go to')!.more).toBeGreaterThan(0);
+	});
+
+	it('shows the rest of a capped section on ↓ from its last row', () => {
+		const { palette } = flock({ perSection: 1 });
+		const goTo = () => palette.sections.find((s) => s.name === 'Go to')!;
+		const [first] = goTo().rows;
+		while (palette.activeKey !== first.key) press(palette, 'ArrowDown');
+		press(palette, 'ArrowDown');
+		expect(goTo().more).toBe(0);
+		expect(palette.activeKey).toBe(goTo().rows[1].key);
 	});
 });

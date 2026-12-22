@@ -63,9 +63,31 @@
 	 * band over a few rows, and no growth while typing (it scrolls instead).
 	 */
 	let held = $state(0);
+	/** What the list was when `held` was taken: a new level, or rows after none, takes it again. */
+	let heldFor: { level: unknown; rows: boolean } | null = null;
+	let frame = 0;
+	$effect(() => () => cancelAnimationFrame(frame));
 	$effect(() => {
-		if (palette.variant !== 'bar' || !palette.open) held = 0;
-		else if (!held && contentHeight) held = contentHeight + LIST_PADDING;
+		const level = palette.level;
+		const rows = palette.rows.length > 0;
+		if (palette.variant !== 'bar' || !palette.open) {
+			cancelAnimationFrame(frame);
+			held = 0;
+			heldFor = null;
+			return;
+		}
+		if (heldFor && heldFor.level === level && (heldFor.rows || !rows)) return;
+		const now = { level, rows };
+		heldFor = now;
+		held = 0;
+		cancelAnimationFrame(frame);
+		// Taken two frames on, once the rows are laid out and measured (a ResizeObserver reports
+		// after layout): a measure from before the opening or the level would be the old list's.
+		frame = requestAnimationFrame(() => {
+			frame = requestAnimationFrame(() => {
+				if (heldFor === now && contentHeight) held = contentHeight + LIST_PADDING;
+			});
+		});
 	});
 	/** The list was scrolled since the last search: the next one starts it at the top. */
 	let scrolled = false;
@@ -86,8 +108,11 @@
 	function keydown(event: KeyboardEvent) {
 		const before = palette.activeKey;
 		const query = palette.query;
+		const level = palette.level;
 		if (!palette.keydown(event)) return;
-		if (palette.activeKey === before || palette.query !== query) return;
+		if (palette.activeKey === before) return;
+		// A search scrolls nothing; a level opened from one (Tab) lands on its match, scrolled to.
+		if (palette.query !== query && palette.level === level) return;
 		void tick().then(() => {
 			const key = palette.activeKey;
 			if (key) document.getElementById(optionId(key))?.scrollIntoView({ block: 'nearest' });

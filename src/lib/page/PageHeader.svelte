@@ -68,9 +68,11 @@
 <header data-slot="page-header" class={cn('flex-none', className)}>
 	<div class={[!toolbar && 'border-b border-divider']}>
 		<div class={['flex h-11 items-center gap-2', COLUMN[width]]}>
-			{#if sidebar && !sidebar.shown}
+			<!-- Also while the sidebar is open beside the page, hidden by CSS from md up: before the
+				window is read (the server's frame) a phone already has its toggle, so nothing shifts. -->
+			{#if sidebar && (!sidebar.shown || !sidebar.drawer)}
 				<!-- Pulled into the inset, so its icon sits on the column's left edge. -->
-				<span class="-ml-1.5 flex-none"><SidebarToggle /></span>
+				<span class={['-ml-1.5 flex-none', sidebar.shown && 'md:hidden']}><SidebarToggle /></span>
 			{/if}
 			<Breadcrumbs items={breadcrumbs} class="flex-initial">
 				<!-- On its own (a top-level page) the title is a step larger; after crumbs it is their

@@ -73,4 +73,11 @@ describe('RecentVisits', () => {
 		expect(pathOf('/console#/projects/a?tab=x')).toBe('/console#/projects/a');
 		expect(pathOf('/console?x=1#/projects/a')).toBe('/console#/projects/a');
 	});
+
+	it('keeps no visit it could not show: a missing label, stored or recorded', () => {
+		localStorage.setItem(KEY, JSON.stringify([{ href: '/acme/x' }]));
+		const recent = new RecentVisits({ key: KEY });
+		recent.record({ href: '/acme/y', label: undefined as unknown as string });
+		expect(recent.all).toEqual([]);
+	});
 });

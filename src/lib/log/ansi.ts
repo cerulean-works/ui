@@ -107,7 +107,16 @@ function xterm(n: number): { color: AnsiColor | null; bright: boolean } {
 /** Applies one SGR parameter list (the numbers between `ESC [` and `m`) to a style. */
 export function applySgr(style: Style, params: string): Style {
 	const next = { ...style };
-	const list = params === '' ? [0] : params.split(/[;:]/).map((p) => (p === '' ? 0 : Number(p)));
+	// `;` separates parameters, `:` the parts of one. ITU's colon truecolor (`38:2:CS:R:G:B`)
+	// carries a colour-space id first: dropped, so r, g, b sit where the `;` form has them.
+	const parts =
+		params === ''
+			? ['0']
+			: params.split(';').flatMap((group) => {
+					const sub = group.split(':');
+					return sub.length >= 6 && sub[1] === '2' ? [...sub.slice(0, 2), ...sub.slice(3)] : sub;
+				});
+	const list = parts.map((p) => (p === '' ? 0 : Number(p)));
 	for (let i = 0; i < list.length; i++) {
 		const p = list[i];
 		if (!Number.isFinite(p)) continue;
