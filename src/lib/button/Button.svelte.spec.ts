@@ -15,6 +15,15 @@ describe('Button', () => {
 		expect(button.element().querySelector('[data-icon="check"]')).toBeNull();
 	});
 
+	it('draws 14px icons in its small sizes, never 12px', async () => {
+		for (const size of ['xs', 'icon-xs', 'sm', 'bar', 'icon-bar', 'md'] as const) {
+			const { unmount } = render(Button, { size, icon: 'plus', 'aria-label': size });
+			const svg = page.getByRole('button', { name: size }).element().querySelector('svg')!;
+			expect(svg.getAttribute('width')).toBe('14');
+			unmount();
+		}
+	});
+
 	it('renders a link when given href, unreachable while disabled', async () => {
 		render(Button, { href: '/runs', disabled: true, children: textSnippet('Runs') });
 		const link = page.getByRole('link', { name: 'Runs' });

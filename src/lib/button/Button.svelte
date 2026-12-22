@@ -81,9 +81,8 @@
 		...rest
 	}: ButtonProps = $props();
 
-	const iconSize = $derived(
-		size === 'xs' || size === 'icon-xs' ? 'xs' : size === 'lg' ? 'md' : 'sm'
-	);
+	// 14px in every control up to 32px, 16px in a 36px one; 12px is too small to hit or read.
+	const iconSize = $derived(size === 'lg' ? 'md' : 'sm');
 	const lead = $derived(pending ? 'loader-circle' : icon);
 </script>
 
