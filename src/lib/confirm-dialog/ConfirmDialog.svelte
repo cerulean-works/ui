@@ -1,11 +1,26 @@
 <script lang="ts" module>
-	export interface ConfirmDialogProps {
+	import type { Snippet } from 'svelte';
+
+	export interface ConfirmDialogProps<T = unknown> {
 		/** Whether it is open; bind it, and set it `true` to ask. */
 		open?: boolean;
 		/** The question, naming what it acts on: `Delete run sweep-17?` */
 		title: string;
 		/** One sentence, only when it says what the title doesn't: `Its 12 checkpoints go too.` */
 		description?: string;
+		/** What goes with it, a plain row each: `3 datasets (12 GB)`, `2 models`. */
+		consequences?: string[];
+		/** The change's own fields (a role, a date), above the reason: a `Label` and its input each. */
+		children?: Snippet;
+		/** The fields are complete: the confirming button waits until they are (default true). */
+		ready?: boolean;
+		/**
+		 * Asks why, for an audit log, starting from this text (which follows it until edited);
+		 * `onconfirm` gets what was given. Omitted, no reason is asked.
+		 */
+		reason?: string;
+		/** Said beside the reason's label (default `Recorded in the audit log`). */
+		reasonHint?: string;
 		/** The confirming button's text, a verb: `Delete`, `Pause`. Default `Confirm`. */
 		confirmLabel?: string;
 		/** The backing-out button's text, named for what it keeps: `Keep running`. Default `Cancel`. */
@@ -18,10 +33,13 @@
 		 */
 		confirmText?: string;
 		/**
-		 * Does the thing. A returned promise holds the dialog open with the button pending: it
-		 * closes once the promise resolves, and stays open with the error's message if it rejects.
+		 * Does the thing, with the reason given ('' when none is asked). A returned promise holds
+		 * the dialog open with the button pending: it closes once the promise resolves, and stays
+		 * open with the error's message if it rejects.
 		 */
-		onconfirm: () => unknown;
+		onconfirm: (reason: string) => T | Promise<T>;
+		/** After it closed on success, with what `onconfirm` gave (the row the server posted). */
+		ondone?: (result: T) => void;
 	}
 
 	/** A failure's message, for the error line: an Error's, a string as is, else a generic one. */
@@ -32,8 +50,10 @@
 	}
 </script>
 
-<script lang="ts">
+<script lang="ts" generics="T = unknown">
 	import { tick, untrack } from 'svelte';
+	import { hint } from '../hint/index.js';
+	import Label from '../label/Label.svelte';
 	import * as AlertDialog from '../alert-dialog/index.js';
 	import FormError from '../form-error/FormError.svelte';
 	import Input from '../input/Input.svelte';
@@ -47,13 +67,21 @@
 		cancelLabel = 'Cancel',
 		danger = false,
 		confirmText,
-		onconfirm
-	}: ConfirmDialogProps = $props();
+		consequences,
+		children,
+		ready = true,
+		reason,
+		reasonHint = 'Recorded in the audit log',
+		onconfirm,
+		ondone
+	}: ConfirmDialogProps<T> = $props();
 
 	const uid = $props.id();
 	let pending = $state(false);
 	let error = $state<string | null>(null);
 	let typed = $state('');
+	let why = $state('');
+	let edited = $state(false);
 	let field = $state<HTMLInputElement | null>(null);
 	let cancel = $state<HTMLElement | null>(null);
 	let action = $state<HTMLElement | null>(null);
@@ -64,7 +92,12 @@
 		untrack(() => {
 			error = null;
 			typed = '';
+			edited = false;
 		});
+	});
+	// The reason follows its suggestion (which may follow the fields) until it is edited.
+	$effect(() => {
+		if (open && !edited) why = reason ?? '';
 	});
 
 	const typedRight = $derived(confirmText === undefined || typed.trim() === confirmText);
@@ -77,13 +110,18 @@
 
 	async function confirm(e: SubmitEvent) {
 		e.preventDefault();
-		if (pending || !typedRight) return;
+		if (pending || !typedRight || !ready) return;
+		if (reason !== undefined && !why.trim()) {
+			error = 'Say why: the reason is recorded.';
+			return;
+		}
 		pending = true;
 		error = null;
 		try {
-			await onconfirm();
+			const result = await onconfirm(why.trim());
 			pending = false;
 			setOpen(false);
+			ondone?.(result);
 		} catch (failure) {
 			pending = false;
 			error = failureMessage(failure);
@@ -98,7 +136,9 @@
 	@component
 	Asks before a destructive or risky change, then does it: the button shows `pending` while
 	`onconfirm` runs, the dialog closes when it resolves, and stays open with the error when it
-	rejects. Focus starts on Cancel, or on the field when a name must be typed.
+	rejects. Focus starts on Cancel, or on the field when a name must be typed. A change with
+	fields of its own (a role, an expiry) puts them in as children, with `ready`; one an audit
+	log records asks a `reason`.
 
 	```svelte
 	<Button variant="destructive" icon="trash" onclick={() => (open = true)}>Delete</Button>
@@ -125,7 +165,28 @@
 				<AlertDialog.Description>{description}</AlertDialog.Description>
 			{/if}
 		</AlertDialog.Header>
+		{#if consequences?.length}
+			<ul class="grid gap-1 rounded-md border px-3 py-2 text-body text-muted-foreground">
+				{#each consequences as line, i (i)}
+					<li>{line}</li>
+				{/each}
+			</ul>
+		{/if}
 		<form class="grid gap-4" onsubmit={confirm}>
+			{@render children?.()}
+			{#if reason !== undefined}
+				<div class="grid gap-1.5">
+					<Label for="{uid}-reason"><span {@attach hint(reasonHint)}>Reason</span></Label>
+					<Input
+						id="{uid}-reason"
+						bind:value={why}
+						oninput={() => (edited = true)}
+						maxlength={1000}
+						autocomplete="off"
+						disabled={pending}
+					/>
+				</div>
+			{/if}
 			{#if confirmText !== undefined}
 				<div class="grid gap-1.5">
 					<!-- Not a Label: its select-none would keep the name from being selected. -->
@@ -158,7 +219,7 @@
 					type="submit"
 					variant={danger ? 'destructive' : 'primary'}
 					{pending}
-					disabled={!typedRight}
+					disabled={!typedRight || !ready}
 				>
 					{confirmLabel}
 				</AlertDialog.Action>

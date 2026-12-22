@@ -1,6 +1,7 @@
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { createRawSnippet } from 'svelte';
 import ConfirmDialog from './ConfirmDialog.svelte';
 
 /** A promise the test settles by hand. */
@@ -87,5 +88,60 @@ describe('ConfirmDialog', () => {
 		await userEvent.keyboard('7{Enter}');
 		await expect.element(page.getByRole('alertdialog')).not.toBeInTheDocument();
 		expect(called).toBe(true);
+	});
+
+	it('lists what goes with it, a plain row each', async () => {
+		render(ConfirmDialog, {
+			...props,
+			consequences: ['3 datasets (12 GB)', '2 models'],
+			onconfirm: () => {}
+		});
+		const rows = page.getByRole('listitem');
+		await expect.element(rows.first()).toHaveTextContent('3 datasets (12 GB)');
+		expect(rows.elements()).toHaveLength(2);
+	});
+
+	it('asks why, gives the reason to the action, and the result after it closes', async () => {
+		const onconfirm = vi.fn(async (reason: string) => ({ id: 'm1', reason }));
+		const ondone = vi.fn();
+		render(ConfirmDialog, {
+			...props,
+			title: 'Make ann an admin?',
+			confirmLabel: 'Make admin',
+			danger: false,
+			reason: 'Role change: ann to admin',
+			onconfirm,
+			ondone
+		});
+		const field = page.getByRole('textbox', { name: 'Reason' });
+		await expect.element(field).toHaveValue('Role change: ann to admin');
+		await userEvent.clear(field);
+		await page.getByRole('button', { name: 'Make admin' }).click();
+		await expect.element(page.getByText('Say why')).toBeVisible();
+		expect(onconfirm).not.toHaveBeenCalled();
+		await userEvent.fill(field, 'Ann runs the lab');
+		await page.getByRole('button', { name: 'Make admin' }).click();
+		await expect.element(page.getByRole('alertdialog')).not.toBeInTheDocument();
+		expect(onconfirm).toHaveBeenCalledWith('Ann runs the lab');
+		expect(ondone).toHaveBeenCalledWith({ id: 'm1', reason: 'Ann runs the lab' });
+	});
+
+	it('holds its fields, and waits on them being ready', async () => {
+		const onconfirm = vi.fn();
+		const children = createRawSnippet(() => ({
+			render: () => '<label>Expires <input type="date" /></label>'
+		}));
+		const { rerender } = render(ConfirmDialog, {
+			...props,
+			confirmLabel: 'Share',
+			danger: false,
+			ready: false,
+			children,
+			onconfirm
+		});
+		await expect.element(page.getByLabelText('Expires')).toBeVisible();
+		await expect.element(page.getByRole('button', { name: 'Share' })).toBeDisabled();
+		await rerender({ ready: true });
+		await expect.element(page.getByRole('button', { name: 'Share' })).toBeEnabled();
 	});
 });
