@@ -95,6 +95,13 @@ function wheel(container: Element, init: WheelEventInit) {
 }
 
 describe('TimeChart', () => {
+	it('says there is no data in one muted line, with no axes', async () => {
+		const empty = [{ key: 'loss', label: 'Loss', x: new Float64Array(), y: new Float32Array() }];
+		const { container } = render(TimeChart, { series: empty, x: 'step', label: 'Loss' });
+		await expect.element(page.getByText('No data in this range')).toBeVisible();
+		expect(container.querySelectorAll('text')).toHaveLength(0);
+	});
+
 	it('is a chart named by its label, its lines on a canvas', async () => {
 		const { container } = render(TimeChart, { series, x: 'step', label: 'Training loss' });
 		const chart = page.getByRole('application', { name: 'Training loss' });

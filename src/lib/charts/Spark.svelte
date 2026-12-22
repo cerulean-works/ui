@@ -25,6 +25,8 @@
 		live?: boolean;
 		/** A reading by the dot (the latest value), above it or under it where there is room. */
 		end?: Snippet;
+		/** Said in the line's place when no value is in range (default `No data in this range`). */
+		empty?: string;
 		/** Size it here; default `h-8 w-full`. */
 		class?: string;
 	}
@@ -46,8 +48,12 @@
 		draw,
 		live = false,
 		end,
+		empty = 'No data in this range',
 		class: className
 	}: SparkProps = $props();
+
+	/** No value to draw: one muted line says so, with no wash, dot or reading. */
+	const blank = $derived(!values.some((v) => v != null && Number.isFinite(v)));
 
 	const id = $props.id();
 	/** The box in px, once measured: the line is drawn in it so a draw-in's dashes are true. */
@@ -118,66 +124,74 @@
 	bind:clientWidth={width}
 	bind:clientHeight={height}
 >
-	<!-- In its box's own pixels once measured; before that, a stretched 100 by 100 box. -->
-	<svg
-		class="absolute inset-0 size-full overflow-visible"
-		viewBox={measured ? `0 0 ${width} ${height}` : '0 0 100 100'}
-		preserveAspectRatio="none"
-		aria-hidden="true"
-	>
-		<defs>
-			<!-- Fades out downward, so dark mode gets no slab under the line. -->
-			<linearGradient id="{id}-wash" x1="0" y1="0" x2="0" y2="1">
-				<stop offset="0" style:stop-color={color} stop-opacity="0.16" />
-				<stop offset="1" style:stop-color={color} stop-opacity="0" />
-			</linearGradient>
-		</defs>
-		<path d={geometry.area} fill="url(#{id}-wash)" class={after} />
-		<path
-			d={geometry.line}
-			fill="none"
-			style:stroke={color}
-			style:opacity={drawn ? undefined : 0}
-			stroke-width="1.5"
-			stroke-linejoin="round"
-			stroke-linecap="round"
-			vector-effect={measured ? undefined : 'non-scaling-stroke'}
-			{@attach draw === 'in' ? drawOnce : undefined}
-		/>
-		{#if geometry.tail}
-			{#key geometry.tail}
-				<path
-					d={geometry.tail}
-					fill="none"
-					style:stroke={color}
-					stroke-width="1.5"
-					stroke-linejoin="round"
-					stroke-linecap="round"
-					{@attach (path: SVGPathElement) => void drawIn(path)}
-				/>
-			{/key}
-		{/if}
-	</svg>
-	{#if dot && endAt}
-		<span class={['absolute', after]} style:left="{endAt[0] * 100}%" style:top="{endAt[1] * 100}%">
-			{#if live}
-				<span
-					class="absolute size-3 -translate-1/2 animate-breathe rounded-full"
-					style:background="color-mix(in oklab, {color} 25%, transparent)"
-				></span>
-			{/if}
-			<span class="absolute size-1.5 -translate-1/2 rounded-full" style:background={color}></span>
-		</span>
-	{/if}
-	{#if end && endAt}
-		<span
-			class={['halo pointer-events-none absolute right-0 text-right leading-tight', after]}
-			style:bottom={endAbove ? `calc(${(1 - endAt[1]) * 100}% + 8px)` : undefined}
-			style:top={endAbove ? undefined : `calc(${endAt[1] * 100}% + 8px)`}
-			bind:offsetHeight={endHeight}
+	{#if blank}
+		<span class="absolute inset-0 flex items-center text-small text-faint">{empty}</span>
+	{:else}
+		<!-- In its box's own pixels once measured; before that, a stretched 100 by 100 box. -->
+		<svg
+			class="absolute inset-0 size-full overflow-visible"
+			viewBox={measured ? `0 0 ${width} ${height}` : '0 0 100 100'}
+			preserveAspectRatio="none"
+			aria-hidden="true"
 		>
-			{@render end()}
-		</span>
+			<defs>
+				<!-- Fades out downward, so dark mode gets no slab under the line. -->
+				<linearGradient id="{id}-wash" x1="0" y1="0" x2="0" y2="1">
+					<stop offset="0" style:stop-color={color} stop-opacity="0.16" />
+					<stop offset="1" style:stop-color={color} stop-opacity="0" />
+				</linearGradient>
+			</defs>
+			<path d={geometry.area} fill="url(#{id}-wash)" class={after} />
+			<path
+				d={geometry.line}
+				fill="none"
+				style:stroke={color}
+				style:opacity={drawn ? undefined : 0}
+				stroke-width="1.5"
+				stroke-linejoin="round"
+				stroke-linecap="round"
+				vector-effect={measured ? undefined : 'non-scaling-stroke'}
+				{@attach draw === 'in' ? drawOnce : undefined}
+			/>
+			{#if geometry.tail}
+				{#key geometry.tail}
+					<path
+						d={geometry.tail}
+						fill="none"
+						style:stroke={color}
+						stroke-width="1.5"
+						stroke-linejoin="round"
+						stroke-linecap="round"
+						{@attach (path: SVGPathElement) => void drawIn(path)}
+					/>
+				{/key}
+			{/if}
+		</svg>
+		{#if dot && endAt}
+			<span
+				class={['absolute', after]}
+				style:left="{endAt[0] * 100}%"
+				style:top="{endAt[1] * 100}%"
+			>
+				{#if live}
+					<span
+						class="absolute size-3 -translate-1/2 animate-breathe rounded-full"
+						style:background="color-mix(in oklab, {color} 25%, transparent)"
+					></span>
+				{/if}
+				<span class="absolute size-1.5 -translate-1/2 rounded-full" style:background={color}></span>
+			</span>
+		{/if}
+		{#if end && endAt}
+			<span
+				class={['halo pointer-events-none absolute right-0 text-right leading-tight', after]}
+				style:bottom={endAbove ? `calc(${(1 - endAt[1]) * 100}% + 8px)` : undefined}
+				style:top={endAbove ? undefined : `calc(${endAt[1] * 100}% + 8px)`}
+				bind:offsetHeight={endHeight}
+			>
+				{@render end()}
+			</span>
+		{/if}
 	{/if}
 </div>
 

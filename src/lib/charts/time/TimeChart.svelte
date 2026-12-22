@@ -153,6 +153,23 @@
 	);
 	const bounds = $derived(extentOf(series) ?? { x0: 0, x1: 1 });
 	const view = $derived(range ? clampRange(range, bounds) : bounds);
+	/**
+	 * No series has a point in view: the chart says so in one muted line and draws no axes, so
+	 * an empty range shows no stray tick or reading.
+	 */
+	const blank = $derived(
+		series.every(({ x }) => {
+			// x ascends: find the first point at or after the view's start, then see if it is in view.
+			let lo = 0;
+			let hi = x.length;
+			while (lo < hi) {
+				const mid = (lo + hi) >> 1;
+				if (x[mid] < view.x0) lo = mid + 1;
+				else hi = mid;
+			}
+			return lo === x.length || x[lo] > view.x1;
+		})
+	);
 	const span = $derived(view.x1 - view.x0);
 
 	if (DEV) {
@@ -549,7 +566,7 @@
 		<span bind:this={probe} class="hidden"></span>
 		<svg class="absolute inset-0 size-full" aria-hidden="true">
 			<g transform="translate({area.left} {area.top})">
-				{#each yAxis as t (t.v)}
+				{#each blank ? [] : yAxis as t (t.v)}
 					<line x2={area.width} y1={toY(t.v)} y2={toY(t.v)} class="stroke-divider" />
 				{/each}
 				{#if washes.length}
@@ -578,7 +595,17 @@
 			style:width="{area.width}px"
 			style:height="{area.height}px"
 		></canvas>
-		{#if unavailable}
+		{#if blank}
+			<p
+				class="absolute flex items-center text-small text-faint"
+				style:left="{area.left}px"
+				style:top="{area.top}px"
+				style:width="{area.width}px"
+				style:height="{area.height}px"
+			>
+				No data in this range
+			</p>
+		{:else if unavailable}
 			<p
 				class="absolute grid place-items-center text-small text-muted-foreground"
 				style:left="{area.left}px"
@@ -594,11 +621,13 @@
 				transform="translate({area.left} {area.top})"
 				class="fill-muted-foreground text-micro tabular-nums"
 			>
-				<line x2={area.width} y1={area.height} y2={area.height} class="stroke-border" />
-				{#each yAxis as t (t.v)}
+				{#if !blank}
+					<line x2={area.width} y1={area.height} y2={area.height} class="stroke-border" />
+				{/if}
+				{#each blank ? [] : yAxis as t (t.v)}
 					<text x={-8} y={toY(t.v)} dy="0.32em" text-anchor="end">{t.text}</text>
 				{/each}
-				{#each xAxis as t (t.v)}
+				{#each blank ? [] : xAxis as t (t.v)}
 					{@const at = toX(t.v)}
 					{@const half = (t.text.length * CHAR) / 2}
 					{#if at - half >= -area.left && at + half <= area.width + RIGHT}
