@@ -422,7 +422,8 @@
 								{#each columns.filter((c) => c.hideable ?? true) as c (c.id)}
 									{@const on = !hidden.includes(c.id)}
 									{@const why = dropped(c)}
-									<!-- A column the table leaves out (narrow, or one value) shows unticked, and why. -->
+									<!-- A column the table leaves out (narrow, or one value) shows
+										unticked, and why. -->
 									<DropdownMenu.CheckboxItem
 										bind:checked={() => on && !why, (next) => setShown(c.id, next)}
 										disabled={!!why || (on && shown.length === 1)}

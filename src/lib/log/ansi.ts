@@ -9,8 +9,8 @@
  * links, DCS and the like, a lone ESC) is dropped. Other control characters are dropped too,
  * except tab and newline. Colours are the design system's terminal tokens (`text-ansi-red`, …),
  * never the sequence's own values, so they follow the light and dark themes; a 256-colour or
- * truecolor request maps to the nearest role. Backgrounds and reverse video are ignored, as they would put text on a colour the
- * theme has not checked.
+ * truecolor request maps to the nearest role. Backgrounds and reverse video are ignored, as
+ * they would put text on a colour the theme has not checked.
  */
 
 export type AnsiColor =

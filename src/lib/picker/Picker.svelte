@@ -152,8 +152,13 @@
 	const ordered = $derived(level ? base : pinnedFirst(base, pinned));
 	const shown = $derived(answered ? ordered : filterItems(ordered, query, filter));
 	// From a server search, Create waits for its answer to the text: the item may exist.
+	const searching = $derived(loading || (!!remote && !mine));
 	const creates = $derived(
 		!!oncreate && !level && (!remote || answered) && offersCreate(base, query)
+	);
+	/** Nothing matched, and the caller says what to do next (a snippet). */
+	const nextStep = $derived(
+		typeof empty === 'function' && !creates && !failed && !shown.length && !searching
 	);
 
 	// Asks the level or the server after a rest (a level's first read at once), the last ask
@@ -412,7 +417,7 @@
 				<p class="px-2 py-1.5 text-destructive" role="alert">{failed}</p>
 			{:else if !shown.length}
 				<!-- A first answer on its way says so in words, not a spinner: rows replace it. -->
-				{#if loading || (remote && !mine)}
+				{#if searching}
 					<p class="px-2 py-1.5 text-muted-foreground" role="status">Searching…</p>
 				{:else if typeof empty === 'string'}
 					<p class="px-2 py-1.5 text-muted-foreground" role="status">{empty}</p>
@@ -421,7 +426,7 @@
 		</Command.List>
 		<!-- What to do next sits under the list, not in it: its link or button is no option, and
 			Tab reaches it from the field. -->
-		{#if typeof empty === 'function' && !creates && !failed && !shown.length && !(loading || (remote && !mine))}
+		{#if nextStep && typeof empty === 'function'}
 			<div class="border-t border-divider px-3 py-2">{@render empty(query.trim())}</div>
 		{/if}
 	</Command.Root>

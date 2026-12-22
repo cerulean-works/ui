@@ -10,7 +10,8 @@ export const DRAWER_BELOW = 768;
 export const sidebarCookie = (key: string): string => `cui-sidebar-${key}`;
 
 export interface SidebarStateOptions {
-	/** Keeps `open` and `width` between visits, in the cookie `sidebarCookie(key)`; unset, not kept. */
+	/** Keeps `open` and `width` between visits, in the cookie `sidebarCookie(key)`; unset, not
+	 * kept. */
 	key?: string;
 	/**
 	 * That cookie's value as the server read it (`cookies.get(sidebarCookie('flock'))`, passed
