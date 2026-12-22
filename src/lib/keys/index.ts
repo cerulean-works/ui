@@ -13,5 +13,13 @@ export {
 	type ShortcutGroup
 } from './keymap.svelte.js';
 export { formatKeys, matchesChord, parseKeys, type Chord, type KeyPress } from './chords.js';
-export { inField, layerOpen, listKeys, typeInto, typing } from './dom.js';
+export {
+	LIST_SHORTCUTS,
+	inField,
+	layerOpen,
+	listKeys,
+	typeInto,
+	typing,
+	type ListKeysOptions
+} from './dom.js';
 export { goOnPress } from './press.js';

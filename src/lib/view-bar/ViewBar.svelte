@@ -167,7 +167,9 @@
 				class="flex h-7 w-40 items-center gap-1.5 rounded-md px-2 text-body text-subtle transition-[width] focus-within:w-56 focus-within:bg-muted hover:bg-muted"
 			>
 				<Icon name="search" size="sm" class="text-muted-foreground" />
+				<!-- `/` finds it: a list's keys (`listKeys`) focus the page's [data-list-search]. -->
 				<input
+					data-list-search
 					type="search"
 					bind:value={search}
 					placeholder={searchLabel}

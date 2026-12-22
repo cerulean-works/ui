@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { inField, layerOpen, listKeys, typeInto, typing } from './dom.js';
+import { Keymap } from './keymap.svelte.js';
 
 function list(n: number) {
 	const ul = document.createElement('ul');
@@ -36,6 +37,48 @@ const ticked = (ul: HTMLElement) =>
 afterEach(() => (document.body.innerHTML = ''));
 
 describe('listKeys', () => {
+	it("lists its keys in the keymap's sheet while shown, / among them with a search field", () => {
+		const keymap = new Keymap({ navigate: vi.fn() });
+		const field = document.createElement('input');
+		field.dataset.listSearch = '';
+		document.body.append(field);
+		const ul = list(2);
+		const stop = listKeys({ keymap })(ul);
+		const listed = () =>
+			keymap
+				.groups()
+				.find((g) => g.name === 'Lists')
+				?.items.map((i) => i.id);
+		expect(listed()).toEqual([
+			'list-search',
+			'list-next',
+			'list-previous',
+			'list-open',
+			'list-select',
+			'list-extend',
+			'list-escape'
+		]);
+		press('/');
+		expect(document.activeElement).toBe(field);
+		if (typeof stop === 'function') stop();
+		expect(listed()).toBeUndefined();
+	});
+
+	it('leaves / alone without a search, and lists no search', () => {
+		const keymap = new Keymap({ navigate: vi.fn() });
+		const ul = list(2);
+		const stop = listKeys({ keymap })(ul);
+		const ids = keymap
+			.groups()
+			.find((g) => g.name === 'Lists')
+			?.items.map((i) => i.id);
+		expect(ids).not.toContain('list-search');
+		const event = new KeyboardEvent('keydown', { key: '/', cancelable: true });
+		window.dispatchEvent(event);
+		expect(event.defaultPrevented).toBe(false);
+		if (typeof stop === 'function') stop();
+	});
+
 	it('moves a cursor with j and k, within the list', () => {
 		const ul = list(3);
 		const stop = listKeys()(ul);
