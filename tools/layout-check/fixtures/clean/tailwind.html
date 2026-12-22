@@ -1,0 +1,78 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="utf-8" />
+		<style>
+			body {
+				margin: 0;
+				font: 14px/20px sans-serif;
+				color: #222;
+			}
+			main {
+				padding: 24px;
+				max-width: 960px;
+			}
+			.card {
+				background: #f4f4f5;
+				border-radius: 8px;
+				padding: 16px;
+			}
+			h1 {
+				margin: 0 0 16px;
+				font-size: 20px;
+				line-height: 28px;
+			}
+			h3 {
+				margin: 0;
+				font-size: 14px;
+			}
+			p {
+				margin: 0;
+			}
+			.grid {
+				display: grid;
+				grid-template-columns: 1fr 1fr;
+				gap: 12px;
+			}
+			.flex {
+				display: flex;
+			}
+			.items-center {
+				align-items: center;
+			}
+			.justify-between {
+				justify-content: space-between;
+			}
+			.gap-6 {
+				gap: 24px;
+			}
+			.mb-3 {
+				margin-bottom: 12px;
+			}
+			.text-xs {
+				font-size: 12px;
+			}
+			.text-2xl {
+				font-size: 24px;
+				line-height: 32px;
+				display: block;
+			}
+		</style>
+	</head>
+	<body>
+		<main>
+			<h1>Overview</h1>
+			<div class="card" style="max-width: 400px">
+				<div class="mb-3 flex items-center justify-between">
+					<h3>GPU burn</h3>
+					<button>Open</button>
+				</div>
+				<div class="mb-3 flex items-center gap-6">
+					<div><b class="text-2xl">41 h</b><span>this week</span></div>
+					<div><b class="text-2xl">3</b><span>runs</span></div>
+				</div>
+				<div class="text-xs flex items-center"><span>Updated 2 min ago</span></div>
+			</div>
+		</main>
+	</body>
+</html>

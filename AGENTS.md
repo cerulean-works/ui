@@ -19,6 +19,7 @@ pnpm lint         # prettier --check + eslint
 pnpm test         # vitest: *.spec.ts in node, *.svelte.spec.ts in Chromium
 pnpm build        # gallery build + svelte-package + publint
 node scripts/shoot.mjs <dir> [route...]   # light and dark screenshots of gallery pages
+pnpm layout-check --urls <file> [--before <file>] --out <dir>   # the measured visual check
 ```
 
 All four gates (`check`, `lint`, `test`, `build`) pass before a commit.

@@ -1,0 +1,56 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="utf-8" />
+		<style>
+			body {
+				margin: 0;
+				font: 14px/20px sans-serif;
+				color: #222;
+			}
+			main {
+				padding: 24px;
+				max-width: 960px;
+			}
+			.card {
+				background: #f4f4f5;
+				border-radius: 8px;
+				padding: 16px;
+				width: 400px;
+			}
+			p {
+				margin: 0;
+			}
+			.hd {
+				display: flex;
+				justify-content: space-between;
+			}
+			button {
+				border: 1px solid #ccc;
+				background: #fff;
+				border-radius: 6px;
+				font: inherit;
+				padding: 2px 8px;
+			}
+		</style>
+	</head>
+	<body>
+		<main>
+			<h1>Docs</h1>
+			<div class="card" id="c">
+				<div class="hd"><b>Guide</b><button>Edit</button></div>
+				<p id="p">
+					See the scheduler guide
+					<svg width="12" height="12" viewBox="0 0 12 12">
+						<path d="M2 10L10 2" stroke="#333" />
+					</svg>
+				</p>
+			</div>
+			<script>
+				const s = document.querySelector('svg').getBoundingClientRect();
+				const c = document.getElementById('c');
+				c.style.width = s.right - c.getBoundingClientRect().left + 19 - 32 + 'px';
+			</script>
+		</main>
+	</body>
+</html>
