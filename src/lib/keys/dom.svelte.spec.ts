@@ -79,6 +79,18 @@ describe('listKeys', () => {
 		if (typeof stop === 'function') stop();
 	});
 
+	it('finds a search field drawn after the list, on the next /', () => {
+		const ul = list(2);
+		const stop = listKeys()(ul);
+		const field = document.createElement('input');
+		field.dataset.listSearch = '';
+		document.body.append(field);
+		press('/');
+		expect(document.activeElement).toBe(field);
+		if (typeof stop === 'function') stop();
+		field.remove();
+	});
+
 	it('moves a cursor with j and k, within the list', () => {
 		const ul = list(3);
 		const stop = listKeys()(ul);

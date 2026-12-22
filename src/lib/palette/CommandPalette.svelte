@@ -433,6 +433,11 @@
 			className
 		)}
 		onpointerdown={(e) => palette.open && keepFocus(e)}
+		onfocusout={(e) => {
+			// Focus taken to the page (⇧ Tab) folds the rows; leaving the window keeps them.
+			const to = e.relatedTarget;
+			if (palette.open && to instanceof Node && !shell?.contains(to)) palette.close();
+		}}
 	>
 		<div class="rows grid" inert={!palette.open}>
 			<div class="min-h-0 overflow-hidden">

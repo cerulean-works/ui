@@ -3,7 +3,10 @@
 	import { hint } from '../hint/hint.svelte.js';
 	import { detailPane } from './pane.svelte.js';
 
-	/** Hides or shows the detail pane, as `]` does: at the right of the page's view bar. */
+	/**
+	 * Hides or shows the detail pane, as `]` does: at the right of the page's view bar. Its name
+	 * says what a press does, so it carries no pressed state that would contradict it.
+	 */
 	const name = $derived(detailPane.open ? 'Hide properties' : 'Show properties');
 </script>
 
@@ -13,7 +16,6 @@
 	icon="panel-right"
 	class="max-md:hidden"
 	aria-label={name}
-	aria-pressed={detailPane.open}
 	onclick={() => (detailPane.open = !detailPane.open)}
 	{@attach hint(`${name}  ]`)}
 />

@@ -38,9 +38,12 @@
 		hint?: string;
 		/**
 		 * Hidden while every row (two or more) shows the same value: a site column on a page of
-		 * one site's rows says nothing.
+		 * one site's rows says nothing. Read from `format` or `value`; a column with neither (a
+		 * `cell` alone) always shows.
 		 */
 		hideSame?: boolean;
+		/** This header cell's content in place of its label and sort button: a column that filters. */
+		head?: Snippet<[DataTableColumn<Row>]>;
 	}
 
 	/** Tailwind's breakpoints, as widths in px. */
@@ -93,7 +96,10 @@
 		expand?: Snippet<[Row]>;
 		/** The keys of the rows open (`expand`). Bindable. */
 		expanded?: string[];
-		/** A header cell's content in place of its label: a column that filters. */
+		/**
+		 * Every header cell's content in place of its label and sort button (a table that filters
+		 * from its headers). For one column only, give that column its own `head`.
+		 */
 		head?: Snippet<[DataTableColumn<Row>]>;
 		/** Under the rows: Show more, an error. */
 		footer?: Snippet;
@@ -147,8 +153,9 @@
 	let tableWidth = $state(0);
 	/** Every row shows the same in it (and there are two or more rows). */
 	const same = (c: DataTableColumn<Row>) => {
-		if (rows.length < 2) return false;
-		const shows = (row: Row) => (c.format ? c.format(row) : String(c.value?.(row) ?? ''));
+		if (rows.length < 2 || (!c.format && !c.value)) return false;
+		// An object (a date) compares by what it holds, not as `[object Object]`.
+		const shows = (row: Row) => (c.format ? c.format(row) : JSON.stringify(c.value?.(row) ?? null));
 		const first = shows(rows[0]);
 		return rows.every((row) => shows(row) === first);
 	};
@@ -344,7 +351,9 @@
 					aria-sort={on ? (sort?.desc ? 'descending' : 'ascending') : undefined}
 					{@attach hint(c.hint ?? null)}
 				>
-					{#if head}
+					{#if c.head}
+						{@render c.head(c)}
+					{:else if head}
 						{@render head(c)}
 					{:else if sortable(c)}
 						<button

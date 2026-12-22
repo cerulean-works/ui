@@ -62,7 +62,7 @@
 				aria-describedby={option.description ? `${uid}-${option.value}-d` : undefined}
 				class={[
 					'mt-0.5 grid size-4 flex-none place-items-center rounded-full border border-input bg-background',
-					'focus-ring disabled:cursor-not-allowed data-[state=checked]:border-primary'
+					'disabled:cursor-not-allowed data-[state=checked]:border-primary'
 				]}
 			>
 				{#snippet children({ checked })}

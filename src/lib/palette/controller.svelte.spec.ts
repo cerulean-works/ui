@@ -430,6 +430,8 @@ describe('rows', () => {
 		expect(names(palette)).toEqual([TOP_HIT, 'Runs', 'Datasets']);
 		expect(labels(palette)).toEqual(['bank', 'bank-eval-v2', 'bank-2']);
 		expect(active(palette)).toBe('bank');
+		// Lifted, it keeps its own group: what an app's rowActions reads.
+		expect(palette.activeRow?.item.group).not.toBe(TOP_HIT);
 	});
 
 	it('lifts no top hit when one section matches', () => {
@@ -1027,6 +1029,18 @@ describe('reading ahead', () => {
 		await rest();
 		expect(preload).toHaveBeenCalledWith('/burn');
 	});
+
+	it('reads ahead only its own places, and a failed read is no matter', async () => {
+		const preload = vi.fn(() => Promise.reject(new Error('not this app')));
+		const palette = new PaletteController({ navigate: vi.fn(), preload });
+		palette.source({
+			id: 'a',
+			items: () => [{ id: 'gh', label: 'GitHub', group: 'Links', href: 'https://github.com/x' }]
+		});
+		palette.show();
+		await rest();
+		expect(preload).not.toHaveBeenCalled();
+	});
 });
 
 describe('Escape in a checklist', () => {
@@ -1102,6 +1116,19 @@ describe("Breadcrumbs' bar, kept", () => {
 		press(palette, 'Enter');
 		expect(openInNewTab).toHaveBeenCalledWith('/acme/evals');
 		expect(navigate).not.toHaveBeenCalled();
+	});
+
+	it('takes ⇧ ↵ as Enter on a row with no place to open', () => {
+		const pause = vi.fn();
+		const palette = new PaletteController({ navigate: vi.fn() });
+		palette.source({
+			id: 'a',
+			items: () => [{ id: 'pause', label: 'Pause run', group: 'Actions', run: pause }]
+		});
+		palette.show();
+		palette.query = 'pause';
+		expect(press(palette, 'Enter', { shiftKey: true })).toBe(true);
+		expect(pause).toHaveBeenCalledOnce();
 	});
 
 	it('leaves ⌘ K to close the palette inside a level, as its footer offers no actions there', () => {

@@ -55,6 +55,8 @@
 
 	function onkeydown(e: KeyboardEvent) {
 		if (!pane || e.key !== ']' || e.defaultPrevented || typing(e) || layerOpen()) return;
+		// ⌘ ] and Ctrl ] are the browser's Forward: only a bare `]` is the pane's.
+		if (e.metaKey || e.ctrlKey || e.altKey) return;
 		e.preventDefault();
 		detailPane.open = !detailPane.open;
 	}

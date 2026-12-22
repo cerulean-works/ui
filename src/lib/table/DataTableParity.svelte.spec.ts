@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import Fixture from './DataTableParity.spec.svelte';
+import ColumnFixture from './DataTableColumns.spec.svelte';
 import '../../routes/layout.css';
 
 const HOSTS = [
@@ -112,5 +113,15 @@ describe('DataTable, as the apps use it', () => {
 		await expect.element(page.getByRole('columnheader', { name: /Site/ })).toBeVisible();
 		await rerender({ width: 560 });
 		await expect.element(page.getByRole('columnheader', { name: /Site/ })).not.toBeInTheDocument();
+	});
+
+	it('keeps a hideSame column with no value to compare: its cells are a snippet alone', async () => {
+		render(ColumnFixture);
+		await expect.element(page.getByRole('columnheader', { name: 'Site' })).toBeVisible();
+		await expect.element(page.getByTestId('site-filter')).toBeVisible();
+		// The other columns keep their own headers, sort buttons included.
+		await expect
+			.element(page.getByRole('columnheader', { name: 'Host' }).getByRole('button'))
+			.toBeVisible();
 	});
 });

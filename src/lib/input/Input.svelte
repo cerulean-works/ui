@@ -70,8 +70,9 @@
 		{...rest}
 	/>
 {:else if icon}
-	<!-- The icon sits in the field's padding; a click on it lands on the field. -->
-	<span class="relative flex w-full min-w-0 items-center">
+	<!-- The icon sits in the field's padding; a click on it lands on the field. The caller's
+		class sizes and places the whole (its width, its margin), the field filling it. -->
+	<span class={cn('relative flex w-full min-w-0 items-center', className)}>
 		<Icon
 			name={icon}
 			size="sm"
@@ -81,7 +82,7 @@
 			bind:this={ref}
 			data-slot="input"
 			{type}
-			class={cn(fieldClass, 'h-8 py-1 pl-8', className)}
+			class={cn(fieldClass, 'h-8 w-full py-1 pl-8')}
 			bind:value
 			{...rest}
 		/>

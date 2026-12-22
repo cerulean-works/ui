@@ -122,6 +122,14 @@ describe('BottomBar', () => {
 		await vi.waitFor(() => expect(document.activeElement).toBe(button));
 	});
 
+	it('folds when keyboard focus leaves it for the page', async () => {
+		const { palette } = await mount();
+		await userEvent.click(field());
+		expect(palette.open).toBe(true);
+		document.querySelector<HTMLButtonElement>('[data-testid="page-button"]')!.focus();
+		await vi.waitFor(() => expect(palette.open).toBe(false));
+	});
+
 	it('opens on a click in the field and closes on a press outside', async () => {
 		const { palette } = await mount();
 		await userEvent.click(field());

@@ -76,6 +76,11 @@ describe('parseAnsi', () => {
 		expect(plain(parseAnsi('a\x00b\x07c\x08d\te\r\nf\rg\x7f\x9bh'))).toBe('abcd\te\nf\rgh');
 	});
 
+	it('mutes every matching line with a global muted pattern', () => {
+		const lines = renderLog('nest: a\nnest: b\nnest: c', { highlight: false, muted: /^nest: /g });
+		expect(lines.map((l) => l.kind)).toEqual(['platform', 'platform', 'platform']);
+	});
+
 	it('writes a line over after a carriage return, as a terminal shows a progress bar', () => {
 		const bar = ` 0%|  | 0/2\r${E}[32m 50%|█ | 1/2${E}[0m\r100%|██| 2/2\ndone\nlast\r`;
 		expect(flat(renderLog(bar, off))).toBe('100%|██| 2/2\ndone\nlast');

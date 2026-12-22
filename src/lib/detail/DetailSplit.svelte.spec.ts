@@ -49,13 +49,21 @@ describe('DetailSplit', () => {
 		expect(detailPane.open).toBe(true);
 	});
 
-	it('is toggled by its button, which says its state', async () => {
+	it('is toggled by its button, named for what a press does, with no pressed state', async () => {
 		render(DetailSplitFixture);
 		const button = page.getByRole('button', { name: 'Hide properties' });
-		await expect.element(button).toHaveAttribute('aria-pressed', 'true');
+		await expect.element(button).not.toHaveAttribute('aria-pressed');
 		await button.click();
-		await expect
-			.element(page.getByRole('button', { name: 'Show properties' }))
-			.toHaveAttribute('aria-pressed', 'false');
+		await expect.element(page.getByRole('button', { name: 'Show properties' })).toBeVisible();
+	});
+
+	it('leaves ⌘ ] and Ctrl ] to the browser (Forward)', async () => {
+		render(DetailSplitFixture);
+		for (const mod of [{ metaKey: true }, { ctrlKey: true }]) {
+			const e = new KeyboardEvent('keydown', { key: ']', bubbles: true, cancelable: true, ...mod });
+			window.dispatchEvent(e);
+			expect(e.defaultPrevented).toBe(false);
+			expect(detailPane.open).toBe(true);
+		}
 	});
 });

@@ -315,6 +315,8 @@ export function renderLog(text: string, options: Options): Line[] {
 	let inTraceback = false;
 	for (const line of lines) {
 		const flat = line.spans.map((s) => s.text).join('');
+		// A g or y flag's lastIndex would carry from one line to the next.
+		if (options.muted) options.muted.lastIndex = 0;
 		if (options.muted?.test(flat)) {
 			line.kind = 'platform';
 			line.spans = line.spans.map((s) => ({ ...s, cls: join(s.cls, 'text-muted-foreground') }));

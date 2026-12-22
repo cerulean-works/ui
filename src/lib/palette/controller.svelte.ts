@@ -47,7 +47,7 @@ export interface PaletteOptions {
 	idlePerSection?: number;
 	/** Reads a place ahead (SvelteKit's `preloadData`): called for the row in the cursor once it
 	 * has rested, so choosing it is no slower than a click on a link. */
-	preload?: (href: string) => void;
+	preload?: (href: string) => unknown;
 	/** Levels' answers kept (default 300). */
 	cacheSize?: number;
 	/** A row was chosen, or Escape had nothing left to undo (the inline field blurs). */
@@ -89,6 +89,8 @@ interface Candidate {
 	/** Found by its source for exactly what's typed: kept, even matching on what isn't shown
 	 * here (a run's owner, its id). */
 	answered?: boolean;
+	/** The section it shows in, when not its own group (the Top hit); the item keeps its group. */
+	section?: string;
 }
 
 /** What a level's read or a source's search answered, and the search it was for. */
@@ -521,10 +523,10 @@ export class PaletteController {
 		if (event.ctrlKey && !event.metaKey && key.toLowerCase() === 'x' && !selected)
 			return this.#remove();
 		const meta = event.metaKey || event.ctrlKey;
-		// ⇧ ↵: the place in a new tab, this page left as it is.
-		if (key === 'Enter' && event.shiftKey && !meta && !level?.input) {
-			const href = this.activeRow?.item.href;
-			if (!href) return false;
+		// ⇧ ↵: the place in a new tab, this page left as it is. A row with no place (a run, a
+		// checklist's tick) takes it as Enter.
+		const href = this.activeRow?.item.href;
+		if (key === 'Enter' && event.shiftKey && !meta && !level?.input && href) {
 			this.#finish();
 			this.#openNew(href);
 			return true;
@@ -768,14 +770,14 @@ export class PaletteController {
 			if (!c.item.create && !c.item.write && !c.item.disabled && c.score > (top?.score ?? 0))
 				top = c;
 		if (!top) return this.#sectioned(rows);
-		const lifted = { ...top, item: { ...top.item, group: TOP_HIT } };
+		const lifted = { ...top, section: TOP_HIT };
 		return this.#sectioned([lifted, ...rows.filter((c) => c !== top)]);
 	}
 
 	/** Rows under their headings, in the order given, each section capped. */
 	#sectioned(candidates: Candidate[]): PaletteSection[] {
-		return groupBy(candidates, (c) => c.item.group).map((group) => {
-			const name = group[0].item.group;
+		return groupBy(candidates, (c) => c.section ?? c.item.group).map((group) => {
+			const name = group[0].section ?? group[0].item.group;
 			// eslint-disable-next-line svelte/prefer-svelte-reactivity -- a local, never rendered
 			const seen = new Map<string, number>();
 			const rows = group.map(({ item, answered }): PaletteRow => {
@@ -896,7 +898,12 @@ export class PaletteController {
 			const item = this.activeRow?.item;
 			const level = item?.level?.();
 			if (level) this.prefetch(level);
-			if (item?.href) this.#options.preload?.(item.href);
+			// Only this app's own places: `preloadData` rejects any other, and a read ahead that
+			// fails is no matter (Enter reads it again).
+			const href = item?.href;
+			// eslint-disable-next-line svelte/prefer-svelte-reactivity -- read once, never rendered
+			if (href && new URL(href, location.href).origin === location.origin)
+				void Promise.resolve(this.#options.preload?.(href)).catch(() => {});
 		}, REST_MS);
 	}
 

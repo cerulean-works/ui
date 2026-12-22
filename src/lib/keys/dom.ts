@@ -78,10 +78,12 @@ export interface ListKeysOptions {
  */
 export function listKeys(options: ListKeysOptions = {}): Attachment<HTMLElement> {
 	return (node) => {
+		// The field is looked up on each `/`: a view bar may draw its search after the list.
 		const field = () => document.querySelector<HTMLElement>('[data-list-search]');
-		const search = options.search ?? (field() ? () => field()?.focus() : undefined);
+		const search = options.search ?? (() => field()?.focus());
+		const searches = () => !!options.search || !!field();
 		const unlist = options.keymap?.register({
-			shortcuts: LIST_SHORTCUTS.filter((s) => search || s.id !== 'list-search')
+			shortcuts: LIST_SHORTCUTS.map((s) => (s.id === 'list-search' ? { ...s, when: searches } : s))
 		});
 		// The row itself, not its place: rows added, removed or sorted under it don't move it.
 		let cursor: HTMLElement | null = null;
@@ -96,7 +98,7 @@ export function listKeys(options: ListKeysOptions = {}): Attachment<HTMLElement>
 		};
 		const onkeydown = (e: KeyboardEvent) => {
 			if (e.defaultPrevented || typing(e) || layerOpen()) return;
-			if (e.key === '/' && search && !e.metaKey && !e.ctrlKey && !e.altKey) {
+			if (e.key === '/' && searches() && !e.metaKey && !e.ctrlKey && !e.altKey) {
 				e.preventDefault();
 				search();
 				return;
