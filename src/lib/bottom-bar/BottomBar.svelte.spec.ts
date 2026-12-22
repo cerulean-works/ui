@@ -130,6 +130,12 @@ describe('BottomBar', () => {
 		expect(palette.open).toBe(false);
 		await new Promise((r) => setTimeout(r, MOTION.base + 40));
 		expect(document.activeElement).toBe(field());
+		// A click on the focused field opens it again; a second Escape gives the page its keys.
+		await userEvent.click(field());
+		await vi.waitFor(() => expect(palette.open).toBe(true));
+		await userEvent.keyboard('{Escape}');
+		await userEvent.keyboard('{Escape}');
+		expect(document.activeElement).not.toBe(field());
 	});
 
 	it('opens on a click in the field and closes on a press outside', async () => {

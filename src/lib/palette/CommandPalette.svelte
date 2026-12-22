@@ -85,6 +85,11 @@
 	 * never forces a layout.
 	 */
 	function keydown(event: KeyboardEvent) {
+		// The bar closed with focus left in its field: Escape again gives the page its keys back.
+		if (event.key === 'Escape' && palette.variant === 'bar' && !palette.open) {
+			input?.blur();
+			return;
+		}
 		const before = palette.activeKey;
 		const query = palette.query;
 		if (!palette.keydown(event)) return;
@@ -209,6 +214,7 @@
 		spellcheck="false"
 		onkeydown={keydown}
 		onfocus={opened}
+		onclick={() => palette.variant === 'bar' && !palette.open && palette.show()}
 		onblur={palette.variant === 'inline' ? palette.fold : undefined}
 	/>
 	<!-- Inline, the beam across the field's top edge says it is loading instead. -->
