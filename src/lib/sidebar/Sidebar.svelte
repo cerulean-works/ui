@@ -107,7 +107,7 @@
 
 {#snippet row(p: Place)}
 	{@const keys = keymap.lookup(p.id)}
-	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- places hold resolved paths -->
+	<!-- eslint-disable svelte/no-navigation-without-resolve -- places hold resolved paths -->
 	<a
 		class={ROW}
 		href={p.href}
@@ -123,6 +123,7 @@
 			<span class="px-1 text-small text-muted-foreground tabular-nums">{p.count}</span>
 		{/if}
 	</a>
+	<!-- eslint-enable svelte/no-navigation-without-resolve -->
 {/snippet}
 
 {#if sidebar.shown}
