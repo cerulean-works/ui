@@ -51,6 +51,7 @@ export * from './bottom-bar/index.js';
 export * from './view-bar/index.js';
 export * from './detail/index.js';
 export * from './theme/index.js';
+export * from './time/index.js';
 export * from './progress/index.js';
 export * from './log/index.js';
 export * from './notice/index.js';
