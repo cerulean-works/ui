@@ -1,4 +1,5 @@
 import type { IconName } from '../icon/icons.js';
+import { persisted, type Persisted } from '../persist/persisted.svelte.js';
 import type { CommandItem, PaletteSource } from './types.js';
 
 /** A page opened lately, as the palette's Recent lists it. Only its address and name are kept. */
@@ -53,15 +54,28 @@ export const RECENT_BOOST = 1.25;
  *   $effect(() => palette.source(recent.source({ current: () => page.url.pathname })));
  */
 export class RecentVisits {
-	all = $state<Visit[]>([]);
 	readonly #key: string;
 	readonly #max: number;
 	#scope: string | null = null;
+	/** The list kept before the user is known. */
+	readonly #unscoped: Persisted<Visit[]>;
+	/** The list kept now: the user's once known. */
+	#kept: Persisted<Visit[]>;
 
 	constructor({ key, max = 8 }: RecentOptions) {
 		this.#key = key;
 		this.#max = max;
-		this.all = this.#read();
+		this.#unscoped = persisted<Visit[]>(key, [], { read: visits });
+		this.#kept = $state.raw(this.#unscoped);
+	}
+
+	/** The visits, newest first: this browser's, and its other tabs' as they record them. */
+	get all(): Visit[] {
+		return this.#kept.current;
+	}
+
+	set all(list: Visit[]) {
+		this.#kept.current = list;
 	}
 
 	/**
@@ -72,27 +86,27 @@ export class RecentVisits {
 		if (user === this.#scope) return;
 		const early = this.#scope === null ? this.all : [];
 		this.#scope = user;
-		this.all = this.#merge(early, this.#read());
-		if (early.length) this.#save();
-		// The list kept before the user was known is theirs now: none stays outside any user.
-		try {
-			localStorage.removeItem(this.#key);
-		} catch {
-			// Private mode: nothing was kept.
+		this.#kept = persisted<Visit[]>(`${this.#key}.${user}`, [], { read: visits });
+		if (early.length) {
+			this.all = this.#merge(early, this.all);
+			this.#kept.flush();
 		}
+		// The list kept before the user was known is theirs now: none stays outside any user.
+		this.#unscoped.reset();
 	}
 
 	/** Puts the visit first; an earlier visit to the same path gives way to it. */
 	record(visit: Visit) {
 		this.all = this.#merge([visit], this.all);
-		this.#save();
+		// Written now: the page this visit leads to reads it.
+		this.#kept.flush();
 	}
 
 	/** A page that's gone (deleted, no access any more): dropped from the list. */
 	forget(href: string) {
 		const at = pathOf(href);
 		this.all = this.all.filter((v) => pathOf(v.href) !== at);
-		this.#save();
+		this.#kept.flush();
 	}
 
 	/** The palette's Recent: each place once, the page itself left out, lifted 1.25. */
@@ -133,26 +147,9 @@ export class RecentVisits {
 			})
 			.slice(0, this.#max);
 	}
+}
 
-	get #storageKey(): string {
-		return this.#scope === null ? this.#key : `${this.#key}.${this.#scope}`;
-	}
-
-	#read(): Visit[] {
-		if (typeof localStorage === 'undefined') return [];
-		try {
-			const raw = JSON.parse(localStorage.getItem(this.#storageKey) ?? '[]');
-			return Array.isArray(raw) ? raw.filter((v) => typeof v?.href === 'string') : [];
-		} catch {
-			return [];
-		}
-	}
-
-	#save() {
-		try {
-			localStorage.setItem(this.#storageKey, JSON.stringify(this.all));
-		} catch {
-			// Private mode, or full: kept for this visit.
-		}
-	}
+/** The visits in a kept list: each with an href. */
+function visits(kept: unknown): Visit[] | undefined {
+	return Array.isArray(kept) ? kept.filter((v) => typeof v?.href === 'string') : undefined;
 }

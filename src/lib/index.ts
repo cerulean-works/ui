@@ -14,6 +14,7 @@ export * from './hover-card/index.js';
 export * from './icon/index.js';
 export * from './keys/index.js';
 export * from './palette/index.js';
+export * from './persist/index.js';
 export * from './utils/index.js';
 export * from './motion/index.js';
 export * from './label/index.js';
