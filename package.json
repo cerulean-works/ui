@@ -22,7 +22,8 @@
 		"lint": "prettier --check . && eslint .",
 		"format": "prettier --write .",
 		"test:unit": "vitest",
-		"test": "pnpm run test:unit --run"
+		"test": "pnpm run test:unit --run",
+		"layout-check": "node tools/layout-check/cli.ts"
 	},
 	"files": [
 		"dist",
