@@ -59,32 +59,48 @@
 	/** The height of what the list holds; 0 until measured, when the list takes it unanimated. */
 	let contentHeight = $state(0);
 	/**
-	 * The bar's list height, taken from its rows as it opens and held until it closes: no empty
-	 * band over a few rows, and no growth while typing (it scrolls instead).
+	 * The bar's list height, its rows' own, kept as it was until they are measured again: never
+	 * the cap or nothing for a frame. Opening takes it at once (the bar's own animation covers
+	 * it); a level, rows that arrive, or a cleared search ease to the new one. Typing holds it
+	 * (the list scrolls rather than grow), a pending answer holds it, and closing keeps it while
+	 * the bar folds.
 	 */
 	let held = $state(0);
-	/** What the list was when `held` was taken: a new level, or rows after none, takes it again. */
-	let heldFor: { level: unknown; rows: boolean } | null = null;
-	/** The bar eases between levels; on opening it takes its height at once, under the bar's own. */
 	let eased = $state(false);
 	let content: HTMLElement | undefined = $state();
+	/** Where `held` was last taken (a level, and whether it had rows): typing there holds it. */
+	let takenIn: { level: unknown; rows: boolean } | null = null;
+	let wasOpen = false;
+	let easeFrame = 0;
+	$effect(() => () => cancelAnimationFrame(easeFrame));
 	$effect(() => {
+		if (palette.variant !== 'bar') return;
+		const open = palette.open;
 		const level = palette.level;
+		const typing = palette.query !== '';
 		const rows = palette.rows.length > 0;
-		if (palette.variant !== 'bar' || !palette.open) {
-			held = 0;
-			eased = false;
-			heldFor = null;
+		void contentHeight; // a late resize (a font, a wrapped row) measures again
+		if (!open) {
+			wasOpen = false;
+			takenIn = null;
 			return;
 		}
-		if (heldFor && heldFor.level === level && (heldFor.rows || !rows)) return;
-		const opening = !heldFor;
-		heldFor = { level, rows };
-		// An effect runs after the DOM is updated: the new rows are laid out, so this reads their
-		// height now, never a measure from before the opening or the level.
+		const opening = !wasOpen;
+		wasOpen = true;
+		if (opening) {
+			eased = false;
+			cancelAnimationFrame(easeFrame);
+			easeFrame = requestAnimationFrame(() => (eased = true));
+		}
+		const holding = typing && !opening && takenIn?.level === level && (takenIn.rows || !rows);
+		if (holding || (palette.loading && held && !opening)) return;
+		// Effects run once the DOM is updated: the rows are laid out, so this is their height now.
+		// The content is measured, not the list, so the list's own height (still the last) is where
+		// an ease starts.
 		const measured = untrack(() => content)?.offsetHeight ?? 0;
-		eased = !opening;
-		held = measured ? measured + LIST_PADDING : 0;
+		if (!measured) return;
+		held = measured + LIST_PADDING;
+		takenIn = { level, rows };
 	});
 	/** The list was scrolled since the last search: the next one starts it at the top. */
 	let scrolled = false;

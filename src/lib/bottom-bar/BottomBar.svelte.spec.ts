@@ -174,7 +174,8 @@ describe('BottomBar', () => {
 			const heights: number[] = [];
 			for (let f = 0; f < count; f++) {
 				await new Promise((r) => requestAnimationFrame(r));
-				heights.push(scroller().offsetHeight);
+				// No list (an input level, closed): no height.
+				heights.push(bar().querySelector('[role="listbox"]') ? scroller().offsetHeight : 0);
 			}
 			return heights;
 		}
@@ -221,6 +222,68 @@ describe('BottomBar', () => {
 			expect(short).toBeLessThan(tall - 100);
 			expect(Math.max(...heights)).toBeLessThanOrEqual(tall + 1);
 			expect(heights.some((h) => h > short + 10 && h < tall - 10)).toBe(true);
+		});
+
+		const into = (palette: PaletteController, next: object) =>
+			palette.enter({
+				key: 'x',
+				item: { id: 'x', label: 'x', group: '', level: () => next }
+			} as never);
+
+		it('leaving an input level, comes back at its rows height, never above it', async () => {
+			const { palette } = await mount();
+			palette.show(level(3));
+			await frames();
+			into(palette, {
+				id: 'in',
+				label: 'Value',
+				input: { ops: ['≥'], placeholder: 'n', apply: () => true }
+			});
+			await frames();
+			palette.up();
+			const heights = (await frames()).filter(Boolean);
+			expect(Math.max(...heights)).toBeLessThanOrEqual(heights.at(-1)! + 1);
+		});
+
+		it('keeps its height while it folds shut', async () => {
+			const { palette } = await mount();
+			palette.show(level(3));
+			const open = (await frames()).at(-1)!;
+			palette.close();
+			const heights = await frames(10);
+			expect(Math.max(...heights)).toBeLessThanOrEqual(open + 1);
+		});
+
+		it('takes the height of an answer that comes later, rows or none, with nothing typed', async () => {
+			const { palette } = await mount();
+			palette.show(level(3));
+			await frames();
+			const later = (n: number) => ({
+				id: `later-${n}`,
+				label: 'Later',
+				load: () =>
+					new Promise((r) =>
+						setTimeout(
+							() =>
+								r(
+									Array.from({ length: n }, (_, i) => ({
+										id: `l${i}`,
+										label: `Later ${i}`,
+										group: ''
+									}))
+								),
+							60
+						)
+					)
+			});
+			into(palette, later(30));
+			const many = (await frames(30)).at(-1)!;
+			expect(many).toBeGreaterThan(300);
+			palette.up();
+			await frames();
+			into(palette, later(0));
+			const none = (await frames(30)).at(-1)!;
+			expect(none).toBeLessThan(140);
 		});
 	});
 });
