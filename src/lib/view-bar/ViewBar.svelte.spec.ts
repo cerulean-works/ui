@@ -25,6 +25,8 @@ describe('ViewBar', () => {
 		const tabs = [...bar().querySelectorAll('nav a')];
 		expect(tabs.map((a) => a.getAttribute('href'))).toEqual(['/runs', '/runs?view=active']);
 		expect(tabs.map((a) => a.getAttribute('aria-current'))).toEqual([null, 'page']);
+		// SvelteKit leaves focus and scroll on a view switch (SvelteKit 3's link option).
+		expect(tabs.every((a) => a.getAttribute('data-sveltekit-reset') === 'false')).toBe(true);
 		await expect.element(page.getByRole('status')).toHaveTextContent('128 runs');
 	});
 
