@@ -218,6 +218,21 @@ describe('listKeys', () => {
 		if (typeof stop === 'function') stop();
 	});
 
+	it('hands the cursor to the row in its place when its row is taken away', async () => {
+		const ul = list(3);
+		const stop = listKeys()(ul);
+		press('ArrowDown');
+		press('ArrowDown');
+		expect(cursor(ul)).toBe(1);
+		ul.querySelectorAll('li')[1].remove();
+		await new Promise((r) => setTimeout(r));
+		expect(cursor(ul)).toBe(1);
+		ul.querySelectorAll('li')[1].remove();
+		await new Promise((r) => setTimeout(r));
+		expect(cursor(ul)).toBe(0);
+		if (typeof stop === 'function') stop();
+	});
+
 	it('moves only one of two lists: the first, or the one holding the cursor or focus', () => {
 		const first = list(2);
 		const second = list(2);

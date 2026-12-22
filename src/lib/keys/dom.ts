@@ -158,7 +158,10 @@ export function listKeys(options: ListKeysOptions = {}): Attachment<HTMLElement>
 			e.stopImmediatePropagation();
 			actions(row!);
 		};
+		// Where the cursor was, so a row taken away (archived, from its menu) hands it on.
+		let cursorAt = -1;
 		const mark = (list: HTMLElement[]) => {
+			cursorAt = cursor ? list.indexOf(cursor) : -1;
 			for (const row of list) row.toggleAttribute('data-cursor', row === cursor);
 			cursor?.scrollIntoView({ block: 'nearest' });
 			if (cursor) announce(cursor);
@@ -236,11 +239,20 @@ export function listKeys(options: ListKeysOptions = {}): Attachment<HTMLElement>
 			cursor = null;
 			mark(rows());
 		};
+		// The cursor's row gone: the row now in its place takes the cursor (or the last row).
+		const gone = new MutationObserver(() => {
+			if (!cursor || node.contains(cursor)) return;
+			const list = rows();
+			cursor = list[Math.min(cursorAt, list.length - 1)] ?? null;
+			mark(list);
+		});
+		gone.observe(node, { childList: true, subtree: true });
 		lists.add(node);
 		window.addEventListener('keydown', onkeydown);
 		window.addEventListener('keydown', onactions, true);
 		node.addEventListener('pointermove', onpointermove);
 		return () => {
+			gone.disconnect();
 			lists.delete(node);
 			window.removeEventListener('keydown', onkeydown);
 			window.removeEventListener('keydown', onactions, true);
