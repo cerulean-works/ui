@@ -39,8 +39,51 @@
 				group: 'Sites',
 				detail: `${(i + 2) * 113} passes`,
 				icon: 'globe',
-				href: at(`sites/${name}`)
+				href: at(`sites/${name}`),
+				// Tab looks inside a site: its passes, read live.
+				level: () => ({
+					id: `passes-${name}`,
+					label: name,
+					items: () =>
+						Array.from({ length: 3 + (i % 4) * 4 }, (_, n) => ({
+							id: `${name}-${n}`,
+							label: `Pass ${n + 1}`,
+							group: 'Passes',
+							href: at(`sites/${name}/passes/${n + 1}`)
+						}))
+				})
 			}))
+	});
+	// A level read from a server: its rows arrive after a beat.
+	palette.source({
+		id: 'nodes',
+		items: () => [
+			{
+				id: 'nodes',
+				label: 'Browse nodes',
+				group: 'Nodes',
+				icon: 'server',
+				level: () => ({
+					id: 'nodes',
+					label: 'Nodes',
+					load: () =>
+						new Promise<CommandItem[]>((done) =>
+							setTimeout(
+								() =>
+									done(
+										Array.from({ length: 9 }, (_, n) => ({
+											id: `node-${n}`,
+											label: `node-${String(n + 1).padStart(2, '0')}`,
+											group: 'Nodes',
+											href: at(`nodes/${n + 1}`)
+										}))
+									),
+								400
+							)
+						)
+				})
+			}
+		]
 	});
 	palette.source({
 		id: 'ask',

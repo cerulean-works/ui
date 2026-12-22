@@ -61,28 +61,24 @@
 	/**
 	 * The bar's list height, its rows' own, kept as it was until they are measured again: never
 	 * the cap or nothing for a frame. Opening takes it at once (the bar's own animation covers
-	 * it); a level, rows that arrive, or a cleared search ease to the new one. Typing holds it
-	 * (the list scrolls rather than grow), a pending answer holds it, and closing keeps it while
-	 * the bar folds.
+	 * it); typing, a level and rows that arrive ease to the new one, as the dialog's list does
+	 * (Harry, 2026-12-22: no empty band over a narrowed list). A pending answer holds it, and
+	 * closing keeps it while the bar folds.
 	 */
 	let held = $state(0);
 	let eased = $state(false);
 	let content: HTMLElement | undefined = $state();
-	/** Where `held` was last taken (a level, and whether it had rows): typing there holds it. */
-	let takenIn: { level: unknown; rows: boolean } | null = null;
 	let wasOpen = false;
 	let easeFrame = 0;
 	$effect(() => () => cancelAnimationFrame(easeFrame));
 	$effect(() => {
 		if (palette.variant !== 'bar') return;
 		const open = palette.open;
-		const level = palette.level;
-		const typing = palette.query !== '';
-		const rows = palette.rows.length > 0;
+		void palette.level;
+		void palette.rows;
 		void contentHeight; // a late resize (a font, a wrapped row) measures again
 		if (!open) {
 			wasOpen = false;
-			takenIn = null;
 			return;
 		}
 		const opening = !wasOpen;
@@ -92,15 +88,15 @@
 			cancelAnimationFrame(easeFrame);
 			easeFrame = requestAnimationFrame(() => (eased = true));
 		}
-		const holding = typing && !opening && takenIn?.level === level && (takenIn.rows || !rows);
-		if (holding || (palette.loading && held && !opening)) return;
+		// A search answering over rows already shown keeps them still; a level with none yet
+		// measures (its footer, then the sketch once shown).
+		if (palette.loading && palette.rows.length && held && !opening) return;
 		// Effects run once the DOM is updated: the rows are laid out, so this is their height now.
 		// The content is measured, not the list, so the list's own height (still the last) is where
 		// an ease starts.
 		const measured = untrack(() => content)?.offsetHeight ?? 0;
 		if (!measured) return;
 		held = measured + LIST_PADDING;
-		takenIn = { level, rows };
 	});
 	/** The list was scrolled since the last search: the next one starts it at the top. */
 	let scrolled = false;
@@ -126,9 +122,23 @@
 		if (palette.activeKey === before) return;
 		// A search scrolls nothing; a level opened from one (Tab) lands on its match, scrolled to.
 		if (palette.query !== query && palette.level === level) return;
+		const leveled = palette.level !== level;
 		void tick().then(() => {
 			const key = palette.activeKey;
-			if (key) document.getElementById(optionId(key))?.scrollIntoView({ block: 'nearest' });
+			const row = key ? document.getElementById(optionId(key)) : null;
+			if (!row || !scroller) return;
+			if (!leveled) return row.scrollIntoView({ block: 'nearest' });
+			// A level in or out changes the list's height as it eases: scrolled once, for the height
+			// it eases to, so the rows don't shift with every frame of it.
+			const final = Math.min(
+				parseFloat(getComputedStyle(scroller).maxHeight) || Infinity,
+				(content?.offsetHeight ?? 0) + LIST_PADDING
+			);
+			const top = row.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+			const at = top + scroller.scrollTop;
+			if (top < 0) scroller.scrollTop = at - LIST_PADDING / 2;
+			else if (top + row.offsetHeight > final)
+				scroller.scrollTop = at + row.offsetHeight - final + LIST_PADDING / 2;
 		});
 	}
 
@@ -318,7 +328,8 @@
 					style:--slide="{palette.direction * 8}px"
 				>
 					{#if sketching}
-						<div aria-hidden="true" class={[!sketchShown && 'invisible']}>
+						<!-- Until it shows, it takes no room: the list shrinks to its footer, then grows once. -->
+						<div aria-hidden="true" class={[!sketchShown && 'hidden']}>
 							<div class="px-2 pt-2 pb-1">
 								<span class="block h-2 w-12 rounded-full bg-muted"></span>
 							</div>
@@ -482,7 +493,8 @@
 		}}
 	>
 		<div class="rows grid" inert={!palette.open}>
-			<div class="min-h-0 overflow-hidden">
+			<!-- Pinned to the field: as the bar opens, the rows nearest it show first. -->
+			<div class="flex min-h-0 flex-col justify-end overflow-hidden">
 				<div class="border-b border-divider">
 					{@render list()}
 					{@render footer()}
@@ -608,8 +620,7 @@
 		}
 	}
 	/* The bar opens and closes in 140ms: key to settled measures about 20ms more (a frame to
-		start, one to see it end), so 150 to 170ms as Linear's palette (171ms in, 145ms out). Its
-		rows hold one height while typing, so nothing else moves. */
+		start, one to see it end), so 150 to 170ms as Linear's palette (171ms in, 145ms out). */
 	[data-palette-bar] {
 		--bar-motion: 140ms;
 	}
@@ -635,9 +646,9 @@
 		max-width: 0;
 		opacity: 0;
 	}
+	/* No fade: the new rows show in the key's frame, never a blank panel for a frame. */
 	@keyframes level-in {
 		from {
-			opacity: 0;
 			translate: var(--slide) 0;
 		}
 	}

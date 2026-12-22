@@ -85,17 +85,18 @@ describe('BottomBar', () => {
 		expect(folds.map((f) => f.getBoundingClientRect().width)).toEqual([0, 0]);
 	});
 
-	it('holds one height while typing', async () => {
+	it('eases to its rows as typing narrows them, leaving no empty band (Harry)', async () => {
 		await mount();
 		press('k', { metaKey: true });
 		await settled();
-		const heights: number[] = [];
-		for (const key of ['g', 'i', 't']) {
-			await userEvent.keyboard(key);
-			await new Promise((r) => requestAnimationFrame(r));
-			heights.push(bar().getBoundingClientRect().height);
-		}
-		expect(new Set(heights).size).toBe(1);
+		const opened = bar().getBoundingClientRect().height;
+		await userEvent.keyboard('codeb');
+		await settled();
+		const narrowed = bar().getBoundingClientRect().height;
+		expect(narrowed).toBeLessThan(opened - 100);
+		// The one row sits right above the field, and the list's top right above the row.
+		const option = bar().querySelector<HTMLElement>('[role="option"]')!.getBoundingClientRect();
+		expect(option.top - bar().getBoundingClientRect().top).toBeLessThan(60);
 	});
 
 	it('keeps a few rows by the field, at the list foot', async () => {

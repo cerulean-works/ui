@@ -558,6 +558,28 @@ describe('rows', () => {
 		expect(names(palette)).toEqual(['Go to']);
 	});
 
+	it('opens a level on the value it holds now, as a picker opens', () => {
+		const palette = new PaletteController({ navigate: vi.fn() });
+		const choices = ['Light', 'Dark', 'System'].map((label) => ({
+			id: label.toLowerCase(),
+			label,
+			group: 'Theme',
+			checked: label === 'System'
+		}));
+		palette.source({
+			id: 'a',
+			items: () => [
+				{
+					...item('Change theme', 'Settings'),
+					level: () => ({ id: 't', label: 'Theme', items: () => choices })
+				}
+			]
+		});
+		palette.show();
+		expect(palette.enter()).toBe(true);
+		expect(palette.activeRow?.item.label).toBe('System');
+	});
+
 	it('brings the cursor back to a Top hit row in its own group after its level', () => {
 		const palette = new PaletteController({ navigate: vi.fn() });
 		const opens = { level: () => ({ id: 'in', label: 'Inside', items: () => [] }) };
