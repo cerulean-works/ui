@@ -1,4 +1,5 @@
 <script lang="ts">
+	import HoverCardLayer from '../hover-card/HoverCardLayer.svelte';
 	import Keys from '../keys/Keys.svelte';
 	import { hide, hintParts, tip } from './hint.svelte.js';
 
@@ -22,9 +23,12 @@
 
 <!--
 	@component
-	Draws the page's one hover hint (`hint()`). Mount it once, in the root layout.
+	Draws the page's one hover hint (`hint()`) and hover card (`card()`). Mount it once, in the
+	root layout.
 -->
 <svelte:window bind:innerWidth onkeydowncapture={onkeydown} />
+
+<HoverCardLayer />
 
 {#if tip.owner}
 	<div

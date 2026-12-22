@@ -30,7 +30,8 @@ export const tip = $state<{
 // a toolbar doesn't flash a hint per item; informational marks (a dot, a cut-off value, an info
 // icon) answer quickly, since hovering one is a question.
 const CONTROL_DELAY = 600;
-const INFO_DELAY = 250;
+/** How long an informational mark (and a hover card) waits before it shows. */
+export const INFO_DELAY = 250;
 const WARM = 400;
 const CONTROL =
 	'a, button, input, select, textarea, label, [role="button"], [role="tab"], [role="menuitem"], [role="switch"], [role="checkbox"], [role="separator"]';
@@ -52,43 +53,57 @@ function show(owner: Element, text: string, x: number, y: number, below = false)
 	tip.owner = owner;
 }
 
-/** Shows the owner's hint after `delay`, in place of any other waiting. */
-function wait(owner: Element, text: string, x: number, y: number, delay: number) {
+/**
+ * The hover timing hints and hover cards share: one waits at a time, and once one has shown, the
+ * next opens at once for a moment (warm), so moving along a row of them doesn't wait each time.
+ * `open` runs after `delay`, or now while warm, in place of any other waiting.
+ */
+export function waitToShow(owner: Element, delay: number, open: () => void) {
 	clearTimeout(timer);
+	if (warm) {
+		pending = null;
+		open();
+		return;
+	}
 	pending = owner;
 	timer = setTimeout(() => {
 		pending = null;
-		show(owner, text, x, y);
+		open();
 	}, delay);
+}
+
+/** Stops the owner's wait, if it is the one waiting: another element's wait goes on. */
+export function stopWaiting(owner: Element) {
+	if (pending !== owner) return;
+	clearTimeout(timer);
+	pending = null;
+}
+
+/** A hint or card has just closed: the next one opens at once for a moment. */
+export function cooling() {
+	warm = true;
+	clearTimeout(cooled);
+	cooled = setTimeout(() => (warm = false), WARM);
 }
 
 /** Hides the owner's hint, if it is showing or waiting to. Another element's wait goes on: a
  * hinted node torn down elsewhere (a live list's row) must not cancel the hint being waited on. */
 export function hide(owner: Element) {
-	if (pending === owner) {
-		clearTimeout(timer);
-		pending = null;
-	}
+	stopWaiting(owner);
 	if (tip.owner !== owner) return;
 	// A microtask later: an element being removed blurs, and may be torn down inside an update,
 	// where state can't be written.
 	queueMicrotask(() => {
 		if (tip.owner !== owner) return;
 		tip.owner = null;
-		warm = true;
-		clearTimeout(cooled);
-		cooled = setTimeout(() => (warm = false), WARM);
+		cooling();
 	});
 }
 
 function pointerHint(node: Element, label: () => string, delay: number) {
 	const enter = (e: PointerEvent) => {
 		if (e.pointerType === 'touch') return;
-		if (warm) {
-			clearTimeout(timer);
-			pending = null;
-			show(node, label(), e.clientX, e.clientY);
-		} else wait(node, label(), e.clientX, e.clientY, delay);
+		waitToShow(node, delay, () => show(node, label(), e.clientX, e.clientY));
 	};
 	const move = (e: PointerEvent) => {
 		if (tip.owner === node) {
@@ -96,7 +111,7 @@ function pointerHint(node: Element, label: () => string, delay: number) {
 			tip.y = e.clientY;
 		} else if (e.pointerType !== 'touch' && !warm) {
 			// Still waiting: the hint appears where the pointer has come to rest.
-			wait(node, label(), e.clientX, e.clientY, delay);
+			waitToShow(node, delay, () => show(node, label(), e.clientX, e.clientY));
 		}
 	};
 	return { enter, move };
