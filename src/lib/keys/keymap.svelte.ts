@@ -210,11 +210,16 @@ export class Keymap {
 	}
 }
 
-/** The place a path is in: the longest href it starts with, so a run is under Runs. */
+/**
+ * The place a path is in: the longest href it starts with, so a run is under Runs. A root place
+ * (`/`, a hash router's `#/`) holds only itself: Home is not current on every page.
+ */
 export function placeAt(places: Place[], path: string): Place | null {
 	let best: Place | null = null;
 	for (const p of places) {
-		const inside = path === p.href || path.startsWith(p.href.replace(/\/$/, '') + '/');
+		const base = p.href.replace(/\/$/, '');
+		const root = !base || base.endsWith('#');
+		const inside = path === p.href || (!root && path.startsWith(base + '/'));
 		if (inside && (!best || p.href.length > best.href.length)) best = p;
 	}
 	return best;

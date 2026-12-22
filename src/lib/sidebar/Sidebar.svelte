@@ -134,7 +134,9 @@
 			'flex h-full flex-none flex-col bg-sidebar text-sidebar-foreground',
 			sidebar.drawer
 				? 'fixed inset-y-0 left-0 z-50 w-[min(18rem,85vw)] shadow-popover'
-				: 'relative border-r border-sidebar-border'
+				: 'relative border-r border-sidebar-border',
+			// Before the window is read (the server's frame), a phone shows no open sidebar.
+			!sidebar.drawer && `max-md:hidden`
 		]}
 		style:width={sidebar.drawer ? undefined : `${sidebar.width}px`}
 		aria-label={label}
