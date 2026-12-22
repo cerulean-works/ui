@@ -11,7 +11,7 @@ import '../../routes/layout.css';
 let answer: (query: string) => Promise<[string, string][]>;
 
 /** Flock's palette: its places, a project to look inside, its runs, and a run's pages. */
-function flock() {
+function flock(options: { idlePerSection?: number } = {}) {
 	const navigate = vi.fn();
 	const keymap = new Keymap({
 		navigate,
@@ -21,7 +21,7 @@ function flock() {
 		],
 		shortcuts: [{ id: 'new-run', label: 'New run', keys: 'N', group: 'Runs', run: vi.fn() }]
 	});
-	const palette = new PaletteController({ keymap });
+	const palette = new PaletteController({ keymap, ...options });
 	const run = (id: string, name: string): Level => ({
 		id: `run:${id}`,
 		label: name,
@@ -292,5 +292,33 @@ describe('CommandPalette, keys', () => {
 		await expect.element(sheet.getByText('Search and run commands')).not.toBeInTheDocument();
 		await userEvent.keyboard('zzqx');
 		await expect.element(sheet.getByText('No shortcut matches')).toBeVisible();
+	});
+});
+
+describe("CommandPalette, Breadcrumbs' bar kept", () => {
+	const meta = /Mac/.test(navigator.platform) ? 'Meta' : 'Control';
+
+	it("opens a row's actions on ⌘ K, staying open", async () => {
+		const { palette } = flock();
+		await show(palette);
+		await userEvent.keyboard('bert');
+		await expect.element(option(/bert/)).toBeVisible();
+		await userEvent.keyboard(`{${meta}>}k{/${meta}}`);
+		await expect.element(page.getByRole('dialog', { name: 'Command palette' })).toBeVisible();
+		await expect.element(option('Open in a new tab')).toBeVisible();
+		await expect.element(chips()).toHaveTextContent('bert');
+	});
+
+	it('shows a capped section whole from Show all', async () => {
+		const { palette } = flock({ idlePerSection: 1 });
+		await show(palette);
+		const before = palette.sections.find((s) => s.more > 0)!;
+		expect(before).toBeDefined();
+		await page
+			.getByRole('button', { name: /^Show all/ })
+			.first()
+			.click();
+		await expect.poll(() => palette.sections.find((s) => s.name === before.name)?.more).toBe(0);
+		await expect.element(page.getByRole('combobox')).toHaveFocus();
 	});
 });

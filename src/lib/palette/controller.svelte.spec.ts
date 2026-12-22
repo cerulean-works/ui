@@ -1043,3 +1043,66 @@ describe('Escape in a checklist', () => {
 		expect(palette.open).toBe(false);
 	});
 });
+
+describe("Breadcrumbs' bar, kept", () => {
+	it('keeps the search to one group after a scope character, until Backspace drops it', () => {
+		const { palette } = flock({ scopes: { '@': 'Projects', '>': 'Go to' } });
+		palette.query = '@';
+		expect(palette.scope).toBe('Projects');
+		expect(palette.field).toBe('');
+		expect(names(palette)).toEqual(['Projects']);
+		palette.field = 'g';
+		expect(palette.query).toBe('@g');
+		expect(labels(palette)).toEqual(['gpt-small']);
+		palette.field = '';
+		expect(press(palette, 'Backspace')).toBe(true);
+		expect(palette.scope).toBeNull();
+		expect(names(palette)).toEqual(['Go to', 'Projects']);
+		// A character no scope claims is searched as typed.
+		palette.query = '#';
+		expect(palette.scope).toBeNull();
+	});
+
+	it('opens a row in a new tab on ⇧ ↵, leaving this page', () => {
+		const openInNewTab = vi.fn();
+		const { palette, navigate } = flock({ openInNewTab });
+		palette.query = 'evals';
+		expect(press(palette, 'Enter', { shiftKey: true })).toBe(true);
+		expect(openInNewTab).toHaveBeenCalledWith('/acme/evals');
+		expect(navigate).not.toHaveBeenCalled();
+		expect(palette.visible).toBe(false);
+	});
+
+	it("offers a row's actions on ⌘ K: Open, Open in a new tab, then its own and the app's", () => {
+		const ask = vi.fn();
+		const openInNewTab = vi.fn();
+		const { palette, navigate } = flock({
+			openInNewTab,
+			rowActions: (item) => [{ id: 'ask', label: `Ask about ${item.label}`, group: '', run: ask }]
+		});
+		palette.query = 'evals';
+		expect(palette.secondary).toEqual({ label: 'Actions', keys: '⌘ K' });
+		const event = new KeyboardEvent('keydown', { key: 'k', metaKey: true, cancelable: true });
+		const stop = vi.spyOn(event, 'stopPropagation');
+		expect(palette.keydown(event)).toBe(true);
+		expect(stop).toHaveBeenCalled();
+		expect(palette.level?.label).toBe('Evals');
+		expect(labels(palette)).toEqual(['Open', 'Open in a new tab', 'Ask about Evals']);
+		expect(active(palette)).toBe('Open');
+		press(palette, 'ArrowDown');
+		press(palette, 'Enter');
+		expect(openInNewTab).toHaveBeenCalledWith('/acme/evals');
+		expect(navigate).not.toHaveBeenCalled();
+	});
+
+	it('shows a capped section whole on Show all, until it closes', () => {
+		const { palette } = flock({ perSection: 1 });
+		const goTo = palette.sections.find((s) => s.name === 'Go to')!;
+		expect(goTo.more).toBeGreaterThan(0);
+		palette.showAll('Go to');
+		expect(palette.sections.find((s) => s.name === 'Go to')!.more).toBe(0);
+		palette.close();
+		palette.show();
+		expect(palette.sections.find((s) => s.name === 'Go to')!.more).toBeGreaterThan(0);
+	});
+});

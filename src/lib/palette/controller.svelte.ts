@@ -52,6 +52,16 @@ export interface PaletteOptions {
 	cacheSize?: number;
 	/** A row was chosen, or Escape had nothing left to undo (the inline field blurs). */
 	onclose?: () => void;
+	/**
+	 * Characters typed first that keep the search to one group, by its heading:
+	 * `{ '>': 'Actions', '@': 'Nodes' }`. The group shows as a chip; deleting the character
+	 * lets the search go wide again.
+	 */
+	scopes?: Record<string, string>;
+	/** What ⌘ K on any row offers after Open and Open in a new tab: `Ask about this`. */
+	rowActions?: (item: CommandItem) => CommandItem[];
+	/** Opens a place in a new tab (⇧ ↵, Open in a new tab); default `window.open`. */
+	openInNewTab?: (href: string) => void;
 }
 
 /** The rest before a typed search is sent, and before the row in the cursor is read ahead. */
@@ -118,6 +128,8 @@ export class PaletteController {
 	#expanded = $state(false);
 	#peek = $state(false);
 	#direction = $state<1 | -1>(1);
+	/** Sections shown whole ("Show all"), until the palette closes. */
+	#whole = $state.raw<string[]>([]);
 	/** Opened inside a level (`show(level)`): Escape there closes, as it opened. */
 	#started = false;
 
@@ -151,6 +163,14 @@ export class PaletteController {
 	}
 
 	/** What's typed. Bind the field to it; each change puts the cursor on the best match. */
+	/** What the field shows: what's typed, a scope's character held in its chip instead. */
+	get field(): string {
+		return this.scope ? this.#query.slice(1) : this.#query;
+	}
+	set field(value: string) {
+		this.query = this.scope ? this.#query.charAt(0) + value : value;
+	}
+
 	get query(): string {
 		return this.#query;
 	}
@@ -170,6 +190,15 @@ export class PaletteController {
 	readonly stack = $derived(this.#stack.map((f) => f.level));
 	/** The level open, or null at the top. */
 	readonly level = $derived(this.#stack.at(-1)?.level ?? null);
+
+	/** The group a scope character typed first keeps the search to (`@` Nodes), at the top. */
+	get scope(): string | null {
+		return this.level ? null : (this.#options.scopes?.[this.#query.charAt(0)] ?? null);
+	}
+	/** What's searched for: what's typed, without a scope's character, trimmed. */
+	get #text(): string {
+		return (this.scope ? this.#query.slice(1) : this.#query).trim();
+	}
 
 	/** The rows show: the dialog or the bar is open, or the inline field is in use. */
 	get visible(): boolean {
@@ -232,7 +261,7 @@ export class PaletteController {
 			create: r.item.create,
 			answered: r.answered
 		}));
-		const best = enterDefault(this.#query, choices);
+		const best = enterDefault(this.#text, choices);
 		return best ? this.rows[choices.indexOf(best)] : null;
 	});
 	/** Its key, for `aria-activedescendant` and the row's highlight. */
@@ -283,6 +312,8 @@ export class PaletteController {
 		if (item?.remove) return { label: item.removeLabel ?? 'Remove', keys: '⌃ X' };
 		if (this.level?.checklist) return { label: 'Done', keys: 'Esc' };
 		if (item?.level && (item.href || item.run)) return { label: 'Look inside', keys: 'Tab' };
+		if (item && !this.level && (item.href || item.actions || this.#options.rowActions))
+			return { label: 'Actions', keys: '⌘ K' };
 		return null;
 	});
 
@@ -357,13 +388,22 @@ export class PaletteController {
 	 * The field's keys. ↑ ↓ move the cursor; Enter chooses (ticks, in a checklist; applies, in an
 	 * input level); Tab and → (at the field's end) go into the row's level; Backspace (on an empty
 	 * field) and ← (at its start) go up; Escape clears what's typed, then goes up, then closes;
-	 * ⌃ X removes the row's value (text selected in the field is cut instead). True (and the
-	 * default prevented) when the key was taken.
+	 * ⌃ X removes the row's value (text selected in the field is cut instead); ⇧ ↵ opens the
+	 * row in a new tab; ⌘ K lists what else the row does. True (and the default prevented) when
+	 * the key was taken.
 	 */
 	keydown = (event: KeyboardEvent): boolean => {
 		const handled = this.#key(event);
 		if (handled) event.preventDefault();
+		// ⌘ K taken for a row's actions must not reach the layer that closes the palette on it.
+		if (handled && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k')
+			event.stopPropagation();
 		return handled;
+	};
+
+	/** Shows a capped section whole ("Show all"), until the palette closes. */
+	showAll = (section: string) => {
+		if (!this.#whole.includes(section)) this.#whole = [...this.#whole, section];
 	};
 
 	/** The pointer is over a row: the cursor follows. */
@@ -412,7 +452,7 @@ export class PaletteController {
 		const opens = row?.item.level;
 		if (!row || !opens) return false;
 		const next = opens();
-		const typed = this.#query.trim();
+		const typed = this.#text;
 		this.#stopSearch();
 		this.#stack = [...this.#stack, { level: next, from: row.key }];
 		this.#direction = 1;
@@ -463,16 +503,40 @@ export class PaletteController {
 		const { key } = event;
 		const field = event.target as Partial<HTMLInputElement> | null;
 		const caret = typeof field?.selectionStart === 'number' ? field : null;
-		const atEnd = caret ? caret.selectionStart === this.#query.length : true;
+		const atEnd = caret ? caret.selectionStart === this.field.length : true;
 		const atStart = caret
 			? caret.selectionStart === 0 && caret.selectionEnd === 0
-			: this.#query === '';
+			: this.field === '';
+		// Backspace on an empty field drops the scope: the search goes wide again.
+		if (key === 'Backspace' && this.scope && !this.field && !event.repeat) {
+			this.query = '';
+			return true;
+		}
 		const level = this.level;
 
 		// Ctrl+X on text selected in the field cuts it (Windows, Linux): the row's value stays.
 		const selected = !!caret && caret.selectionStart !== caret.selectionEnd;
 		if (event.ctrlKey && !event.metaKey && key.toLowerCase() === 'x' && !selected)
 			return this.#remove();
+		const meta = event.metaKey || event.ctrlKey;
+		// ⇧ ↵: the place in a new tab, this page left as it is.
+		if (key === 'Enter' && event.shiftKey && !meta && !level?.input) {
+			const href = this.activeRow?.item.href;
+			if (!href) return false;
+			this.#finish();
+			this.#openNew(href);
+			return true;
+		}
+		// ⌘ K on a row: what else it does, as a level (Open, Open in a new tab, its actions).
+		if (meta && key.toLowerCase() === 'k' && this.visible && !level?.input) {
+			const row = this.activeRow;
+			if (!row) return false;
+			const actions = this.#actionsOf(row.item);
+			this.enter({ ...row, item: { ...row.item, level: () => actions } });
+			// The cursor starts on Open, not on an action the search's words happen to name.
+			this.#active = null;
+			return true;
+		}
 		if (level?.input) {
 			if (key === 'Tab' && level.input.ops.length > 1) {
 				this.#op = (this.#op + 1) % level.input.ops.length;
@@ -538,6 +602,37 @@ export class PaletteController {
 		return false;
 	}
 
+	#openNew(href: string) {
+		if (this.#options.openInNewTab) this.#options.openInNewTab(href);
+		else window.open(href, '_blank', 'noopener');
+	}
+
+	/** ⌘ K's level for a row: Open (or Run), Open in a new tab, then the row's and the app's. */
+	#actionsOf(item: CommandItem): Level {
+		const group = 'Actions';
+		const own: CommandItem[] = [];
+		if (item.href) {
+			const href = item.href;
+			own.push(
+				{ id: 'open', label: 'Open', group, icon: 'arrow-right', run: () => this.#navigate(href) },
+				{
+					id: 'new-tab',
+					label: 'Open in a new tab',
+					group,
+					icon: 'arrow-up-right',
+					keys: '⇧ ↵',
+					run: () => this.#openNew(href)
+				}
+			);
+		} else if (item.run) own.push({ ...item, id: 'run', label: 'Run', group, level: undefined });
+		const more = [...(item.actions?.() ?? []), ...(this.#options.rowActions?.(item) ?? [])];
+		return {
+			id: `actions:${item.group}/${item.id}`,
+			label: item.label,
+			items: () => [...own, ...more.map((a) => ({ ...a, group: a.group || group }))]
+		};
+	}
+
 	#move(by: 1 | -1): boolean {
 		const rows = this.rows.filter((r) => !r.item.disabled);
 		if (!rows.length) return false;
@@ -564,9 +659,10 @@ export class PaletteController {
 
 	#sectionsNow(): PaletteSection[] {
 		const level = this.level;
-		const q = this.#query.trim();
+		const q = this.#text;
 		if (!level) {
-			const all = this.#rootCandidates(q);
+			const scope = this.scope;
+			const all = this.#rootCandidates(q).filter((c) => !scope || c.item.group === scope);
 			if (!this.peeking) return this.#matched(all, true);
 			const first = all[0]?.item.group;
 			return this.#matched(
@@ -628,7 +724,7 @@ export class PaletteController {
 	 * last.
 	 */
 	#matched(candidates: Candidate[], sort: boolean): PaletteSection[] {
-		const q = this.#query.trim();
+		const q = this.#text;
 		if (!q) return this.#sectioned(candidates.filter((c) => !c.item.create));
 		const scored = candidates
 			.map((c) => ({
@@ -680,8 +776,12 @@ export class PaletteController {
 				return { key: n ? `${base}#${n}` : base, item, keys, answered };
 			});
 			// The top level shows a few of each until something is typed, as Linear's does.
-			const idle = !this.level && !this.#query.trim();
-			const cap = idle ? Math.min(this.#perSection, this.#idlePerSection) : this.#perSection;
+			const idle = !this.level && !this.#text;
+			const cap = this.#whole.includes(name)
+				? Infinity
+				: idle
+					? Math.min(this.#perSection, this.#idlePerSection)
+					: this.#perSection;
 			return { name, rows: rows.slice(0, cap), more: Math.max(0, rows.length - cap) };
 		});
 	}
@@ -702,7 +802,7 @@ export class PaletteController {
 			this.#failed = false;
 			return;
 		}
-		const q = level.searched ? this.#query.trim() : '';
+		const q = level.searched ? this.#text : '';
 		const key = `${level.id}?${q}`;
 		const hit = this.#cache.get(key);
 		if (hit) this.#loaded = { query: q, items: hit };
@@ -734,7 +834,7 @@ export class PaletteController {
 	/** Sends what's typed at the top level to the sources that search, after a rest. */
 	#syncSearch() {
 		this.#stopSearch();
-		const q = this.#query.trim();
+		const q = this.#text;
 		const sources = this.#inUse.filter((s) => s.search);
 		if (this.level || !q || !sources.length) return;
 		let missed = false;
@@ -806,6 +906,7 @@ export class PaletteController {
 		this.#active = null;
 		this.#op = 0;
 		this.#direction = 1;
+		this.#whole = [];
 		this.#started = false;
 		this.#expanded = false;
 		this.#peek = false;

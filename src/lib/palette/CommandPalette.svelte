@@ -164,6 +164,15 @@
 			{/each}
 		</ol>
 	{/if}
+	{#if palette.scope}
+		<!-- The group a scope character keeps the search to; Backspace on the empty field drops it. -->
+		<span
+			class="flex h-6 flex-none items-center rounded-sm bg-muted px-1.5 text-small text-subtle"
+			data-palette-scope
+		>
+			{palette.scope}
+		</span>
+	{/if}
 	{#if palette.opLabel}
 		<span class="flex-none text-body font-medium text-foreground">{palette.opLabel}</span>
 	{/if}
@@ -172,7 +181,7 @@
 {#snippet field()}
 	<input
 		bind:this={input}
-		bind:value={palette.query}
+		bind:value={palette.field}
 		class="h-full min-w-0 flex-1 bg-transparent text-large text-ellipsis outline-none placeholder:text-faint"
 		placeholder={palette.placeholder}
 		aria-label={palette.label}
@@ -321,9 +330,16 @@
 									</div>
 								{/each}
 								{#if section.more > 0}
-									<div class="flex h-8 items-center pl-8 text-small text-faint">
-										{section.more.toLocaleString()} more, type to narrow
-									</div>
+									<!-- Off the keyboard's path: typing narrows faster than arrows reach. -->
+									<button
+										type="button"
+										tabindex="-1"
+										class="flex h-8 w-full items-center rounded-sm pl-8 text-left text-small text-faint hover:bg-muted hover:text-subtle"
+										onpointerdown={(e) => e.preventDefault()}
+										onclick={() => palette.showAll(section.name)}
+									>
+										Show all {(section.rows.length + section.more).toLocaleString()}
+									</button>
 								{/if}
 							</div>
 						{/each}

@@ -46,6 +46,8 @@ export interface CommandItem {
 	remove?: () => void;
 	/** What ⌃ X is called in the footer (default `Remove`). */
 	removeLabel?: string;
+	/** More it does, offered by ⌘ K on the row after Open and Open in a new tab. */
+	actions?: () => CommandItem[];
 }
 
 /** A level's field, when it takes a value instead of searching (a date, a number). */
@@ -115,7 +117,7 @@ export interface PaletteRow {
 export interface PaletteSection {
 	name: string;
 	rows: PaletteRow[];
-	/** Rows past the cap, a search away ("120 more, type to narrow"). */
+	/** Rows past the cap: a search away, or shown by "Show all". */
 	more: number;
 }
 
