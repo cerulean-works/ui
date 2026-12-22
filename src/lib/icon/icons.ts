@@ -83,6 +83,7 @@ import MonitorIcon from '@lucide/svelte/icons/monitor';
 import MoonIcon from '@lucide/svelte/icons/moon';
 import OctagonXIcon from '@lucide/svelte/icons/octagon-x';
 import PaletteIcon from '@lucide/svelte/icons/palette';
+import PanelLeftIcon from '@lucide/svelte/icons/panel-left';
 import PanelRightIcon from '@lucide/svelte/icons/panel-right';
 import PauseIcon from '@lucide/svelte/icons/pause';
 import PencilIcon from '@lucide/svelte/icons/pencil';
@@ -207,6 +208,7 @@ export const icons = {
 	moon: MoonIcon,
 	'octagon-x': OctagonXIcon,
 	palette: PaletteIcon,
+	'panel-left': PanelLeftIcon,
 	'panel-right': PanelRightIcon,
 	pause: PauseIcon,
 	pencil: PencilIcon,

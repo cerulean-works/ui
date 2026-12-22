@@ -27,6 +27,14 @@ export interface Place {
 	keywords?: string[];
 	/** Its heading in the palette (default `Go to`). */
 	group?: string;
+	/** The place it sits under in the app's chrome: listed under it while either is open. */
+	parent?: string;
+	/** A count at the row's end in the chrome (open issues, unread). */
+	count?: number | string;
+	/** Only while this is true (the viewer's role allows it): left out everywhere otherwise. */
+	when?: () => boolean;
+	/** False: found in the palette and by its key, but not listed in the sidebar or bottom bar. */
+	nav?: boolean;
 }
 
 /** A shortcut: run by its keys, listed in the `?` sheet. */
@@ -85,7 +93,9 @@ export class Keymap {
 	#timer: ReturnType<typeof setTimeout> | undefined;
 
 	/** Every place, in the order registered; a later one with the same id replaces it. */
-	readonly places = $derived(latest(this.#registrations.flatMap((r) => r.places)));
+	readonly places = $derived(
+		latest(this.#registrations.flatMap((r) => r.places)).filter((p) => p.when?.() !== false)
+	);
 	/** Every shortcut, in the order registered; a later one with the same id replaces it. */
 	readonly shortcuts = $derived(latest(this.#registrations.flatMap((r) => r.shortcuts)));
 

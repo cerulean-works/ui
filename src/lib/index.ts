@@ -44,3 +44,4 @@ export * from './stat-tile/index.js';
 export * from './stack/index.js';
 export * from './picker/index.js';
 export * from './table/index.js';
+export * from './sidebar/index.js';

@@ -13,3 +13,4 @@ export {
 } from './keymap.svelte.js';
 export { formatKeys, matchesChord, parseKeys, type Chord, type KeyPress } from './chords.js';
 export { inField, layerOpen, listKeys, typeInto, typing } from './dom.js';
+export { goOnPress } from './press.js';
