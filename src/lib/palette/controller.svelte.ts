@@ -42,6 +42,11 @@ export interface PaletteOptions {
 	placeholder?: string;
 	/** Rows shown per section; the rest are a search away (default 50). */
 	perSection?: number;
+	/** Rows shown per section at the top level before anything is typed (default 8). */
+	idlePerSection?: number;
+	/** Reads a place ahead (SvelteKit's `preloadData`): called for the row in the cursor once it
+	 * has rested, so choosing it is no slower than a click on a link. */
+	preload?: (href: string) => void;
 	/** Levels' answers kept (default 300). */
 	cacheSize?: number;
 	/** A row was chosen, or Escape had nothing left to undo (the inline field blurs). */
@@ -50,6 +55,12 @@ export interface PaletteOptions {
 
 /** The rest before a typed search is sent, and before the row in the cursor is read ahead. */
 export const REST_MS = 80;
+
+/** The section that lifts the best match above the others, which keep their order. */
+export const TOP_HIT = 'Top hit';
+
+/** The keys that run a write row (`CommandItem.write`). */
+export const WRITE_KEYS = '⌘ ↵';
 
 interface Frame {
 	level: Level;
@@ -80,6 +91,7 @@ export class PaletteController {
 	readonly #navigate: (href: string) => void;
 	readonly #options: PaletteOptions;
 	readonly #perSection: number;
+	readonly #idlePerSection: number;
 	readonly #cache: LruCache<string, CommandItem[]>;
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- read on demand, never rendered
 	readonly #inFlight = new Map<string, Promise<CommandItem[]>>();
@@ -122,6 +134,7 @@ export class PaletteController {
 			options.navigate ??
 			(options.keymap ? (href) => options.keymap!.navigate(href) : (href) => location.assign(href));
 		this.#perSection = options.perSection ?? 50;
+		this.#idlePerSection = options.idlePerSection ?? 8;
 		this.#cache = new LruCache(options.cacheSize ?? 300);
 	}
 
@@ -210,7 +223,14 @@ export class PaletteController {
 	readonly activeRow: PaletteRow | null = $derived.by(() => {
 		const held = this.rows.find((r) => r.key === this.#active && !r.item.disabled);
 		if (held) return held;
-		const choices = this.rows.map((r) => ({ ...r.item, answered: r.answered }));
+		// A write is never Enter's default: a typo must not send it.
+		const choices = this.rows.map((r) => ({
+			label: r.item.label,
+			keywords: r.item.keywords,
+			disabled: r.item.disabled || r.item.write,
+			create: r.item.create,
+			answered: r.answered
+		}));
 		const best = enterDefault(this.#query, choices);
 		return best ? this.rows[choices.indexOf(best)] : null;
 	});
@@ -242,6 +262,7 @@ export class PaletteController {
 		const enter = (label: string) => ({ label, keys: '↵' });
 		if (this.level?.input) return enter('Apply');
 		const item = this.activeRow?.item;
+		if (item?.write) return { label: 'Run', keys: WRITE_KEYS };
 		if (item?.create) return enter('Create');
 		if (this.level?.checklist) return enter(item?.checked ? 'Untick' : 'Tick');
 		if (item?.run) return enter(item.checked === undefined ? 'Run' : 'Choose');
@@ -420,13 +441,11 @@ export class PaletteController {
 		return true;
 	}
 
-	/** Escape: clears what's typed, then goes up a level, then folds the inline list. False when
-	 * there was nothing to undo (the dialog closes). */
+	/** Escape: clears what's typed, then goes up a level (a checklist too), then folds the inline
+	 * list. False when there was nothing to undo (the dialog closes). */
 	escape(): boolean {
 		if (this.#query) this.query = '';
 		else if (this.#stack.length === 1 && this.#started) return false;
-		// Ticking is done: Escape closes, as ⌘ K does; Backspace still goes back.
-		else if (this.level?.checklist && this.variant === 'dialog') return false;
 		else if (this.#stack.length) this.up();
 		else if (this.variant === 'inline' && (this.#expanded || this.#peek)) this.fold();
 		else return false;
@@ -485,8 +504,18 @@ export class PaletteController {
 			return true;
 		}
 		if (down || upward) return this.#move(down ? 1 : -1);
+		if (key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+			const active = this.activeRow;
+			const write = active?.item.write
+				? active
+				: this.rows.find((r) => r.item.write && !r.item.disabled);
+			if (!write) return false;
+			this.choose(write);
+			return true;
+		}
 		if (key === 'Enter') {
-			if (!this.activeRow) return false;
+			// Enter on a write, or on no row at all, does nothing: ⌘ ↵ sends a write.
+			if (!this.activeRow || this.activeRow.item.write) return !!this.activeRow;
 			this.choose(this.activeRow);
 			return true;
 		}
@@ -589,8 +618,11 @@ export class PaletteController {
 
 	/**
 	 * The rows matching what's typed, scored by `searchScore` (or answered for it), best first
-	 * and the sections by their best when `sort`, else in the order given. Create rows show only
-	 * while something is typed, last in their section; a section of only Create rows comes last.
+	 * within each section when `sort`, else in the order given. Sections keep the order their
+	 * sources give, so the list never reshuffles between keys; when `sort` and more than one
+	 * section matches, the best row of all is lifted above them as the Top hit. Create rows show
+	 * only while something is typed, last in their section; a section of only Create rows comes
+	 * last.
 	 */
 	#matched(candidates: Candidate[], sort: boolean): PaletteSection[] {
 		const q = this.#query.trim();
@@ -606,14 +638,20 @@ export class PaletteController {
 		const groups = groupBy(scored, (c) => c.item.group).map((rows) => {
 			const found = rows.filter((c) => !c.item.create);
 			if (sort) found.sort((a, b) => b.score - a.score);
-			const best = Math.max(0, ...found.map((c) => c.score));
 			const createOnly = !found.length;
-			return { best, createOnly, rows: [...found, ...rows.filter((c) => c.item.create)] };
+			return { createOnly, rows: [...found, ...rows.filter((c) => c.item.create)] };
 		});
-		// Unsorted, the sections keep their order, but one holding only Create rows still goes last.
-		if (sort) groups.sort((a, b) => b.best - a.best);
-		else groups.sort((a, b) => Number(a.createOnly) - Number(b.createOnly));
-		return this.#sectioned(groups.flatMap((g) => g.rows));
+		groups.sort((a, b) => Number(a.createOnly) - Number(b.createOnly));
+		const rows = groups.flatMap((g) => g.rows);
+		if (!sort || groups.length < 2) return this.#sectioned(rows);
+		// The best that Enter may take (a write never), first of equals in the list's order.
+		let top: (typeof rows)[number] | null = null;
+		for (const c of rows)
+			if (!c.item.create && !c.item.write && !c.item.disabled && c.score > (top?.score ?? 0))
+				top = c;
+		if (!top) return this.#sectioned(rows);
+		const lifted = { ...top, item: { ...top.item, group: TOP_HIT } };
+		return this.#sectioned([lifted, ...rows.filter((c) => c !== top)]);
 	}
 
 	/** Rows under their headings, in the order given, each section capped. */
@@ -626,10 +664,15 @@ export class PaletteController {
 				const base = `${name}/${item.id}`;
 				const n = seen.get(base) ?? 0;
 				seen.set(base, n + 1);
-				const keys = item.keys ?? (item.shortcut ? this.#keymap?.lookup(item.shortcut) : undefined);
+				const keys =
+					item.keys ??
+					(item.shortcut ? this.#keymap?.lookup(item.shortcut) : undefined) ??
+					(item.write ? WRITE_KEYS : undefined);
 				return { key: n ? `${base}#${n}` : base, item, keys, answered };
 			});
-			const cap = this.#perSection;
+			// The top level shows a few of each until something is typed, as Linear's does.
+			const idle = !this.level && !this.#query.trim();
+			const cap = idle ? Math.min(this.#perSection, this.#idlePerSection) : this.#perSection;
 			return { name, rows: rows.slice(0, cap), more: Math.max(0, rows.length - cap) };
 		});
 	}
@@ -721,14 +764,17 @@ export class PaletteController {
 
 	/**
 	 * After the cursor has rested on a row a moment, reads its level ahead, so Tab finds it
-	 * there; running the cursor down the list reads nothing.
+	 * there, and its place (`preload`), so Enter goes as fast as a click; running the cursor
+	 * down the list reads nothing.
 	 */
 	#rest() {
 		clearTimeout(this.#restTimer);
 		this.#restTimer = setTimeout(() => {
 			if (!this.visible) return;
-			const level = this.activeRow?.item.level?.();
+			const item = this.activeRow?.item;
+			const level = item?.level?.();
 			if (level) this.prefetch(level);
+			if (item?.href) this.#options.preload?.(item.href);
 		}, REST_MS);
 	}
 

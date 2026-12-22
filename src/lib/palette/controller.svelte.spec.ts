@@ -1,7 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SvelteSet } from 'svelte/reactivity';
 import { Keymap } from '../keys/keymap.svelte.js';
-import { PaletteController, REST_MS, type PaletteOptions } from './controller.svelte.js';
+import {
+	PaletteController,
+	REST_MS,
+	TOP_HIT,
+	WRITE_KEYS,
+	type PaletteOptions
+} from './controller.svelte.js';
 import type { CommandItem, Level } from './types.js';
 
 // The test page may not have the window's focus; the palette reads it when its field blurs.
@@ -402,17 +408,63 @@ describe('rows', () => {
 		...more
 	});
 
-	it('lists the best match first, and the sections by their best', () => {
+	it('lifts the best match above sections that keep their order', () => {
 		const palette = new PaletteController({ navigate: vi.fn() });
 		palette.source({
 			id: 'a',
-			items: () => [item('bank-eval-v2', 'Runs'), item('mmlu', 'Runs'), item('bank', 'Datasets')]
+			items: () => [
+				item('bank-eval-v2', 'Runs'),
+				item('mmlu', 'Runs'),
+				item('bank', 'Datasets'),
+				item('bank-2', 'Datasets')
+			]
 		});
 		palette.show();
 		expect(names(palette)).toEqual(['Runs', 'Datasets']);
+		for (const q of ['b', 'ba', 'ban', 'bank']) {
+			palette.query = q;
+			// The top hit may empty its section; the others never swap.
+			const shown = names(palette).filter((n) => n !== TOP_HIT);
+			expect(shown).toEqual(['Runs', 'Datasets'].filter((n) => shown.includes(n)));
+		}
+		expect(names(palette)).toEqual([TOP_HIT, 'Runs', 'Datasets']);
+		expect(labels(palette)).toEqual(['bank', 'bank-eval-v2', 'bank-2']);
+		expect(active(palette)).toBe('bank');
+	});
+
+	it('lifts no top hit when one section matches', () => {
+		const palette = new PaletteController({ navigate: vi.fn() });
+		palette.source({ id: 'a', items: () => [item('bank', 'Runs'), item('mmlu', 'Datasets')] });
+		palette.show();
 		palette.query = 'bank';
-		expect(names(palette)).toEqual(['Datasets', 'Runs']);
-		expect(labels(palette)).toEqual(['bank', 'bank-eval-v2']);
+		expect(names(palette)).toEqual(['Runs']);
+	});
+
+	it('ranks a label match above a row found only by its keywords', () => {
+		const palette = new PaletteController({ navigate: vi.fn() });
+		palette.source({
+			id: 'a',
+			items: () => [
+				item('Service settings', 'Settings', { keywords: ['burn rate alerts'] }),
+				item('Credit Burn', 'Go to')
+			]
+		});
+		palette.show();
+		palette.query = 'burn';
+		expect(active(palette)).toBe('Credit Burn');
+	});
+
+	it('shows a few rows per section until something is typed', () => {
+		const palette = new PaletteController({ navigate: vi.fn() });
+		palette.source({
+			id: 'runs',
+			items: () => Array.from({ length: 20 }, (_, i) => item(`run-${i}`, 'Runs'))
+		});
+		palette.show();
+		expect(palette.sections[0].rows).toHaveLength(8);
+		expect(palette.sections[0].more).toBe(12);
+		palette.query = 'run';
+		expect(palette.sections[0].rows).toHaveLength(20);
 	});
 
 	it('lists Create rows last, and only while something is typed', () => {
@@ -498,7 +550,8 @@ describe('rows', () => {
 		palette.show();
 		expect(names(palette)).toEqual(['Recent', 'Go to']);
 		palette.query = 'bank runs';
-		expect(names(palette)[0]).toBe('Recent');
+		expect(names(palette)[0]).toBe(TOP_HIT);
+		expect(labels(palette)[0]).toBe('bank-runs');
 		stop();
 		expect(names(palette)).toEqual(['Go to']);
 	});
@@ -869,5 +922,92 @@ describe('keys', () => {
 		expect(palette.rows[0].item.icon).toBe('activity');
 		press(palette, 'Enter');
 		expect(navigate).toHaveBeenCalledWith('/runs');
+	});
+});
+
+// ---- Writes and reading ahead -----------------------------------------------------------
+
+describe('write rows', () => {
+	function ask() {
+		const send = vi.fn();
+		const palette = new PaletteController({ navigate: vi.fn() });
+		palette.source({
+			id: 'ask',
+			items: (q) =>
+				q
+					? [{ id: 'ask', label: `Ask the operator: ${q}`, group: 'Ask', write: true, run: send }]
+					: []
+		});
+		palette.source({
+			id: 'sites',
+			items: () => [{ id: 'gh', label: 'github-rust', group: 'Sites', href: '/sites/gh' }]
+		});
+		palette.show();
+		return { palette, send };
+	}
+
+	it('never takes a write on Enter, even alone', () => {
+		const { palette, send } = ask();
+		palette.query = 'zzqx';
+		expect(labels(palette)).toEqual(['Ask the operator: zzqx']);
+		expect(palette.activeRow).toBeNull();
+		press(palette, 'Enter');
+		expect(send).not.toHaveBeenCalled();
+		expect(palette.open).toBe(true);
+	});
+
+	it('runs a write with ⌘ ↵, and draws those keys', () => {
+		const { palette, send } = ask();
+		palette.query = 'zzqx';
+		expect(palette.rows[0].keys).toBe(WRITE_KEYS);
+		press(palette, 'Enter', { metaKey: true });
+		expect(send).toHaveBeenCalledOnce();
+	});
+
+	it('takes the site on Enter while the write sits beside it', () => {
+		const { palette, send } = ask();
+		palette.query = 'github-rust';
+		expect(active(palette)).toBe('github-rust');
+		press(palette, 'Enter');
+		expect(send).not.toHaveBeenCalled();
+	});
+});
+
+describe('reading ahead', () => {
+	it('preloads the place in the cursor once it rests', async () => {
+		const preload = vi.fn();
+		const palette = new PaletteController({ navigate: vi.fn(), preload });
+		palette.source({
+			id: 'a',
+			items: () => [{ id: 'burn', label: 'Credit Burn', group: 'Go to', href: '/burn' }]
+		});
+		palette.show();
+		expect(preload).not.toHaveBeenCalled();
+		await rest();
+		expect(preload).toHaveBeenCalledWith('/burn');
+	});
+});
+
+describe('Escape in a checklist', () => {
+	it('goes back one level when the checklist was opened from a row', () => {
+		const level: Level = {
+			id: 'state',
+			label: 'State',
+			checklist: true,
+			items: () => [{ id: 'r', label: 'running', group: 'State', toggle: () => {} }]
+		};
+		const palette = new PaletteController({ navigate: vi.fn() });
+		palette.source({
+			id: 'a',
+			items: () => [{ id: 'state', label: 'State', group: 'Filter', level: () => level }]
+		});
+		palette.show();
+		press(palette, 'Tab');
+		expect(palette.level?.id).toBe('state');
+		press(palette, 'Escape');
+		expect(palette.level).toBeNull();
+		expect(palette.open).toBe(true);
+		press(palette, 'Escape');
+		expect(palette.open).toBe(false);
 	});
 });

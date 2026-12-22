@@ -2,13 +2,15 @@ export { default as CommandPalette, type CommandPaletteProps } from './CommandPa
 export {
 	PaletteController,
 	REST_MS,
+	TOP_HIT,
+	WRITE_KEYS,
 	getPalette,
 	setPalette,
 	type PaletteOptions
 } from './controller.svelte.js';
 export { LruCache } from './lru.js';
 export { CERULEAN_SITES, ceruleanSites, type CeruleanApp } from './sites.js';
-export { near, parseSearch, searchScore, type SearchTerms } from './search.js';
+export { KEYWORD_MAX, near, parseSearch, searchScore, type SearchTerms } from './search.js';
 export type {
 	CommandItem,
 	Level,
