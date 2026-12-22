@@ -23,7 +23,7 @@
 
 <!--
 	@component
-	A 288px panel that grows from its trigger. Esc and a click outside close it.
+	A 288px panel, open in one frame by its trigger. Esc and a click outside close it.
 
 	```svelte
 	<Popover.Root>
@@ -43,8 +43,7 @@
 		{align}
 		class={cn(
 			'z-50 flex w-72 flex-col gap-2.5 rounded-lg bg-popover p-2.5 text-body text-popover-foreground',
-			'origin-(--bits-popover-content-transform-origin) shadow-popover outline-none',
-			'data-[state=closed]:animate-pop-out data-[state=open]:animate-pop-in',
+			'shadow-popover outline-none',
 			className
 		)}
 		{...rest}

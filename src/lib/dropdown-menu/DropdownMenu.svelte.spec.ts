@@ -32,6 +32,25 @@ describe('DropdownMenu', () => {
 		expect(getComputedStyle(subTrigger.element()).opacity).toBe('1');
 	});
 
+	it('opens in one frame, with 32px rows, as Linear', async () => {
+		render(DropdownMenuFixture);
+		await page.getByRole('button', { name: 'Actions' }).click();
+		const menu = page.getByRole('menu').element();
+		expect(menu.getAnimations({ subtree: true }).filter((a) => a.playState === 'running')).toEqual(
+			[]
+		);
+		const rename = page.getByRole('menuitem', { name: 'Rename' }).element();
+		expect(rename.getBoundingClientRect().height).toBe(32);
+	});
+
+	it('gives a bare transition the interface curve', async () => {
+		render(DropdownMenuFixture);
+		const trigger = page.getByRole('button', { name: 'Actions' }).element();
+		const style = getComputedStyle(trigger);
+		expect(style.transitionDuration).toBe('0.12s');
+		expect(style.transitionTimingFunction).toBe('cubic-bezier(0.2, 0.8, 0.2, 1)');
+	});
+
 	it('draws the shortcut as keycaps', async () => {
 		render(DropdownMenuFixture);
 		await page.getByRole('button', { name: 'Actions' }).click();

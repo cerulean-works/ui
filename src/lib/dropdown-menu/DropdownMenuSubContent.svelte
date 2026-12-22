@@ -44,7 +44,6 @@
 			menuSurface,
 			dimBesideOpenSubmenu,
 			'max-h-(--bits-dropdown-menu-content-available-height) min-w-40',
-			'origin-(--bits-dropdown-menu-content-transform-origin)',
 			className
 		)}
 		{...rest}

@@ -1,8 +1,11 @@
-/** The floating surface menus and the select list share (pair it with an `origin-*`). */
+/**
+ * The floating surface menus and the select list share. It opens and closes in one frame, as
+ * Linear's menus do: a menu is a tool reached for many times a minute, and any motion on it is
+ * felt as waiting.
+ */
 export const menuSurface = [
 	'z-50 overflow-x-hidden overflow-y-auto rounded-lg bg-popover p-1 text-popover-foreground',
-	'shadow-popover outline-none',
-	'data-[state=closed]:animate-pop-out data-[state=open]:animate-pop-in'
+	'shadow-popover outline-none'
 ];
 
 /**
@@ -15,11 +18,11 @@ export const dimBesideOpenSubmenu = [
 ];
 
 /**
- * A 28px row, highlighted while hovered or reached with the arrow keys. The highlight is a wash
+ * A 32px row, highlighted while hovered or reached with the arrow keys. The highlight is a wash
  * of the ink, so it shows on the popover surface in both modes (`muted` barely does in dark).
  */
 export const menuItem = [
-	'relative flex h-7 w-full cursor-default items-center gap-2 rounded-sm px-2 text-body',
+	'relative flex h-8 w-full cursor-default items-center gap-2 rounded-sm px-2 text-body',
 	'text-foreground outline-none select-none data-highlighted:bg-foreground/7',
 	'data-disabled:pointer-events-none data-disabled:opacity-50 data-inset:pl-7.5'
 ];

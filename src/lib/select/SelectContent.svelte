@@ -25,7 +25,7 @@
 
 <!--
 	@component
-	The list of choices, grown from the trigger and at least as wide. Long lists scroll, with an
+	The list of choices, open in one frame by the trigger and at least as wide. Long lists scroll, with an
 	arrow at the end that has more.
 
 	```svelte
@@ -43,7 +43,6 @@
 		class={cn(
 			menuSurface,
 			'max-h-(--bits-select-content-available-height) min-w-(--bits-select-anchor-width) p-0',
-			'origin-(--bits-select-content-transform-origin)',
 			className
 		)}
 		{...rest}
