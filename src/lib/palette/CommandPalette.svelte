@@ -19,8 +19,8 @@
 <script lang="ts">
 	import Icon from '../icon/Icon.svelte';
 	import Keys from '../keys/Keys.svelte';
+	import { tick } from 'svelte';
 	import * as Dialog from '../dialog/index.js';
-	import HeightBox from '../motion/HeightBox.svelte';
 	import { cn } from '../utils/index.js';
 	import { getPalette } from './controller.svelte.js';
 	import type { CommandItem } from './types.js';
@@ -49,11 +49,38 @@
 			: (palette.empty ?? (palette.query.trim() ? `${palette.rows.length} found` : ''))
 	);
 
-	// The row in the cursor stays in view as the arrows move it.
+	let scroller = $state<HTMLElement>();
+	/** The list was scrolled since the last search: the next one starts it at the top. */
+	let scrolled = false;
+	let lastQuery = palette.query;
 	$effect(() => {
-		const key = palette.activeKey;
-		if (key) document.getElementById(optionId(key))?.scrollIntoView({ block: 'nearest' });
+		// A new search puts the cursor on the first row: back to the top, without reading layout.
+		if (palette.query === lastQuery) return;
+		lastQuery = palette.query;
+		if (scrolled && scroller) scroller.scrollTop = 0;
+		scrolled = false;
 	});
+
+	/**
+	 * The field's keys. The row the arrows move to is scrolled into view; nothing else scrolls
+	 * the list, so a key that only searches never forces a layout.
+	 */
+	function keydown(event: KeyboardEvent) {
+		if (!palette.keydown(event)) return;
+		const { key, ctrlKey } = event;
+		const moved =
+			key === 'ArrowDown' || key === 'ArrowUp' || (ctrlKey && (key === 'n' || key === 'p'));
+		if (!moved) return;
+		void tick().then(() => {
+			const key = palette.activeKey;
+			if (key) document.getElementById(optionId(key))?.scrollIntoView({ block: 'nearest' });
+		});
+	}
+
+	/** A detail every row of a section repeats says nothing: the section drops it. */
+	function repeated(rows: { item: CommandItem }[]): boolean {
+		return rows.length > 1 && rows.every((r) => r.item.detail === rows[0].item.detail);
+	}
 
 	/** The secondary hint last shown, kept while it fades out. */
 	let lastSecondary = $state(palette.secondary);
@@ -114,7 +141,7 @@
 		aria-activedescendant={palette.activeKey ? optionId(palette.activeKey) : undefined}
 		autocomplete="off"
 		spellcheck="false"
-		onkeydown={palette.keydown}
+		onkeydown={keydown}
 		onfocus={palette.peek}
 		onblur={palette.variant === 'inline' ? palette.fold : undefined}
 	/>
@@ -147,109 +174,108 @@
 {/snippet}
 
 {#snippet list()}
-	<!-- The box eases to the list's height as rows come and go, so nothing snaps. -->
-	<HeightBox>
-		<div>
-			<!-- An input level with no rows draws no list: only its field and footer. -->
+	<!-- The list keeps one height while it has rows, and a short one when none match, so typing
+		never resizes it (as Linear's). An input level with no rows draws no list. -->
+	<div
+		bind:this={scroller}
+		onscroll={() => (scrolled = true)}
+		class="overflow-y-auto p-1.5"
+		style:height={palette.rows.length || sketching ? 'min(60vh, 28rem)' : '6rem'}
+		hidden={!palette.rows.length && !palette.empty && !sketching}
+	>
+		{#key palette.stack.length}
+			<!-- A level slides in from the side it was entered: in from the right, back from the left. -->
 			<div
-				class="max-h-[min(60vh,28rem)] overflow-y-auto p-1.5"
-				hidden={!palette.rows.length && !palette.empty && !sketching}
+				class={palette.stack.length || palette.direction < 0 ? 'slide' : undefined}
+				style:--slide="{palette.direction * 8}px"
 			>
-				{#key palette.stack.length}
-					<!-- A level slides in from the side it was entered: in from the right, back from the left. -->
-					<div
-						class={palette.stack.length || palette.direction < 0 ? 'slide' : undefined}
-						style:--slide="{palette.direction * 8}px"
-					>
-						{#if sketching}
-							<div aria-hidden="true" class={[!sketchShown && 'invisible']}>
-								<div class="px-2 pt-2 pb-1">
-									<span class="block h-2 w-12 rounded-full bg-muted"></span>
-								</div>
-								{#each SKETCH as width, i (i)}
-									<div class="flex h-8 items-center gap-2 px-2">
-										<span class="size-4 flex-none rounded-xs bg-muted"></span>
-										<span class="h-2.5 rounded-full bg-muted" style:width="{width}%"></span>
-									</div>
-								{/each}
+				{#if sketching}
+					<div aria-hidden="true" class={[!sketchShown && 'invisible']}>
+						<div class="px-2 pt-2 pb-1">
+							<span class="block h-2 w-12 rounded-full bg-muted"></span>
+						</div>
+						{#each SKETCH as width, i (i)}
+							<div class="flex h-8 items-center gap-2 px-2">
+								<span class="size-4 flex-none rounded-xs bg-muted"></span>
+								<span class="h-2.5 rounded-full bg-muted" style:width="{width}%"></span>
 							</div>
-						{/if}
-						<div id={listId} role="listbox" aria-label={palette.label}>
-							{#each palette.sections as section, s (section.name)}
-								<div role="group" aria-labelledby="{listId}-{s}">
-									<div
-										id="{listId}-{s}"
-										class="px-2 pt-2 pb-1 text-small font-medium text-muted-foreground"
-									>
-										{section.name}
-									</div>
-									{#each section.rows as row (row.key)}
-										{@const item = row.item}
-										<!-- Keys come through the field (aria-activedescendant); the pointer, here. -->
-										<!-- svelte-ignore a11y_click_events_have_key_events -->
-										<div
-											id={optionId(row.key)}
-											role="option"
-											tabindex="-1"
-											aria-selected={row.key === palette.activeKey}
-											aria-disabled={item.disabled || undefined}
-											aria-checked={palette.level?.checklist ? !!item.checked : undefined}
+						{/each}
+					</div>
+				{/if}
+				<div id={listId} role="listbox" aria-label={palette.label}>
+					{#each palette.sections as section, s (section.name)}
+						{@const sameDetail = repeated(section.rows)}
+						<div role="group" aria-labelledby="{listId}-{s}">
+							<div
+								id="{listId}-{s}"
+								class="px-2 pt-2 pb-1 text-small font-medium text-muted-foreground"
+							>
+								{section.name}
+							</div>
+							{#each section.rows as row (row.key)}
+								{@const item = row.item}
+								<!-- Keys come through the field (aria-activedescendant); the pointer, here. -->
+								<!-- svelte-ignore a11y_click_events_have_key_events -->
+								<div
+									id={optionId(row.key)}
+									role="option"
+									tabindex="-1"
+									aria-selected={row.key === palette.activeKey}
+									aria-disabled={item.disabled || undefined}
+									aria-checked={palette.level?.checklist ? !!item.checked : undefined}
+									class={[
+										'flex h-8 items-center gap-2 rounded-md px-2 text-body',
+										row.key === palette.activeKey &&
+											(item.danger ? 'bg-destructive/10' : 'bg-foreground/7'),
+										item.danger ? 'text-destructive' : 'text-foreground',
+										item.disabled ? 'opacity-50' : 'cursor-pointer'
+									]}
+									onpointermove={() => palette.hover(row)}
+									onclick={() => palette.choose(row)}
+								>
+									{@render lead(item)}
+									<span class="flex min-w-0 flex-1 items-center gap-1">
+										<span class="truncate">{item.label}</span>
+										<!-- Only the row in the cursor says it opens: Tab goes inside it. -->
+										{#if item.level && row.key === palette.activeKey}
+											<Icon name="chevron-right" size="xs" class="flex-none text-faint" />
+										{/if}
+									</span>
+									{#if item.detail && !sameDetail}
+										<span
 											class={[
-												'flex h-8 items-center gap-2 rounded-md px-2 text-body',
-												row.key === palette.activeKey &&
-													(item.danger ? 'bg-destructive/10' : 'bg-foreground/7'),
-												item.danger ? 'text-destructive' : 'text-foreground',
-												item.disabled ? 'opacity-50' : 'cursor-pointer'
+												'max-w-48 min-w-0 truncate',
+												item.danger ? 'text-destructive' : 'text-muted-foreground'
 											]}
-											onpointermove={() => palette.hover(row)}
-											onclick={() => palette.choose(row)}
 										>
-											{@render lead(item)}
-											<span class="flex min-w-0 flex-1 items-center gap-1">
-												<span class="truncate">{item.label}</span>
-												{#if item.level}
-													<Icon name="chevron-right" size="xs" class="flex-none text-faint" />
-												{/if}
-											</span>
-											{#if item.detail}
-												<span
-													class={[
-														'max-w-48 min-w-0 truncate',
-														item.danger ? 'text-destructive' : 'text-muted-foreground'
-													]}
-												>
-													{item.detail}
-												</span>
-											{/if}
-											{#if item.checked && !palette.level?.checklist}
-												<Icon name="check" size="sm" class="text-foreground" aria-label="Current" />
-											{/if}
-											{#if row.keys}<Keys keys={row.keys} />{/if}
-										</div>
-									{/each}
-									{#if section.more > 0}
-										<div class="flex h-8 items-center pl-8 text-small text-faint">
-											{section.more.toLocaleString()} more, type to narrow
-										</div>
+											{item.detail}
+										</span>
 									{/if}
+									{#if item.checked && !palette.level?.checklist}
+										<Icon name="check" size="sm" class="text-foreground" aria-label="Current" />
+									{/if}
+									{#if row.keys}<Keys keys={row.keys} />{/if}
 								</div>
 							{/each}
+							{#if section.more > 0}
+								<div class="flex h-8 items-center pl-8 text-small text-faint">
+									{section.more.toLocaleString()} more, type to narrow
+								</div>
+							{/if}
 						</div>
-					</div>
-				{/key}
-				<!-- Said as it changes: what's loading, how many rows match, or that none do. Shown only
-			when none do; it sits outside the list box, which holds only rows. -->
-				<p
-					role="status"
-					class={palette.empty
-						? 'px-2 py-6 text-center text-body text-muted-foreground'
-						: 'sr-only'}
-				>
-					{announcement}
-				</p>
+					{/each}
+				</div>
 			</div>
-		</div>
-	</HeightBox>
+		{/key}
+		<!-- Said as it changes: what's loading, how many rows match, or that none do. Shown only
+			when none do; it sits outside the list box, which holds only rows. -->
+		<p
+			role="status"
+			class={palette.empty ? 'px-2 py-6 text-center text-body text-muted-foreground' : 'sr-only'}
+		>
+			{announcement}
+		</p>
+	</div>
 {/snippet}
 
 {#snippet footer()}
@@ -313,7 +339,7 @@
 			data-palette-surface
 			class={[
 				'absolute inset-x-0 top-0 z-10 overflow-hidden rounded-lg border bg-popover',
-				'text-popover-foreground transition-[box-shadow,border-color] duration-300',
+				'text-popover-foreground transition-[box-shadow,border-color]',
 				palette.visible ? 'shadow-popover' : 'focus-within:border-link/30 focus-within:shadow-glow'
 			]}
 			onpointerdown={keepFocus}
@@ -329,23 +355,12 @@
 				{@render field()}
 			</label>
 			<div
-				class={[
-					'grid transition-[grid-template-rows] duration-(--motion-slow) ease-(--motion-ease)',
-					palette.visible ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
-				]}
+				class={['grid', palette.visible ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]']}
 				inert={!palette.visible}
 			>
-				<!-- The rows fade in just behind the height, and out ahead of it, so none is cut
-					mid-line by the edge as it moves. -->
+				<!-- The rows show in the frame the first key paints, as the dialog's do. -->
 				<div class="min-h-0 overflow-hidden">
-					<div
-						class={[
-							'border-t border-divider transition-[opacity,translate]',
-							palette.visible
-								? 'translate-y-0 opacity-100 delay-100 duration-200 ease-out'
-								: '-translate-y-1 opacity-0 duration-100 ease-in'
-						]}
-					>
+					<div class="border-t border-divider">
 						{@render list()}
 						{@render footer()}
 					</div>

@@ -212,17 +212,20 @@ describe('CommandPalette, for a screen reader', () => {
 });
 
 describe('CommandPalette, motion', () => {
-	it("holds its box at the list's height, so a change of rows eases", async () => {
+	it('keeps one height while typing, and a short one when nothing matches', async () => {
 		const { palette } = flock();
 		await show(palette);
-		const list = page.getByRole('listbox').element();
-		const sized = list.closest<HTMLElement>('[style*="height"]')!;
-		const settled = () => `${sized.firstElementChild!.getBoundingClientRect().height}px`;
-		await expect.poll(() => sized.style.height).toBe(settled());
-		const before = sized.style.height;
-		await userEvent.keyboard('home');
-		await expect.poll(() => sized.style.height).not.toBe(before);
-		expect(sized.style.height).toBe(settled());
+		const scroller = page.getByRole('listbox').element().closest<HTMLElement>('.overflow-y-auto')!;
+		// Its layout height: the dialog's fade scales the box while it opens.
+		const height = () => scroller.offsetHeight;
+		const full = height();
+		await userEvent.keyboard('run');
+		expect(palette.rows.length).toBeGreaterThan(0);
+		expect(height()).toBe(full);
+		await userEvent.keyboard('{Backspace}{Backspace}{Backspace}');
+		await userEvent.keyboard('zzqx');
+		await expect.poll(height).toBeLessThan(full);
+		expect(getComputedStyle(scroller).transitionDuration).toBe('0s');
 	});
 });
 
