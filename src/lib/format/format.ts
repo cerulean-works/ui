@@ -193,11 +193,11 @@ export function ago(value: TimeValue | null | undefined, now = Date.now()): stri
 	}
 	const text =
 		size < HOUR
-				? `${Math.floor(size / MINUTE)}m`
-				: size < DAY
-					? `${Math.floor(size / HOUR)}h`
-					: size < 7 * DAY
-						? `${Math.floor(size / DAY)}d`
-						: `${Math.floor(size / (7 * DAY))}w`;
+			? `${Math.floor(size / MINUTE)}m`
+			: size < DAY
+				? `${Math.floor(size / HOUR)}h`
+				: size < 7 * DAY
+					? `${Math.floor(size / DAY)}d`
+					: `${Math.floor(size / (7 * DAY))}w`;
 	return ahead ? `in ${text}` : `${text} ago`;
 }

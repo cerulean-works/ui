@@ -15,8 +15,8 @@
 					keys: '[',
 					run: () => (ran = 'Sidebar')
 				},
-				{ id: 'next', label: 'Next row', keys: 'J', group: 'Lists' },
-				{ id: 'previous', label: 'Previous row', keys: 'K', group: 'Lists' }
+				{ id: 'next', label: 'Next row', keys: '↓', group: 'Lists' },
+				{ id: 'previous', label: 'Previous row', keys: '↑', group: 'Lists' }
 			]
 		})
 	);

@@ -58,6 +58,22 @@
 		]
 	});
 
+	// ⌘ K with no row in the cursor: the page's commands and its runs.
+	palette.source({
+		id: 'actions',
+		items: () => [
+			{
+				id: 'new-run',
+				label: 'New run',
+				group: 'Actions',
+				icon: 'plus',
+				shortcut: 'new-run',
+				run: () => (last = 'new run')
+			}
+		]
+	});
+	palette.source({ id: 'runs', items: () => runs.map(itemOf) });
+
 	// Both of the gallery's panes draw this example: only the light one listens for keys.
 	let listening = $state(false);
 </script>
