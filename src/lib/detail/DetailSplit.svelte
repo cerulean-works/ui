@@ -53,10 +53,34 @@
 	/** The phone's Details row, open: for this page only. */
 	let details = $state(false);
 
+	let paneBody = $state<HTMLElement | null>(null);
+	let content = $state<HTMLElement | null>(null);
+
+	/** Hides the pane; focus inside it goes to the pane's toggle, else the content, never the
+	 * page's body (a hidden pane is inert). */
+	function hide() {
+		const inside = !!paneBody?.contains(document.activeElement);
+		detailPane.open = false;
+		if (!inside) return;
+		const toggle = document.querySelector<HTMLElement>('[data-detail-toggle]');
+		(toggle && toggle.getClientRects().length ? toggle : content)?.focus({ preventScroll: true });
+	}
+
 	function onkeydown(e: KeyboardEvent) {
-		if (!pane || e.key !== ']' || e.defaultPrevented || typing(e) || layerOpen()) return;
-		e.preventDefault();
-		detailPane.open = !detailPane.open;
+		if (!pane || e.defaultPrevented || typing(e) || layerOpen()) return;
+		if (e.key === ']') {
+			e.preventDefault();
+			if (detailPane.open) hide();
+			else detailPane.open = true;
+		} else if (
+			e.key === 'Escape' &&
+			detailPane.open &&
+			paneBody?.contains(document.activeElement)
+		) {
+			// Esc from inside the pane closes it (design.md's keyboard table).
+			e.preventDefault();
+			hide();
+		}
 	}
 </script>
 
@@ -78,7 +102,11 @@
 			></span>
 		</button>
 	{/if}
-	<div class="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
+	<div
+		bind:this={content}
+		tabindex="-1"
+		class="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto outline-none"
+	>
 		{@render children()}
 	</div>
 	<!-- After the content in the page's order, so Tab reaches the content first; on a phone it
@@ -96,7 +124,7 @@
 				aria-hidden="true"
 				class="group/edge absolute inset-y-0 -left-[4px] z-10 hidden w-[7px] cursor-e-resize md:block"
 				{@attach hint(`Hide ${label.toLowerCase()}  ]`)}
-				onclick={() => (detailPane.open = false)}
+				onclick={hide}
 			>
 				<span
 					class="absolute inset-y-0 left-[3px] w-px bg-transparent transition-colors group-hover/edge:bg-border"
@@ -122,6 +150,7 @@
 			</Button>
 			<div
 				id="{id}-pane"
+				bind:this={paneBody}
 				inert={wide.current ? !detailPane.open : !details}
 				class={[
 					'body px-5 py-4 max-md:max-h-[55dvh] max-md:overflow-y-auto max-md:pt-0 md:h-full md:overflow-y-auto',

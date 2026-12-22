@@ -58,4 +58,21 @@ describe('DetailSplit', () => {
 			.element(page.getByRole('button', { name: 'Show properties' }))
 			.toHaveAttribute('aria-pressed', 'false');
 	});
+
+	it('gives focus to its toggle when ] or Esc hides it from inside', async () => {
+		await page.viewport(1280, 800);
+		render(DetailSplitFixture);
+		detailPane.open = true;
+		const inPane = page.getByTestId('in-pane').element() as HTMLElement;
+		inPane.focus();
+		await userEvent.keyboard(']');
+		expect(detailPane.open).toBe(false);
+		expect(document.activeElement?.hasAttribute('data-detail-toggle')).toBe(true);
+		detailPane.open = true;
+		await expect.poll(() => inPane.closest('[inert]')).toBeNull();
+		inPane.focus();
+		await userEvent.keyboard('{Escape}');
+		expect(detailPane.open).toBe(false);
+		expect(document.activeElement?.hasAttribute('data-detail-toggle')).toBe(true);
+	});
 });

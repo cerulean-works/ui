@@ -14,6 +14,7 @@
 	class="max-md:hidden"
 	aria-label={name}
 	aria-pressed={detailPane.open}
+	data-detail-toggle
 	onclick={() => (detailPane.open = !detailPane.open)}
 	{@attach hint(`${name}  ]`)}
 />

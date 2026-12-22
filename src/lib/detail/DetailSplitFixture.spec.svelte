@@ -13,6 +13,7 @@
 			<Properties label="Run">
 				<Property label="State" value="Running" />
 				<Property label="Owner" value="bert" />
+				<button data-testid="in-pane">Edit</button>
 			</Properties>
 		{/snippet}
 	</DetailSplit>
