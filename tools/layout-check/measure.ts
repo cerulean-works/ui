@@ -117,7 +117,8 @@ export function measurePage(o: MeasureOptions): PageMeasure {
 	function pageScroller(p: Element): boolean {
 		if (!/auto|scroll/.test(styleOf(p).overflowY)) return false;
 		const r = p.getBoundingClientRect();
-		return p.contains(scope) || (r.top < vh / 4 && r.bottom >= vh - 2);
+		// Near the bottom: within a page's padding of it.
+		return p.contains(scope) || (r.top < vh / 4 && r.bottom >= vh - 48);
 	}
 
 	/** Drawn and not cropped away whole by an overflowing ancestor (a stack's other cards). */
@@ -178,6 +179,26 @@ export function measurePage(o: MeasureOptions): PageMeasure {
 
 	function isControl(el: Element): boolean {
 		return CONTROL.has(el.tagName) || CONTROL_ROLES.has(el.getAttribute('role') ?? '');
+	}
+
+	/** The boxes an element lays out: its children, through `display: contents` wrappers. */
+	function laidOut(el: Element): Element[] {
+		return [...el.children].flatMap((c) => (styleOf(c).display === 'contents' ? laidOut(c) : [c]));
+	}
+
+	/** The nearest ancestor that lays out boxes (not an inline run, not a contents wrapper). */
+	function container(el: Element): Element | null {
+		let c = el.parentElement;
+		while (c && /^(inline|contents)$/.test(styleOf(c).display)) c = c.parentElement;
+		return c;
+	}
+
+	function contentBox(el: Element): DOMRect {
+		const s = styleOf(el);
+		const r = el.getBoundingClientRect();
+		const left = r.left + parseFloat(s.borderLeftWidth) + parseFloat(s.paddingLeft);
+		const right = r.right - parseFloat(s.borderRightWidth) - parseFloat(s.paddingRight);
+		return new DOMRect(left, r.top, right - left, r.height);
 	}
 
 	// One pass over the scope sorts every shown element into the roles the checks read.
@@ -367,8 +388,24 @@ export function measurePage(o: MeasureOptions): PageMeasure {
 		return false;
 	}
 
+	/**
+	 * Whether layout, not the length of its words, puts a piece's right side where it is: it ends
+	 * on its container's right (right-aligned, pushed right, or filling a container that does).
+	 */
+	function pinnedRight(p: Piece): boolean {
+		let b = p.rect;
+		const text = p.kind === 'content' && !p.chip;
+		for (let c = text ? p.el : container(p.el); c; c = container(c)) {
+			const inner = contentBox(c);
+			if (inner.right - b.right > 1) return false;
+			if (b.left - inner.left > 1 || c === p.frame) return true;
+			b = c.getBoundingClientRect();
+		}
+		return true;
+	}
+
 	// A piece starts a line when nothing in its frame sits to its left on that line, and ends one
-	// on the right when nothing follows it and it reaches near the frame's right edge.
+	// on the right when nothing follows it, layout pins it there, and it is near the frame's side.
 	const edges: Edge[] = [];
 	for (const p of pieces) {
 		if (p.marker || centered(p)) continue;
@@ -381,7 +418,8 @@ export function measurePage(o: MeasureOptions): PageMeasure {
 			edges.push({ ...base, side: 'left', offset: p.rect.left - f.left });
 		}
 		const last = !line.some((q) => q.rect.left >= p.rect.right - 1);
-		if (last && !p.ragged && f.right - p.rect.right <= o.rightReach) {
+		const near = f.right - p.rect.right <= o.rightReach;
+		if (last && near && !p.ragged && pinnedRight(p)) {
 			edges.push({ ...base, side: 'right', offset: f.right - p.rect.right });
 		}
 	}
@@ -409,7 +447,7 @@ export function measurePage(o: MeasureOptions): PageMeasure {
 		if (!flexRow && !s.display.includes('grid')) continue;
 		// A row that does not wrap is one row whatever its children's tops.
 		const oneRow = flexRow && s.flexWrap === 'nowrap';
-		const sorted = [...el.children]
+		const sorted = laidOut(el)
 			.filter(shown)
 			.map((c) => {
 				const g = styleOf(c);
@@ -459,7 +497,7 @@ export function measurePage(o: MeasureOptions): PageMeasure {
 		let rowSel = ROW_OF[el.tagName] ?? null;
 		if (['list', 'listbox'].includes(role)) rowSel = ':scope > [role="listitem"], :scope > li';
 		if (['rowgroup', 'grid', 'table'].includes(role)) rowSel = ':scope > [role="row"]';
-		const children = (rowSel ? [...el.querySelectorAll(rowSel)] : [...el.children]).filter(shown);
+		const children = (rowSel ? [...el.querySelectorAll(rowSel)] : laidOut(el)).filter(shown);
 		// Rows stack in one column (a grid of cards is a card row), and are not prose, whose blocks
 		// differ in length by nature: a bulleted item, or a block with text of its own.
 		const column = children.every((c, i) => {
@@ -476,10 +514,15 @@ export function measurePage(o: MeasureOptions): PageMeasure {
 		if (rowSel && column && !bullets) kids = children;
 		if (!rowSel) {
 			// Look-alike children make a list unless they are prose, cards or form fields.
-			const look = (c: Element) => `${c.tagName}|${c.className}`;
+			// Alike: one tag, and most classes shared (a selected row adds a modifier or two).
+			const first = children[0];
+			const look = (c: Element) => {
+				const shared = [...first.classList].filter((k) => c.classList.contains(k)).length;
+				return c.tagName === first.tagName && 2 * shared >= first.classList.length;
+			};
 			const alike = children.every(
 				(c) =>
-					look(c) === look(children[0]) &&
+					look(c) &&
 					!PROSE.has(c.tagName) &&
 					!cards.has(c as HTMLElement) &&
 					c.children.length > 0 &&
@@ -620,12 +663,17 @@ export function measurePage(o: MeasureOptions): PageMeasure {
 		(el) => onScreen(el) && shown(el)
 	);
 	const colors = new Set<string>();
-	let screenTexts = 0;
+	// Text items: blocks of text, a run inside a paragraph (a bold number) counted with it.
+	const screenBlocks = new Set<Element>();
 	let coloured = 0;
 	for (const el of everything) {
 		const s = getComputedStyle(el);
 		const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim());
-		if (own) screenTexts += 1;
+		let block = el;
+		while (own && styleOf(block).display === 'inline' && block.parentElement) {
+			block = block.parentElement;
+		}
+		if (own) screenBlocks.add(block);
 		const found = [own ? s.color : '', s.backgroundColor];
 		for (const side of ['top', 'right', 'bottom', 'left']) {
 			if (parseFloat(s.getPropertyValue(`border-${side}-width`)) > 0) {
@@ -671,13 +719,10 @@ export function measurePage(o: MeasureOptions): PageMeasure {
 	}
 	let content: Item | null = null;
 	if (column) {
-		const s = getComputedStyle(column);
-		const r = column.getBoundingClientRect();
-		const px = (k: string) => parseFloat(s.getPropertyValue(k)) || 0;
-		const left = r.left + px('border-left-width') + px('padding-left');
-		const right = r.right - px('border-right-width') - px('padding-right');
-		const inner = new DOMRect(left, r.top, right - left, r.height);
-		content = { selector: selectorOf(column), box: box(inner) };
+		// A card's edge is what shows; a plain column's is its content box.
+		const shows = cards.has(column as HTMLElement);
+		const r = shows ? column.getBoundingClientRect() : contentBox(column);
+		content = { selector: selectorOf(column), box: box(r) };
 	}
 
 	return {
@@ -691,6 +736,6 @@ export function measurePage(o: MeasureOptions): PageMeasure {
 		lists,
 		cuts,
 		cards: cardSpace,
-		firstScreen: { texts: screenTexts, colors: [...colors].sort(), coloured }
+		firstScreen: { texts: screenBlocks.size, colors: [...colors].sort(), coloured }
 	};
 }

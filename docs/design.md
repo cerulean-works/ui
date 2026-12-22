@@ -153,9 +153,9 @@ pnpm layout-check --urls after.json --before before.json --out <dir>
 The urls file is described at the top of `tools/layout-check/cli.ts`; every tolerance is in `tools/layout-check/config.ts`. It measures at 1280×800 and 1920×1080 and writes `report.md` (failures first, each with its selector, its numbers and a cropped shot with the offending boxes outlined) and `report.json` (every number). Each failure is a P1:
 
 1. **Shared edges**: text and cards on a page sit on a small set of left and right edges: page inset, card inset, one indent. An edge more than 1 px and up to 6 px off a busier one is a near miss; more left edges than the page declares fails. A surface inside a card (a code block, a callout) keeps its own inset.
-2. **Equal siblings**: cards in a row share top, bottom and height; rows of a list share one height; no row is cut part way by its container.
+2. **Equal siblings**: cards in a row share top, bottom and height; rows of a list share one height (truncate or clamp text that would wrap a row to a second line); no row is cut part way by its container.
 3. **Same width across pages**: every page of an app has the same content width and header position, unless declared full-bleed.
-4. **No dead space or cramming**: no card more than about a third empty (by height); the first screen holds no more text items or colours than the page it replaces.
+4. **No dead space or cramming**: no card more than about a third empty (by height), so cards in one row carry balanced content; the first screen holds no more text items or colours than the page it replaces.
 
 ### Part 2: not worse than the original
 

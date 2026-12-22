@@ -82,6 +82,14 @@ describe('checkEdges', () => {
 		expect(checkEdges(page({ edges: [edge(16, 'card'), edge(18, 'page')] }), T, 4)).toEqual([]);
 	});
 
+	it('compares a surface inside a card with its own kind, and counts it with the cards', () => {
+		const inset = [edge(16), edge(16), edge(12, 'inset')];
+		expect(checkEdges(page({ edges: inset }), T, 4)).toEqual([]);
+		const lefts = [edge(0, 'page'), edge(16), edge(40), edge(12, 'inset'), edge(40, 'inset')];
+		const f = checkEdges(page({ edges: lefts }), T, 3);
+		expect(f.map((x) => x.numbers)).toEqual([{ leftEdges: 4, declared: 3 }]);
+	});
+
 	it('fails more left-edge clusters than declared, counting right edges never', () => {
 		const lefts = [0, 16, 40, 80].map((o) => edge(o));
 		expect(checkEdges(page({ edges: lefts }), T, 4)).toEqual([]);
