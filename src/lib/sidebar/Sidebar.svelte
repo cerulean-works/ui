@@ -211,7 +211,8 @@
 		{#if header}<div class="flex h-11 flex-none items-center gap-1 px-2">
 				{@render header()}
 			</div>{/if}
-		<!-- svelte-ignore a11y_no_noninteractive_element_interactions -- arrows between its links -->
+		<!-- Its keydown only moves focus between its links, which take the keys first. -->
+		<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 		<nav class="min-h-0 flex-1 overflow-y-auto px-2 py-1" aria-label={label} onkeydown={moveFocus}>
 			<ul class="grid gap-px">
 				{#each top as p (p.id)}
