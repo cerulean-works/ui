@@ -17,7 +17,7 @@ describe('toast.undo', () => {
 		render(Toaster);
 		let undone = 0;
 		toast.undo('Archived sweep-17', () => undone++);
-		await expect.poll(() => undoButton()?.textContent).toContain('Undo');
+		await expect.poll(() => undoButton()?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Undo ⌘Z');
 		undoButton()!.click();
 		undoButton()?.click();
 		expect(undone).toBe(1);

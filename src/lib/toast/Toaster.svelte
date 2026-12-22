@@ -13,6 +13,7 @@
 <script lang="ts">
 	import { Toaster as Sonner } from 'svelte-sonner';
 	import Icon from '../icon/Icon.svelte';
+	import { ACTION_BUTTON } from './action.js';
 
 	let { theme, toastOptions, offset, ...rest }: ToasterProps = $props();
 
@@ -57,8 +58,7 @@
 			title: 'font-medium!',
 			description: 'text-muted-foreground!',
 			// The action reads as a quiet button beside the message, not sonner's inverted pill.
-			actionButton:
-				'h-7! rounded-md! border! border-border! bg-background! px-2! text-small! font-medium! text-foreground! hover:bg-muted!',
+			actionButton: ACTION_BUTTON,
 			...toastOptions?.classes
 		}
 	}}

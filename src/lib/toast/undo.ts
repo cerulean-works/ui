@@ -1,7 +1,8 @@
+import type { Component } from 'svelte';
 import { toast as sonner } from 'svelte-sonner';
 import { matchesChord, parseKeys } from '../keys/chords.js';
 import { inField } from '../keys/dom.js';
-import UndoLabel from './UndoLabel.svelte';
+import UndoButton from './UndoButton.svelte';
 
 /** What `toast.undo` is told. */
 export interface UndoOptions {
@@ -59,7 +60,9 @@ export function undo(
 	const id = sonner(message, {
 		description,
 		duration: ms,
-		action: { label: UndoLabel, onClick: run },
+		// sonner draws a component action as it is, with no props: this one carries `run`.
+		action: ((internals: Parameters<typeof UndoButton>[0], props: object) =>
+			UndoButton(internals, { ...props, onclick: run })) as unknown as Component,
 		onDismiss: () => stopWaiting(run),
 		onAutoClose: () => stopWaiting(run)
 	});
