@@ -559,8 +559,9 @@
 											variant="quiet"
 											size="icon-xs"
 											icon="ellipsis"
-											class="opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100"
+											class="opacity-0 group-hover/row:opacity-100 group-data-cursor/row:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100"
 											aria-label="Actions for {rowLabel(row)}"
+											data-row-menu
 										/>
 										<DropdownMenu.Content align="end">{@render menu(row)}</DropdownMenu.Content>
 									</DropdownMenu.Root>

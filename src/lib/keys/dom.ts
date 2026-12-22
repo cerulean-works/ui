@@ -72,7 +72,8 @@ export interface ListKeysOptions {
 	 * pane) or goes up a level. True when it did; Esc then keeps the cursor.
 	 */
 	back?: () => boolean;
-	/** ⌘ K on the row in the cursor: its actions as a palette level (`palette.showActions`). */
+	/** ⌘ K on the row in the cursor: its actions as a palette level (`palette.showActions`).
+	 * Default: opens the row's own menu (`[data-row-menu]`, a DataTable's ⋯). */
 	actions?: (row: HTMLElement) => void;
 }
 
@@ -118,13 +119,14 @@ export function listKeys(options: ListKeysOptions = {}): Attachment<HTMLElement>
 		let cursor: HTMLElement | null = null;
 		const rows = () => [...node.querySelectorAll<HTMLElement>('[data-keyrow]')];
 		const live = () => (cursor && node.contains(cursor) ? cursor : null);
-		const actions = options.actions;
+		// ⌘ K's actions: the app's, else the row's own ⋯ menu (a DataTable's `menu`).
+		const menuOf = (row: HTMLElement) => row.querySelector<HTMLElement>('[data-row-menu]');
+		const actions = options.actions ?? ((row: HTMLElement) => menuOf(row)?.click());
+		const hasActions = (row: HTMLElement | null) => !!row && (!!options.actions || !!menuOf(row));
 		const unlist = options.keymap?.register({
-			shortcuts: LIST_SHORTCUTS.filter(
-				(s) => (search || s.id !== 'list-search') && (actions || s.id !== 'list-actions')
-			).map((s) =>
-				s.id === 'list-actions' && actions
-					? { ...s, when: () => !!live() && !layerOpen(), run: () => actions(live()!) }
+			shortcuts: LIST_SHORTCUTS.filter((s) => search || s.id !== 'list-search').map((s) =>
+				s.id === 'list-actions'
+					? { ...s, when: () => hasActions(live()) && !layerOpen(), run: () => actions(live()!) }
 					: s
 			)
 		});
