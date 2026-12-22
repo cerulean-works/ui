@@ -35,6 +35,9 @@ const WARM = 400;
 const CONTROL =
 	'a, button, input, select, textarea, label, [role="button"], [role="tab"], [role="menuitem"], [role="switch"], [role="checkbox"], [role="separator"]';
 
+/** Elements with a hint: the first attached is theirs (an icon button's own gives way to one
+ * its caller attached). */
+const hinted = new WeakSet<Element>();
 let timer: ReturnType<typeof setTimeout> | undefined;
 /** Whose hint the timer will show: only that element's going away cancels it. */
 let pending: Element | null = null;
@@ -169,7 +172,8 @@ export function hintParts(text: string): HintParts {
 /** A hover hint of `text`; none when it's empty. */
 export function hint(text: string | null | undefined): Attachment<HTMLElement | SVGElement> {
 	return (node) => {
-		if (!text) return;
+		if (!text || hinted.has(node)) return;
+		hinted.add(node);
 		const label = text;
 		const DELAY = node.matches(CONTROL) ? CONTROL_DELAY : INFO_DELAY;
 		// Screen readers get the text too: as the element's name when it has none of its own (an
@@ -212,6 +216,7 @@ export function hint(text: string | null | undefined): Attachment<HTMLElement | 
 			node.removeEventListener('blur', leave);
 			for (const [attr, value] of Object.entries(added))
 				if (node.getAttribute(attr) === value) node.removeAttribute(attr);
+			hinted.delete(node);
 			hide(node);
 		};
 	};
