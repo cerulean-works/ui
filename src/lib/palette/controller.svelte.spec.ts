@@ -1124,3 +1124,19 @@ describe("Breadcrumbs' bar, kept", () => {
 		expect(palette.sections.find((s) => s.name === 'Go to')!.more).toBeGreaterThan(0);
 	});
 });
+
+describe('showActions', () => {
+	it("opens at an item's actions, Open first, as ⌘ K on its row does", () => {
+		const palette = new PaletteController({ navigate: () => {} });
+		palette.showActions({
+			id: 'sweep-17',
+			label: 'sweep-17',
+			group: 'Runs',
+			href: '/runs/sweep-17',
+			actions: () => [{ id: 'archive', label: 'Archive', group: '', run: () => {} }]
+		});
+		expect(palette.open).toBe(true);
+		expect(palette.level?.label).toBe('sweep-17');
+		expect(palette.rows.map((r) => r.item.label)).toEqual(['Open', 'Open in a new tab', 'Archive']);
+	});
+});

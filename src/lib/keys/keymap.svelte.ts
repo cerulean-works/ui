@@ -1,4 +1,6 @@
 import { createContext, untrack } from 'svelte';
+import type { Attachment } from 'svelte/attachments';
+import { hint } from '../hint/hint.svelte.js';
 import type { IconName } from '../icon/icons.js';
 import { formatKeys, matchesChord, parseKeys, type Chord } from './chords.js';
 
@@ -125,6 +127,29 @@ export class Keymap {
 		const keys =
 			this.shortcuts.find((s) => s.id === id)?.keys ?? this.places.find((p) => p.id === id)?.key;
 		return keys ? formatKeys(keys) : undefined;
+	}
+
+	/**
+	 * Ties a button or menu item to the shortcut or place `id`: its hint reads the label and keys
+	 * from the keymap (`New run  N`), so the chip can't drift from the binding, and it is marked
+	 * `data-action` as reachable by keys (`unreachable` lists what isn't). `label` stands in for
+	 * the keymap's.
+	 *
+	 *   <Button icon="plus" {@attach keymap.action('new-run')} onclick={newRun} />
+	 */
+	action(id: string, label?: string): Attachment<HTMLElement> {
+		return (node) => {
+			const s = this.shortcuts.find((x) => x.id === id);
+			const p = s ? undefined : this.places.find((x) => x.id === id);
+			const keys = this.lookup(id);
+			const name = label ?? s?.label ?? p?.label ?? '';
+			node.dataset.action = id;
+			const unhint = hint(keys ? `${name}  ${keys}` : name)(node);
+			return () => {
+				delete node.dataset.action;
+				if (typeof unhint === 'function') unhint();
+			};
+		};
 	}
 
 	/** Goes to an href, as the app navigates. */
@@ -263,6 +288,11 @@ export function setKeymap(keymap: Keymap): Keymap {
 /** A keymap was set above: a part that works without one (in a test, a page alone) asks first. */
 export function hasKeymap(): boolean {
 	return hasContext();
+}
+
+/** The keymap the root layout set, or null in an app without one. */
+export function findKeymap(): Keymap | null {
+	return hasContext() ? getContext() : null;
 }
 
 /** The keymap the root layout set. Call it while a component initialises. */

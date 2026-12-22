@@ -4,6 +4,7 @@ export { default as ShortcutSheet, type ShortcutSheetProps } from './ShortcutShe
 export {
 	Keymap,
 	SEQUENCE_MS,
+	findKeymap,
 	getKeymap,
 	hasKeymap,
 	placeAt,
@@ -21,6 +22,7 @@ export {
 	listKeys,
 	typeInto,
 	typing,
+	unreachable,
 	type ListKeysOptions
 } from './dom.js';
 export { goOnPress } from './press.js';

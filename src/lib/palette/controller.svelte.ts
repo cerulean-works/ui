@@ -342,6 +342,16 @@ export class PaletteController {
 		});
 	}
 
+	/**
+	 * Opens the palette at an item's actions, as ⌘ K on its row does there (Open, Open in a new
+	 * tab, then its own and the app's): ⌘ K on a list's row or a detail page. Escape closes.
+	 *
+	 *   listKeys({ keymap, actions: (row) => palette.showActions(runItem(row.dataset.key)) })
+	 */
+	showActions(item: CommandItem) {
+		this.show(this.#actionsOf(item));
+	}
+
 	/** Closes the palette; it starts over at the top next time. */
 	close() {
 		untrack(() => {

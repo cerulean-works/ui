@@ -12,6 +12,8 @@
 		icon?: IconName;
 		/** Its keyboard shortcut, drawn as keycaps on the right: `'⌘ D'`, `'G then R'`. */
 		shortcut?: string;
+		/** The keymap's id of what it does: its keys are drawn from the keymap, never typed. */
+		action?: string;
 		/** Indents the text to line up with items that have an icon. */
 		inset?: boolean;
 		/** Makes the item a link. */
@@ -22,6 +24,7 @@
 <script lang="ts">
 	import Icon from '../icon/Icon.svelte';
 	import Keys from '../keys/Keys.svelte';
+	import { findKeymap } from '../keys/keymap.svelte.js';
 	import { cn } from '../utils/index.js';
 	import { menuItem } from './styles.js';
 
@@ -31,11 +34,15 @@
 		variant = 'default',
 		icon,
 		shortcut,
+		action,
 		inset = false,
 		href,
 		children,
 		...rest
 	}: DropdownMenuItemProps = $props();
+
+	const keymap = findKeymap();
+	const keys = $derived(shortcut ?? (action ? keymap?.lookup(action) : undefined));
 </script>
 
 <!--
@@ -57,14 +64,15 @@
 		/>
 	{/if}
 	<span class="min-w-0 flex-1 truncate">{@render children?.()}</span>
-	{#if shortcut}
-		<Keys keys={shortcut} />
+	{#if keys}
+		<Keys {keys} />
 	{/if}
 {/snippet}
 
 <DropdownMenuPrimitive.Item
 	bind:ref
 	data-slot="dropdown-menu-item"
+	data-action={action}
 	data-variant={variant}
 	data-inset={inset || undefined}
 	class={cn(

@@ -44,33 +44,67 @@ export function layerOpen(): boolean {
 /** The list keys, as the `?` sheet lists them: `listKeys` lists them while its list is shown. */
 export const LIST_SHORTCUTS: Shortcut[] = [
 	{ id: 'list-search', label: 'Search the list', keys: '/', group: 'Lists' },
-	{ id: 'list-next', label: 'Next row', keys: 'J', group: 'Lists' },
-	{ id: 'list-previous', label: 'Previous row', keys: 'K', group: 'Lists' },
-	{ id: 'list-open', label: 'Open the row', keys: '↵', group: 'Lists' },
+	{ id: 'list-next', label: 'Next row, or J', keys: '↓', group: 'Lists' },
+	{ id: 'list-previous', label: 'Previous row, or K', keys: '↑', group: 'Lists' },
+	{ id: 'list-first', label: 'First row', keys: 'Home', group: 'Lists' },
+	{ id: 'list-last', label: 'Last row', keys: 'End', group: 'Lists' },
+	{ id: 'list-open', label: 'Open the row or expand it, or Enter', keys: '→', group: 'Lists' },
+	{ id: 'list-back', label: 'Collapse the row, close or go back', keys: '←', group: 'Lists' },
+	{ id: 'list-actions', label: 'Actions on the row', keys: '⌘ K', group: 'Lists' },
 	{ id: 'list-select', label: 'Select the row', keys: 'X', group: 'Lists' },
 	{ id: 'list-extend', label: 'Select rows as you go', keys: '⇧ ↑ ⇧ ↓', group: 'Lists' },
-	{ id: 'list-escape', label: 'Let go of the row', keys: 'Esc', group: 'Lists' }
+	{ id: 'list-escape', label: 'Close, else let go of the row', keys: 'Esc', group: 'Lists' }
 ];
 
 /** What `listKeys` is told. */
 export interface ListKeysOptions {
-	/** Lists the keys in its `?` sheet while the list is shown. */
+	/** Lists the keys in its `?` sheet while the list is shown. Needed for `actions`. */
 	keymap?: Keymap;
 	/**
 	 * `/` searches the list: by default it focuses the page's `[data-list-search]` field (the
 	 * view bar's), and without one `/` is not the list's.
 	 */
 	search?: () => void;
+	/** Opens a row (Right, Enter). Default: clicks its `[data-row-open]` cover or first link. */
+	open?: (row: HTMLElement) => void;
+	/**
+	 * Left and Esc on a row with nothing to collapse: closes what the list opened (the detail
+	 * pane) or goes up a level. True when it did; Esc then keeps the cursor.
+	 */
+	back?: () => boolean;
+	/** ⌘ K on the row in the cursor: its actions as a palette level (`palette.showActions`). */
+	actions?: (row: HTMLElement) => void;
 }
 
+/** The page's one polite live region, saying the row the cursor lands on. */
+function announce(row: HTMLElement) {
+	let region = document.querySelector<HTMLElement>('[data-list-announcer]');
+	if (!region) {
+		region = document.createElement('div');
+		region.dataset.listAnnouncer = '';
+		region.setAttribute('aria-live', 'polite');
+		// Visually hidden, read aloud: the `sr-only` rules, inline so no stylesheet is needed.
+		region.style.cssText =
+			'position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap';
+		document.body.append(region);
+	}
+	const name = row.getAttribute('aria-label') ?? row.textContent ?? '';
+	region.textContent = name.replace(/\s+/g, ' ').trim().slice(0, 120);
+}
+
+/** A row's nesting depth, from its `aria-level` (a tree's rows); 1 when it has none. */
+const depth = (row: HTMLElement) => Number(row.getAttribute('aria-level') ?? 1);
+
 /**
- * J and K (and the arrows, once a row is picked) move a cursor over a list's rows, those marked
- * `data-keyrow` inside the element; Enter opens the row (its `[data-row-open]` or first link),
- * X clicks its checkbox, ⇧ and the arrows tick the rows they pass, Esc lets go. Enter and the
- * arrows are the list's only while focus is in it or nowhere: a focused button keeps its Enter.
- * The cursor stays on its row as rows come and go. The row in the cursor carries `data-cursor`,
- * for its style (`data-cursor:bg-muted`). The pointer takes over from the keys. `/` searches
- * the list; given the keymap, the keys are listed in `?` while the list is shown.
+ * The arrows move a cursor over a list's rows, those marked `data-keyrow` inside the element:
+ * Up or Down start it (J and K too), Home and End jump, Right or Enter opens the row (its
+ * `[data-row-open]` or first link; a collapsed row expands first), Left collapses the row or
+ * goes back (`back`, else a tree row's parent), Esc closes (`back`) or lets go, X clicks its
+ * checkbox, ⇧ and the arrows tick the rows they pass, ⌘ K opens its `actions`. The keys are the
+ * list's only while focus is in it or nowhere: a focused button, a field, an open layer keep
+ * theirs. The cursor stays on its row as rows come and go, carries `data-cursor` (for its
+ * style, `data-cursor:bg-muted`) and is announced. The pointer takes over from the keys. `/`
+ * searches the list; given the keymap, the keys are listed in `?` while the list is shown.
  *
  *   <ul {@attach listKeys({ keymap })}>
  *     {#each runs as run (run.id)}<li data-keyrow><a href={run.href}>{run.name}</a></li>{/each}
@@ -80,23 +114,38 @@ export function listKeys(options: ListKeysOptions = {}): Attachment<HTMLElement>
 	return (node) => {
 		const field = () => document.querySelector<HTMLElement>('[data-list-search]');
 		const search = options.search ?? (field() ? () => field()?.focus() : undefined);
-		const unlist = options.keymap?.register({
-			shortcuts: LIST_SHORTCUTS.filter((s) => search || s.id !== 'list-search')
-		});
 		// The row itself, not its place: rows added, removed or sorted under it don't move it.
 		let cursor: HTMLElement | null = null;
 		const rows = () => [...node.querySelectorAll<HTMLElement>('[data-keyrow]')];
+		const live = () => (cursor && node.contains(cursor) ? cursor : null);
+		const actions = options.actions;
+		const unlist = options.keymap?.register({
+			shortcuts: LIST_SHORTCUTS.filter(
+				(s) => (search || s.id !== 'list-search') && (actions || s.id !== 'list-actions')
+			).map((s) =>
+				s.id === 'list-actions' && actions
+					? { ...s, when: () => !!live() && !layerOpen(), run: () => actions(live()!) }
+					: s
+			)
+		});
 		const mark = (list: HTMLElement[]) => {
 			for (const row of list) row.toggleAttribute('data-cursor', row === cursor);
 			cursor?.scrollIntoView({ block: 'nearest' });
+			if (cursor) announce(cursor);
 		};
 		const tick = (row: HTMLElement | null) => {
 			const box = row?.querySelector<HTMLElement>('[role="checkbox"]');
 			if (box && box.getAttribute('aria-checked') !== 'true') box.click();
 		};
+		const expander = (row: HTMLElement, open: boolean) =>
+			row.querySelector<HTMLElement>(`[aria-expanded="${open}"]:not([aria-haspopup])`);
+		const open = (row: HTMLElement) => {
+			if (options.open) options.open(row);
+			else row.querySelector<HTMLElement>('[data-row-open], a[href]')?.click();
+		};
 		const onkeydown = (e: KeyboardEvent) => {
-			if (e.defaultPrevented || typing(e) || layerOpen()) return;
-			if (e.key === '/' && search && !e.metaKey && !e.ctrlKey && !e.altKey) {
+			if (e.defaultPrevented || e.isComposing || typing(e) || layerOpen()) return;
+			if (e.key === '/' && search) {
 				e.preventDefault();
 				search();
 				return;
@@ -104,25 +153,45 @@ export function listKeys(options: ListKeysOptions = {}): Attachment<HTMLElement>
 			const list = rows();
 			if (!list.length) return;
 			if (cursor && !list.includes(cursor)) cursor = null;
-			// Enter and the arrows on a control outside the list (a toolbar's button, a tab) are its own.
+			// The keys on a control outside the list (a toolbar's button, a tab) are its own.
 			const focus = document.activeElement;
 			const ours = !focus || focus === document.body || node.contains(focus);
-			const down = e.key === 'j' || (!!cursor && ours && e.key === 'ArrowDown');
-			const up = e.key === 'k' || (!!cursor && ours && e.key === 'ArrowUp');
-			if (down || up) {
+			const key = e.key === 'j' ? 'ArrowDown' : e.key === 'k' ? 'ArrowUp' : e.key;
+			const letter = key !== e.key;
+			if (!ours && !letter && e.key !== 'x') return;
+			const move = (to: HTMLElement) => {
 				e.preventDefault();
 				const from = cursor;
-				const at = cursor ? list.indexOf(cursor) + (down ? 1 : -1) : 0;
-				cursor = list[Math.max(0, Math.min(list.length - 1, at))];
+				cursor = to;
 				// ⇧ and the arrows tick the rows passed over, as a shift-click does.
 				if (e.shiftKey) for (const row of [from, cursor]) tick(row);
 				mark(list);
-			} else if (cursor && ours && e.key === 'Enter') {
+			};
+			const at = cursor ? list.indexOf(cursor) : -1;
+			if (key === 'ArrowDown') move(list[at < 0 ? 0 : Math.min(list.length - 1, at + 1)]);
+			else if (key === 'ArrowUp') move(list[Math.max(0, at - 1)]);
+			else if (key === 'Home') move(list[0]);
+			else if (key === 'End') move(list[list.length - 1]);
+			else if (!cursor) return;
+			else if (key === 'Enter' || key === 'ArrowRight') {
 				e.preventDefault();
-				cursor.querySelector<HTMLElement>('[data-row-open], a[href]')?.click();
-			} else if (cursor && e.key === 'x') {
+				const closed = key === 'ArrowRight' && expander(cursor, false);
+				if (closed) closed.click();
+				else open(cursor);
+			} else if (key === 'ArrowLeft') {
+				e.preventDefault();
+				const opened = expander(cursor, true);
+				const parent = list
+					.slice(0, at)
+					.reverse()
+					.find((row) => depth(row) < depth(cursor!));
+				if (opened) opened.click();
+				else if (options.back?.()) return;
+				else if (parent) move(parent);
+			} else if (key === 'x') {
 				cursor.querySelector<HTMLElement>('[role="checkbox"]')?.click();
-			} else if (cursor && e.key === 'Escape') {
+			} else if (key === 'Escape') {
+				if (options.back?.()) return;
 				cursor = null;
 				mark(list);
 			}
@@ -165,3 +234,31 @@ export const typeInto: Attachment<HTMLInputElement> = (input) => {
 	menu.addEventListener('keydown', onkeydown, true);
 	return () => menu.removeEventListener('keydown', onkeydown, true);
 };
+
+/** Controls the keys reach some other way: by Tab and arrows in their group, the list cursor. */
+const KEYED = [
+	'[data-action]',
+	'[data-keys-exempt] *',
+	'[data-row-open]',
+	'[role="checkbox"]',
+	'[role="switch"]',
+	'[role="radio"]',
+	'[role="tab"]',
+	'[role="option"]',
+	'[role="combobox"]',
+	'[aria-haspopup]',
+	':disabled',
+	'[aria-disabled="true"]'
+].join(', ');
+
+/**
+ * The buttons and menu items on the page with no registered action (`keymap.action(id)`, a
+ * menu item's `action`): pointer-first, missing from ⌘ K. A check for development (the
+ * `KeyboardLayer` logs them when `?` opens there); mark what the keys reach some other way
+ * `data-keys-exempt`.
+ */
+export function unreachable(root: ParentNode = document): HTMLElement[] {
+	return [
+		...root.querySelectorAll<HTMLElement>('button, [role="button"], [role^="menuitem"]')
+	].filter((el) => !el.matches(KEYED) && el.getClientRects().length > 0);
+}

@@ -12,7 +12,8 @@
 </script>
 
 <script lang="ts">
-	import { inField, layerOpen } from './dom.js';
+	import { DEV } from 'esm-env';
+	import { inField, layerOpen, unreachable } from './dom.js';
 	import { getKeymap, type Shortcut } from './keymap.svelte.js';
 
 	let { onpalette, onsheet, keymap: given }: KeyboardLayerProps = $props();
@@ -31,8 +32,20 @@
 				anywhere: true,
 				run: onpalette
 			});
-		if (onsheet)
-			shortcuts.push({ id: 'shortcuts', label: 'Keyboard shortcuts', keys: '?', run: onsheet });
+		if (onsheet) {
+			const open = onsheet;
+			const run = () => {
+				// In development, what on this page the keys can't reach yet.
+				if (DEV) {
+					const missing = unreachable().map(
+						(el) => el.getAttribute('aria-label') || el.textContent?.trim()
+					);
+					if (missing.length) console.debug('No shortcut for', missing);
+				}
+				open();
+			};
+			shortcuts.push({ id: 'shortcuts', label: 'Keyboard shortcuts', keys: '?', run });
+		}
 		return keymap.register({ shortcuts });
 	});
 

@@ -53,7 +53,10 @@ describe('listKeys', () => {
 			'list-search',
 			'list-next',
 			'list-previous',
+			'list-first',
+			'list-last',
 			'list-open',
+			'list-back',
 			'list-select',
 			'list-extend',
 			'list-escape'
@@ -95,14 +98,117 @@ describe('listKeys', () => {
 		if (typeof stop === 'function') stop();
 	});
 
-	it('takes the arrows only once a row is picked', () => {
+	it('starts the cursor with the arrows alone, at the first row either way', () => {
 		const ul = list(3);
 		const stop = listKeys()(ul);
 		press('ArrowDown');
-		expect(cursor(ul)).toBe(-1);
-		press('j');
+		expect(cursor(ul)).toBe(0);
 		press('ArrowDown');
 		expect(cursor(ul)).toBe(1);
+		press('Escape');
+		press('ArrowUp');
+		expect(cursor(ul)).toBe(0);
+		if (typeof stop === 'function') stop();
+	});
+
+	it('jumps to the first and last rows with Home and End', () => {
+		const ul = list(4);
+		const stop = listKeys()(ul);
+		press('End');
+		expect(cursor(ul)).toBe(3);
+		press('Home');
+		expect(cursor(ul)).toBe(0);
+		if (typeof stop === 'function') stop();
+	});
+
+	it('opens the row with Right, or expands it first when it is collapsed', () => {
+		const ul = list(2);
+		const opened = vi.fn((e: Event) => e.preventDefault());
+		ul.querySelectorAll('a')[0].addEventListener('click', opened);
+		const chevron = document.createElement('button');
+		chevron.setAttribute('aria-expanded', 'false');
+		chevron.addEventListener('click', () =>
+			chevron.setAttribute(
+				'aria-expanded',
+				String(chevron.getAttribute('aria-expanded') !== 'true')
+			)
+		);
+		ul.querySelector('li')!.append(chevron);
+		const stop = listKeys()(ul);
+		press('ArrowDown');
+		press('ArrowRight');
+		expect(chevron.getAttribute('aria-expanded')).toBe('true');
+		expect(opened).not.toHaveBeenCalled();
+		press('ArrowRight');
+		expect(opened).toHaveBeenCalledOnce();
+		press('ArrowLeft');
+		expect(chevron.getAttribute('aria-expanded')).toBe('false');
+		if (typeof stop === 'function') stop();
+	});
+
+	it('goes back with Left and Esc when given back, keeping the cursor', () => {
+		const ul = list(2);
+		let open = true;
+		const back = vi.fn(() => {
+			const was = open;
+			open = false;
+			return was;
+		});
+		const stop = listKeys({ back })(ul);
+		press('ArrowDown');
+		press('ArrowLeft');
+		expect(back).toHaveBeenCalledOnce();
+		expect(cursor(ul)).toBe(0);
+		press('Escape');
+		expect(cursor(ul)).toBe(-1);
+		if (typeof stop === 'function') stop();
+	});
+
+	it('steps Left from a tree row to its parent', () => {
+		const ul = list(3);
+		const [, child, grandchild] = ul.querySelectorAll('li');
+		child.setAttribute('aria-level', '2');
+		grandchild.setAttribute('aria-level', '3');
+		const stop = listKeys()(ul);
+		press('End');
+		press('ArrowLeft');
+		expect(cursor(ul)).toBe(1);
+		press('ArrowLeft');
+		expect(cursor(ul)).toBe(0);
+		if (typeof stop === 'function') stop();
+	});
+
+	it('opens with the given open, and says the row the cursor lands on', () => {
+		const ul = list(2);
+		ul.querySelectorAll('li')[1].setAttribute('aria-label', 'sweep-17');
+		const open = vi.fn();
+		const stop = listKeys({ open })(ul);
+		press('ArrowDown');
+		press('ArrowDown');
+		expect(document.querySelector('[data-list-announcer]')?.textContent).toBe('sweep-17');
+		press('Enter');
+		expect(open).toHaveBeenCalledWith(ul.querySelectorAll('li')[1]);
+		if (typeof stop === 'function') stop();
+	});
+
+	it('opens the row in the cursor its actions with ⌘ K, through the keymap', () => {
+		const ul = list(2);
+		const keymap = new Keymap({ navigate: () => {} });
+		const palette = vi.fn();
+		keymap.register({
+			shortcuts: [{ id: 'palette', label: 'P', keys: '⌘ K', anywhere: true, run: palette }]
+		});
+		const actions = vi.fn();
+		const stop = listKeys({ keymap, actions })(ul);
+		const meta = { metaKey: true, ctrlKey: false };
+		const k = (init = meta) =>
+			keymap.press(new KeyboardEvent('keydown', { key: 'k', cancelable: true, ...init }));
+		k();
+		expect(palette).toHaveBeenCalledOnce();
+		press('ArrowDown');
+		k();
+		expect(actions).toHaveBeenCalledWith(ul.querySelector('li'));
+		expect(palette).toHaveBeenCalledOnce();
 		if (typeof stop === 'function') stop();
 	});
 

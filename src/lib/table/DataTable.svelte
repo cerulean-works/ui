@@ -315,7 +315,8 @@
 		{#snippet empty()}<EmptyState title="No runs yet" />{/snippet}
 	</DataTable>
 	```
-	Rows carry `data-keyrow`, so `{@attach listKeys()}` on the table moves a j/k cursor over them.
+	Rows carry `data-keyrow` and their key as `data-key`, so `{@attach listKeys()}` on the table
+	moves the arrows' cursor over them.
 -->
 <div
 	data-slot="data-table"
@@ -484,6 +485,8 @@
 							'[&_:is(a,button,input,select,textarea,label,summary,[role=button],[contenteditable],[tabindex]):not([data-row-open])]:z-1'
 						]}
 						data-keyrow
+						data-key={k}
+						aria-label={rowLabel(row)}
 						role="row"
 						aria-selected={selected ? on : undefined}
 						onmousedown={(e) => e.shiftKey && selected && e.preventDefault()}
