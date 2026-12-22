@@ -151,7 +151,38 @@ After every change to what a screen shows, a fresh reviewer (in an agent session
 
 When a screen needs a component, panel or pattern that `ui` doesn't have, build it in `ui` and open a pull request there. Never keep a copy inside an app: local copies drift, and the next app needs the same thing. While the pull request is open, the app can depend on its branch.
 
-## 6. Where to look next
+## 6. The keyboard
+
+Every Cerulean app has one keyboard model, so a key learnt in one place works in every other (Shneiderman 1 and 2). Arrows are first class: nobody has to learn J and K, or press a letter first, to move through a list. J and K are aliases of Down and Up, never the only way.
+
+**The rules**
+
+- **Arrows move, Right goes in, Left comes back.** Up and Down move a cursor over whatever lists things. Right or Enter opens what the cursor is on; Left or Esc closes it again, or goes up a level. A grouped row expands with Right and collapses with Left.
+- **A list takes the arrows by itself.** On a page with a list, Up or Down starts its cursor from nothing: no J, no click first. The arrows stay with whatever owns them first: a text field, a focused control that uses them (tabs, a segmented control, a slider), an open layer (a menu, the palette, a dialog), and a page with no list on it, which scrolls.
+- **The cursor shows and is said.** The row in the cursor carries `data-cursor` (a tint and an accent edge), scrolls into view, and is announced. The pointer moving over the list takes over from the keys.
+- **Every action is reachable by keys** and found in ⌘ K. With the cursor on a row, or on a detail page, ⌘ K opens that item's actions as a palette level, each with its shortcut; its primary action is Enter.
+- **A shortcut is shown wherever its action is**: in menus, in ⌘ K rows, in hints and in the `?` sheet, all read from the keymap (`keymap.action(id)`), never typed by hand.
+- **Focus goes in and comes back.** A layer that opens takes focus (its field, else its first item) and gives it back to what opened it when it closes. Focus is never lost to the page's body, and always visible.
+- **Reserved keys** do the same everywhere and are never an app's shortcut: the arrows, Enter, Esc, Tab, Space, Home, End, `/`, `?` and ⌘ K, and the browser's and the system's own chords.
+
+**The table.** Each row says what the keys do in that part. A blank is "nothing, the key goes on to the page".
+
+| Part                       | Up / Down                   | Left                                      | Right                                 | Enter                                      | Esc                                       | Tab                | Home / End         | Space  | `/`             | J / K     |
+| -------------------------- | --------------------------- | ----------------------------------------- | ------------------------------------- | ------------------------------------------ | ----------------------------------------- | ------------------ | ------------------ | ------ | --------------- | --------- |
+| List or table (`listKeys`) | Start, then move the cursor | Close the detail pane, else go up a level | Open the row (or its detail pane)     | Open the row                               | Close the pane, else let go of the cursor | Next control       | First / last row   |        | Search the list | Down / Up |
+| Grouped or tree row        | Move                        | Collapse, or go to its parent             | Expand, or go to its first child      | Open                                       | Let go                                    | Next control       | First / last       |        |                 | Down / Up |
+| Tabs, segmented control    |                             | Previous tab                              | Next tab                              |                                            |                                           | Leave the group    | First / last tab   | Choose |                 |           |
+| Menu                       | Move, wrapping              | Close a submenu                           | Open a submenu                        | Choose                                     | Close, focus back on its trigger          | Close              | First / last item  | Choose |                 |           |
+| ⌘ K palette                | Move, wrapping              | Up a level (caret at the start)           | Open a row's level (caret at the end) | Choose (⌘ ↵ runs a write)                  | Clear, else up a level, else close        | Open a row's level |                    |        |                 |           |
+| Picker                     | Move                        | Up a level                                | Open a level                          | Choose or tick                             | Clear, else close                         | Open a level       |                    | Tick   |                 |           |
+| Dialog, sheet              |                             |                                           |                                       | Primary action (a field's own Enter first) | Close, focus back                         | Cycle inside       |                    |        |                 |           |
+| Detail pane                |                             | Close it (from the list)                  |                                       |                                            | Close it                                  | Into the pane      |                    |        |                 |           |
+| Hover card                 |                             |                                           |                                       | Pin it as a popover (a plain mark)         | Close                                     |                    |                    | Pin it |                 |           |
+| Chart (`TimeChart`)        |                             | Previous point                            | Next point                            |                                            | Let go of the point                       | Leave the chart    | First / last point |        |                 |           |
+
+`]` shows and hides the detail pane, `?` opens the sheet of every shortcut, ⌘ K the palette, and ⌘ Z undoes the last action while its toast is up. `G` then a letter goes to a place.
+
+## 7. Where to look next
 
 - `AGENTS.md` in this repo: token roles, the motion primitives, icons, hints and the component conventions.
 - The brand guide (`website/docs/design-system.md`): logo, type and colour for anything public-facing.
