@@ -157,4 +157,15 @@ describe('placeAt', () => {
 		expect(placeAt(places, '/console#/projects/a')?.id).toBe('projects');
 		expect(placeAt(places, '/console#/users/1')).toBeNull();
 	});
+
+	it('holds an exact place to itself, and a place its other paths', () => {
+		const places = [
+			{ ...place('runs', '/acme'), exact: true },
+			{ ...place('fleet', '/fleet'), match: ['/nodes'] }
+		];
+		expect(placeAt(places, '/acme')?.id).toBe('runs');
+		expect(placeAt(places, '/acme/bert/runs')).toBeNull();
+		expect(placeAt(places, '/nodes/x')?.id).toBe('fleet');
+		expect(placeAt(places, '/fleet/a')?.id).toBe('fleet');
+	});
 });

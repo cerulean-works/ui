@@ -35,6 +35,10 @@ export interface Place {
 	when?: () => boolean;
 	/** False: found in the palette and by its key, but not listed in the sidebar or bottom bar. */
 	nav?: boolean;
+	/** Current only on its own href, not the pages under it (an org's Runs over its projects). */
+	exact?: boolean;
+	/** More paths it holds, beside its href: Fleet holds `/nodes` too. */
+	match?: string[];
 }
 
 /** A shortcut: run by its keys, listed in the `?` sheet. */
@@ -211,16 +215,24 @@ export class Keymap {
 }
 
 /**
- * The place a path is in: the longest href it starts with, so a run is under Runs. A root place
- * (`/`, a hash router's `#/`) holds only itself: Home is not current on every page.
+ * The place a path is in: the longest href (or `match` path) it starts with, so a run is under
+ * Runs. A root place (`/`, a hash router's `#/`) and an `exact` one hold only themselves: Home is
+ * not current on every page.
  */
 export function placeAt(places: Place[], path: string): Place | null {
 	let best: Place | null = null;
+	let bestLength = 0;
 	for (const p of places) {
-		const base = p.href.replace(/\/$/, '');
-		const root = !base || base.endsWith('#');
-		const inside = path === p.href || (!root && path.startsWith(base + '/'));
-		if (inside && (!best || p.href.length > best.href.length)) best = p;
+		for (const href of [p.href, ...(p.match ?? [])]) {
+			const base = href.replace(/\/$/, '');
+			const root = !base || base.endsWith('#');
+			const exact = root || (p.exact && href === p.href);
+			const inside = path === href || (!exact && path.startsWith(base + '/'));
+			if (inside && href.length > bestLength) {
+				best = p;
+				bestLength = href.length;
+			}
+		}
 	}
 	return best;
 }

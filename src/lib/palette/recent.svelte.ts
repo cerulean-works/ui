@@ -73,6 +73,12 @@ export class RecentVisits {
 		this.#scope = user;
 		this.all = this.#merge(early, this.#read());
 		if (early.length) this.#save();
+		// The list kept before the user was known is theirs now: none stays outside any user.
+		try {
+			localStorage.removeItem(this.#key);
+		} catch {
+			// Private mode: nothing was kept.
+		}
 	}
 
 	/** Puts the visit first; an earlier visit to the same path gives way to it. */

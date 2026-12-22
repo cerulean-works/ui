@@ -35,6 +35,7 @@ describe('RecentVisits', () => {
 		const recent = new RecentVisits({ key: KEY });
 		recent.record(visit('/early'));
 		recent.use('ann');
+		expect(localStorage.getItem(KEY)).toBeNull();
 		recent.record(visit('/ann'));
 		expect(recent.all.map((v) => v.href)).toEqual(['/ann', '/early']);
 		recent.use('bob');
