@@ -64,6 +64,32 @@
 		searchLabel = 'Search…',
 		display
 	}: ViewBarProps = $props();
+
+	let bar = $state<HTMLElement | null>(null);
+
+	/**
+	 * Runs a removal from the keyboard without losing focus: once the focused control has gone
+	 * (now, or when the app's filters update), focus moves to the chip's neighbour's ×, else the
+	 * Filter button, never the page's body.
+	 */
+	function keeping(run: () => void, at = 0) {
+		return () => {
+			const had = !!bar?.contains(document.activeElement);
+			run();
+			if (!had || !bar) return;
+			const root = bar;
+			const settle = () => {
+				if (root.contains(document.activeElement)) return false;
+				const removes = root.querySelectorAll<HTMLElement>('[data-filter-remove]');
+				const next = removes[Math.min(at, removes.length - 1)];
+				(next ?? root.querySelector<HTMLElement>('[data-filter-button]'))?.focus();
+				return true;
+			};
+			const watch = new MutationObserver(() => settle() && watch.disconnect());
+			watch.observe(root, { childList: true, subtree: true });
+			setTimeout(() => watch.disconnect(), 1000);
+		};
+	}
 </script>
 
 <!--
@@ -83,7 +109,7 @@
 	</Page>
 	```
 -->
-<div data-slot="view-bar" class="flex h-11 min-w-0 flex-1 items-center gap-1">
+<div bind:this={bar} data-slot="view-bar" class="flex h-11 min-w-0 flex-1 items-center gap-1">
 	{#if views.length}
 		<nav aria-label="Views" class="flex flex-none items-center gap-1">
 			<!-- eslint-disable svelte/no-navigation-without-resolve -- callers pass resolved paths -->
@@ -110,7 +136,7 @@
 	{/if}
 
 	<ul aria-label="Filters" class="flex min-w-0 items-center gap-1 overflow-x-auto">
-		{#each filters as f (f.id)}
+		{#each filters as f, i (f.id)}
 			<li
 				class="flex h-7 flex-none items-center divide-x divide-divider rounded-md border text-body"
 			>
@@ -132,8 +158,9 @@
 					type="button"
 					class="grid h-full w-7 place-items-center rounded-r-md text-muted-foreground hover:bg-muted hover:text-foreground"
 					aria-label="Remove the {f.field} filter"
+					data-filter-remove
 					{@attach hint(`Remove the ${f.field} filter`)}
-					onclick={f.onremove}
+					onclick={keeping(f.onremove, i)}
 				>
 					<Icon name="x" size="xs" />
 				</button>
@@ -148,14 +175,17 @@
 				size="icon-bar"
 				icon="list-filter"
 				aria-label="Filter"
+				data-filter-button
 				onclick={onfilter}
 			/>
 		{:else}
-			<Button variant="quiet" size="bar" icon="list-filter" onclick={onfilter}>Filter</Button>
+			<Button variant="quiet" size="bar" icon="list-filter" data-filter-button onclick={onfilter}>
+				Filter
+			</Button>
 		{/if}
 	{/if}
 	{#if onclear && filters.length > 1}
-		<Button variant="quiet" size="bar" onclick={onclear}>Clear filters</Button>
+		<Button variant="quiet" size="bar" onclick={keeping(onclear)}>Clear filters</Button>
 	{/if}
 
 	<div class="ml-auto flex flex-none items-center gap-1">

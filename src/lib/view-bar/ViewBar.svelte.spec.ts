@@ -91,4 +91,22 @@ describe('ViewBar', () => {
 		await expect.element(page.getByTestId('display')).toBeVisible();
 		expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
 	});
+
+	it('keeps focus in the bar when a filter goes from the keyboard', async () => {
+		const { rerender } = render(ViewBarFixture, {
+			filters: [filter('state', 'State', 'Running'), filter('owner', 'Owner', 'bert')],
+			onfilter: vi.fn()
+		});
+		const remove = page.getByRole('button', { name: 'Remove the State filter' });
+		(remove.element() as HTMLElement).focus();
+		await userEvent.keyboard('{Enter}');
+		// The app's filters update a moment later, as a URL change would.
+		await rerender({ filters: [filter('owner', 'Owner', 'bert')], onfilter: vi.fn() });
+		await expect
+			.poll(() => document.activeElement?.getAttribute('aria-label'))
+			.toBe('Remove the Owner filter');
+		await userEvent.keyboard('{Enter}');
+		await rerender({ filters: [], onfilter: vi.fn() });
+		await expect.poll(() => document.activeElement?.textContent?.trim()).toBe('Filter');
+	});
 });
