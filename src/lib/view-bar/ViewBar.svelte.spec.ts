@@ -1,0 +1,76 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
+import { render } from 'vitest-browser-svelte';
+import ViewBarFixture from './ViewBarFixture.spec.svelte';
+import '../../routes/layout.css';
+
+const filter = (id: string, field: string, value: string, onremove = vi.fn()) => ({
+	id,
+	field,
+	value,
+	onremove
+});
+
+beforeEach(async () => {
+	await page.viewport(1280, 800);
+});
+afterEach(() => (document.body.innerHTML = ''));
+
+const bar = () => document.querySelector<HTMLElement>('[data-slot="view-bar"]')!;
+
+describe('ViewBar', () => {
+	it('is one 44px row, its views links with the chosen one current', async () => {
+		render(ViewBarFixture, { filters: [], onfilter: vi.fn() });
+		expect(bar().getBoundingClientRect().height).toBe(44);
+		const tabs = [...bar().querySelectorAll('nav a')];
+		expect(tabs.map((a) => a.getAttribute('href'))).toEqual(['/runs', '/runs?view=active']);
+		expect(tabs.map((a) => a.getAttribute('aria-current'))).toEqual([null, 'page']);
+		await expect.element(page.getByRole('status')).toHaveTextContent('128 runs');
+	});
+
+	it('says Filter alone, and turns to an icon after the chips', async () => {
+		const onfilter = vi.fn();
+		const { rerender } = render(ViewBarFixture, { filters: [], onfilter });
+		await page.getByRole('button', { name: 'Filter', exact: true }).click();
+		expect(onfilter).toHaveBeenCalledOnce();
+		expect(
+			page.getByRole('button', { name: 'Filter', exact: true }).element().textContent?.trim()
+		).toBe('Filter');
+		await rerender({ filters: [filter('state', 'State', 'Running')], onfilter });
+		expect(
+			page.getByRole('button', { name: 'Filter', exact: true }).element().textContent?.trim()
+		).toBe('');
+	});
+
+	it('draws each filter as field, op and value, removed by its ×', async () => {
+		const remove = vi.fn();
+		render(ViewBarFixture, { filters: [filter('state', 'State', 'Running', remove)] });
+		const chip = bar().querySelector('li')!;
+		expect([...chip.children].map((c) => c.textContent?.trim())).toEqual([
+			'State',
+			'is',
+			'Running',
+			''
+		]);
+		await page.getByRole('button', { name: 'Remove the State filter' }).click();
+		expect(remove).toHaveBeenCalledOnce();
+	});
+
+	it('offers Clear filters once two are in use', async () => {
+		const onclear = vi.fn();
+		const one = [filter('state', 'State', 'Running')];
+		const { rerender } = render(ViewBarFixture, { filters: one, onclear });
+		expect(page.getByRole('button', { name: 'Clear filters' }).query()).toBeNull();
+		await rerender({ filters: [...one, filter('owner', 'Owner', 'bert')], onclear });
+		await page.getByRole('button', { name: 'Clear filters' }).click();
+		expect(onclear).toHaveBeenCalledOnce();
+	});
+
+	it('searches as typed and opens Display in one frame', async () => {
+		render(ViewBarFixture, { filters: [] });
+		await userEvent.type(page.getByRole('searchbox', { name: 'Search' }), 'sweep');
+		await expect.element(page.getByTestId('search')).toHaveTextContent('sweep');
+		await page.getByRole('button', { name: 'Display' }).click();
+		await expect.element(page.getByTestId('display')).toBeVisible();
+	});
+});

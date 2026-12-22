@@ -46,4 +46,5 @@ export * from './picker/index.js';
 export * from './table/index.js';
 export * from './sidebar/index.js';
 export * from './bottom-bar/index.js';
+export * from './view-bar/index.js';
 export * from './progress/index.js';
