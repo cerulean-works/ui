@@ -85,7 +85,8 @@
 		empty?: Snippet;
 		/** Filters (or a search) are in force: an empty table offers to clear them. */
 		onclear?: () => void;
-		/** Before the first column's content on each row: its icon. */
+		/** Before the first column's content on each row: its icon. With `selected`, the row's
+		 * checkbox takes the icon's place while the row is hovered, or once any row is checked. */
 		lead?: Snippet<[Row]>;
 		/** A row's menu items (`DropdownMenu.Item`s): a ⋯ at the row's end, shown on hover (always,
 		 * on a touch screen). */
@@ -222,7 +223,7 @@
 	const fills = $derived(shown.some((c) => c !== keyColumn && track(c).endsWith('1fr)')));
 	const tracks = $derived(
 		[
-			selected && '2.25rem',
+			selected && !lead && '2.25rem',
 			...shown.map(track),
 			// With no column taking the spare width, an empty track does, so rows reach the edge.
 			!fills && 'minmax(0,1fr)',
@@ -297,6 +298,15 @@
 		c.align === 'end' && 'justify-end text-right tabular-nums'
 	];
 	const ROW = 'col-span-full grid grid-cols-subgrid';
+	// Checkboxes with a lead icon have no column of their own: each sits in its row's icon slot,
+	// shown on hover or focus, for every row once one is checked, and always on touch screens.
+	const swap = $derived(!!selected && !!lead);
+	const SHOW_ON_ROW =
+		'opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 pointer-coarse:opacity-100';
+	const HIDE_ON_ROW =
+		'group-focus-within/row:invisible group-hover/row:invisible pointer-coarse:invisible';
+	const SHOW_ON_TABLE =
+		'opacity-0 group-focus-within/table:opacity-100 group-hover/table:opacity-100 pointer-coarse:opacity-100';
 </script>
 
 <!--
@@ -337,7 +347,12 @@
 	bind:clientWidth={tableWidth}
 	{...rest}
 >
-	<div class="grid min-w-min" style:grid-template-columns={tracks} role="table" aria-label={label}>
+	<div
+		class="group/table grid min-w-min"
+		style:grid-template-columns={tracks}
+		role="table"
+		aria-label={label}
+	>
 		<div
 			class={[
 				ROW,
@@ -346,26 +361,33 @@
 			role="row"
 			hidden={!sorted.length && !!(empty || onclear) && !head && !columns.some((c) => c.head)}
 		>
-			{#if selected}
-				<div class="flex items-center pl-3" role="columnheader">
-					<Checkbox
-						bind:checked={() => allChecked, () => {}}
-						bind:indeterminate={() => someChecked, () => {}}
-						disabled={!keys.length}
-						aria-label="Select all rows"
-						onclick={() => (selected = toggleAll(selected ?? [], keys))}
-					/>
-				</div>
+			{#snippet checkAll(className?: string)}
+				<Checkbox
+					class={className}
+					bind:checked={() => allChecked, () => {}}
+					bind:indeterminate={() => someChecked, () => {}}
+					disabled={!keys.length}
+					aria-label="Select all rows"
+					onclick={() => (selected = toggleAll(selected ?? [], keys))}
+				/>
+			{/snippet}
+			{#if selected && !swap}
+				<div class="flex items-center pl-3" role="columnheader">{@render checkAll()}</div>
 			{/if}
-			{#each shown as c (c.id)}
+			{#each shown as c, i (c.id)}
 				{@const on = sort?.id === c.id}
 				<div
-					class={['relative', cellClass(c)]}
+					class={['relative', cellClass(c), i === 0 && swap && 'gap-2']}
 					data-column={c.id}
 					role="columnheader"
 					aria-sort={on ? (sort?.desc ? 'descending' : 'ascending') : undefined}
 					{@attach hint(c.hint ?? null)}
 				>
+					{#if i === 0 && swap}
+						<span class="grid size-4 flex-none place-items-center">
+							{@render checkAll(selected?.length ? undefined : SHOW_ON_TABLE)}
+						</span>
+					{/if}
 					{#if c.head}
 						{@render c.head(c)}
 					{:else if head}
@@ -473,14 +495,16 @@
 					onmousedown={(e) => e.shiftKey && selected && e.preventDefault()}
 					onclickcapture={(e) => shiftClick(e, k)}
 				>
-					{#if selected}
-						<div class="flex items-center pl-3" role="cell">
-							<Checkbox
-								bind:checked={() => on, () => {}}
-								aria-label="Select {rowLabel(row)}"
-								onclick={(e) => check(k, e.shiftKey)}
-							/>
-						</div>
+					{#snippet checkRow(className?: string)}
+						<Checkbox
+							class={className}
+							bind:checked={() => on, () => {}}
+							aria-label="Select {rowLabel(row)}"
+							onclick={(e) => check(k, e.shiftKey)}
+						/>
+					{/snippet}
+					{#if selected && !swap}
+						<div class="flex items-center pl-3" role="cell">{@render checkRow()}</div>
 					{/if}
 					{#each shown as c, i (c.id)}
 						<div class={['overflow-hidden', cellClass(c), i === 0 && 'gap-2']} role="cell">
@@ -499,7 +523,22 @@
 									/>
 								</button>
 							{/if}
-							{#if i === 0 && lead}
+							{#if i === 0 && swap}
+								<!-- The icon gives way to the checkbox, which takes its place. -->
+								<span class="grid size-4 flex-none place-items-center">
+									<span
+										class={[
+											'col-start-1 row-start-1 flex items-center text-muted-foreground',
+											selected?.length ? 'invisible' : HIDE_ON_ROW
+										]}
+									>
+										{@render lead!(row)}
+									</span>
+									<span class="col-start-1 row-start-1 flex">
+										{@render checkRow(selected?.length ? undefined : SHOW_ON_ROW)}
+									</span>
+								</span>
+							{:else if i === 0 && lead}
 								<span class="flex flex-none items-center text-muted-foreground">
 									{@render lead(row)}
 								</span>

@@ -29,8 +29,8 @@ describe('canvas colours', () => {
 	});
 
 	it('fill heat from faint to strong, and nothing for an unranked cell', () => {
-		expect(heatFill(0)).toBe('color-mix(in oklab, var(--state-finished) 8%, transparent)');
-		expect(heatFill(1)).toBe('color-mix(in oklab, var(--state-finished) 50%, transparent)');
+		expect(heatFill(0)).toBe('color-mix(in srgb, var(--primary) 4%, transparent)');
+		expect(heatFill(1)).toBe('color-mix(in srgb, var(--primary) 36%, transparent)');
 		expect(heatFill(2)).toBe(heatFill(1));
 		expect(heatFill(null)).toBeUndefined();
 	});

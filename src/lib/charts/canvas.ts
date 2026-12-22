@@ -49,12 +49,12 @@ export function seriesHex(slot: number | null, dark: boolean): string {
 }
 
 /**
- * A heat cell's fill, from 0 (worst) to 1 (best): the finished state's green, faint to strong,
- * over the page. Null (unranked, or every value equal) is no fill. One formula for every heat
+ * A heat cell's fill, from 0 (worst) to 1 (best): the theme's blue, faint to strong, over the
+ * page. Null (unranked, or every value equal) is no fill. One formula for every heat
  * table, so a strong cell means the same everywhere.
  */
 export function heatFill(t: number | null): string | undefined {
 	if (t === null || !Number.isFinite(t)) return undefined;
-	const share = Math.round(8 + 42 * Math.min(1, Math.max(0, t)));
-	return `color-mix(in oklab, var(--state-finished) ${share}%, transparent)`;
+	const share = Math.round(4 + 32 * Math.min(1, Math.max(0, t)));
+	return `color-mix(in srgb, var(--primary) ${share}%, transparent)`;
 }
