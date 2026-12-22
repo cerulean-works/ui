@@ -124,19 +124,24 @@ function listen(
 		if (returning !== node && node.matches(':focus-visible')) show();
 	};
 	const blur = () => {
-		if (!shown.pinned) closeCard(node);
+		// After the update that blurred it (a row taken away): writing state inside it throws.
+		if (!shown.pinned) queueMicrotask(() => closeCard(node));
 	};
+	// The press's own kind: a click event in some browsers carries no pointerType.
+	let pressedWith = '';
 	const pin = () => show(true);
 	// A control's press does its own thing (a link goes): its card goes. A mark's card stays.
-	const tap = () => {
+	const tap = (e: PointerEvent) => {
+		pressedWith = e.pointerType;
 		if (node.matches(CONTROL)) closeCard(node);
 	};
 	const click = (e: MouseEvent) => {
 		if (node.matches(CONTROL)) return;
 		// A mouse click on a mark in an openable row opens the row, as it would without the card.
-		if ((e as PointerEvent).pointerType === 'mouse') {
+		if (((e as PointerEvent).pointerType || pressedWith) === 'mouse') {
 			const row = node.closest('[data-keyrow]')?.querySelector<HTMLElement>('[data-row-open]');
-			if (row && !row.contains(node)) row.click();
+			// The click as it came, ⌘ or ⇧ with it, so a new tab is still a new tab.
+			if (row && !row.contains(node)) row.dispatchEvent(new MouseEvent('click', e));
 			return;
 		}
 		// A tap on a plain mark: its card, as a popover (a click with a mouse already showed it).
@@ -283,7 +288,7 @@ export function cards(
 				if (on) handle(on, e);
 			};
 		};
-		const tap = forCell<PointerEvent>((h) => h.tap());
+		const tap = forCell<PointerEvent>((h, e) => h.tap(e));
 		const click = forCell<MouseEvent>((h, e) => h.click(e));
 		const key = forCell<KeyboardEvent>((h, e) => h.key(e));
 		node.addEventListener('pointerover', over);

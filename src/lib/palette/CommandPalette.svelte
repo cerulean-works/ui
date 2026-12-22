@@ -138,9 +138,11 @@
 		return () => {
 			document.removeEventListener('pointerdown', away, true);
 			// Back where it was; opened from its own field, focus stays there, never on the body.
-			if (document.activeElement !== input || !before?.isConnected) return;
+			// Opened from its own field, focus stays there.
+			if (document.activeElement !== input || !before) return;
+			// What it was opened from is gone (an action took it away): the field lets go anyway.
 			input?.blur();
-			before.focus();
+			if (before.isConnected) before.focus();
 		};
 	});
 

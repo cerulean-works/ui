@@ -80,7 +80,10 @@
 			if (!had || !bar) return;
 			const root = bar;
 			const settle = () => {
-				if (root.contains(document.activeElement)) return false;
+				const focus = document.activeElement;
+				// Focus in the bar, or moved on elsewhere (the palette it opened): nothing to do yet.
+				if (root.contains(focus)) return false;
+				if (focus && focus !== document.body) return false;
 				const removes = root.querySelectorAll<HTMLElement>('[data-filter-remove]');
 				const next = at < 0 ? null : removes[Math.min(at, removes.length - 1)];
 				(next ?? root.querySelector<HTMLElement>('[data-filter-button]'))?.focus();
@@ -88,7 +91,9 @@
 			};
 			const watch = new MutationObserver(() => settle() && watch.disconnect());
 			watch.observe(root, { childList: true, subtree: true });
-			setTimeout(() => watch.disconnect(), 1000);
+			// Long enough for a filter picked from a palette or menu to land; it stops with the
+			// first change that leaves focus in the bar.
+			setTimeout(() => watch.disconnect(), 60_000);
 		};
 	}
 </script>

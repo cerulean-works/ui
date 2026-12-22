@@ -67,7 +67,7 @@ export function num(n: number | null | undefined): string {
 /** Short for a tight place: as `num` under 1,000, then `12.9K`, `4.2M`, `1.3B`. */
 export function compact(n: number | null | undefined): string {
 	if (!there(n)) return MISSING;
-	return Math.abs(n) < 1000 ? formats.num.format(n) : formats.compact.format(n);
+	return Math.abs(n) < 1000 ? num(n) : formats.compact.format(n);
 }
 
 /** An amount as a meter writes it: four figures at most, compact from 10,000 (`12.3K`). */
@@ -76,7 +76,8 @@ export function amount(n: number): string {
 }
 
 /**
- * Money in a currency (an ISO 4217 code, default `USD`): cents under 100 (`$41.20`), whole
+ * Money in a currency (an ISO 4217 code, default `USD`): its minor unit under 100 (`$41.20`,
+ * `¥41`), whole
  * above (`$412`), compact from a million (`$1.2M`). `NTD` is read as `TWD`.
  */
 export function money(n: number | null | undefined, currency = 'USD'): string {
@@ -96,7 +97,7 @@ export function money(n: number | null | undefined, currency = 'USD'): string {
 			...(style === 'compact'
 				? { notation: 'compact', maximumSignificantDigits: 3 }
 				: style === 'cents'
-					? { minimumFractionDigits: 2, maximumFractionDigits: 2 }
+					? {}
 					: { minimumFractionDigits: 0, maximumFractionDigits: 0 })
 		});
 		moneyFormats.set(key, format);
@@ -132,7 +133,8 @@ export function duration(seconds: number | null | undefined): string {
 	if (s < 86_400) {
 		const h = Math.floor(s / 3600);
 		const m = Math.round((s % 3600) / 60);
-		return m === 60 ? `${h + 1}h` : m ? `${h}h ${m}m` : `${h}h`;
+		if (m === 60) return h === 23 ? '1d' : `${h + 1}h`;
+		return m ? `${h}h ${m}m` : `${h}h`;
 	}
 	const d = Math.floor(s / 86_400);
 	const h = Math.round((s % 86_400) / 3600);
@@ -150,8 +152,10 @@ export function percent(fraction: number | null | undefined): string {
 /** Milliseconds since the epoch of a time; NaN when it can't be read. */
 export function timeOf(value: TimeValue | null | undefined): number {
 	if (value == null) return NaN;
-	if (value instanceof Date) return value.getTime();
-	return typeof value === 'number' ? value : Date.parse(value);
+	const ms =
+		value instanceof Date ? value.getTime() : typeof value === 'number' ? value : Date.parse(value);
+	// Past ±8.64e15 ms no Date can hold it: unreadable, like any other.
+	return Math.abs(ms) <= 8.64e15 ? ms : NaN;
 }
 
 /** What `date` is told. */
@@ -175,7 +179,7 @@ const HOUR = 3600;
 const DAY = 86_400;
 
 /**
- * How long ago a time was, or how far ahead: `just now`, `42s ago`, `12m ago`, `3h ago`,
+ * How long ago a time was, or how far ahead: `just now` (under a minute), `12m ago`, `3h ago`,
  * `2d ago`, `3w ago`, `in 12m`. From 30 days it is the day (`Nov 2`, with the year when not
  * this one's). `now` in milliseconds, default the clock.
  */

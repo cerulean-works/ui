@@ -14,6 +14,15 @@ import {
 } from './format.js';
 
 describe('num', () => {
+	it('is what compact writes under 1,000', () => {
+		expect(compact(0.0042)).toBe('0.0042');
+	});
+
+	it('reads a time no Date can hold as missing', () => {
+		expect(ago(9e15)).toBe(MISSING);
+		expect(duration(86_399)).toBe('1d');
+	});
+
 	it('keeps three significant figures under 1, so a small value never reads as 0', () => {
 		expect(num(0.0042)).toBe('0.0042');
 		expect(num(0.012345)).toBe('0.0123');
@@ -56,6 +65,10 @@ describe('amount', () => {
 });
 
 describe('money', () => {
+	it('keeps a currency with no minor unit whole', () => {
+		expect(money(41, 'JPY')).toBe('¥41');
+	});
+
 	it('takes a blank currency as USD and writes a code that is no currency as given', () => {
 		expect(money(12, '')).toBe('$12.00');
 		expect(money(12, 'US$')).toBe('12 US$');
@@ -107,7 +120,7 @@ describe('duration', () => {
 	it('rounds up into the next unit, never 60m or 24h', () => {
 		expect(duration(3590)).toBe('1h');
 		expect(duration(7199)).toBe('2h');
-		expect(duration(86_399)).toBe('24h');
+		expect(duration(86_399)).toBe('1d');
 		expect(duration(2 * 86_400 - 60)).toBe('2d');
 	});
 
