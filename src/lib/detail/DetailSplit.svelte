@@ -21,6 +21,7 @@
 	import Icon from '../icon/Icon.svelte';
 	import { layerOpen, typing } from '../keys/dom.js';
 	import { MediaQuery } from 'svelte/reactivity';
+	import { findKeymap } from '../keys/keymap.svelte.js';
 	import { cn } from '../utils/index.js';
 	import { detailPane } from './pane.svelte.js';
 
@@ -52,6 +53,15 @@
 	const id = $props.id();
 	/** The phone's Details row, open: for this page only. */
 	let details = $state(false);
+
+	// Listed in the `?` sheet while a page has a pane; its keys are answered below.
+	const keymap = findKeymap();
+	$effect(() => {
+		if (!pane || !keymap) return;
+		return keymap.register({
+			shortcuts: [{ id: 'toggle-details', label: `Hide or show ${label.toLowerCase()}`, keys: ']' }]
+		});
+	});
 
 	let paneBody = $state<HTMLElement | null>(null);
 	let content = $state<HTMLElement | null>(null);

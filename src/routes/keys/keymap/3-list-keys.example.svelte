@@ -23,5 +23,7 @@
 			</li>
 		{/each}
 	</ul>
-	<p class="text-small text-muted-foreground">J and K move the cursor, Enter opens, Esc lets go.</p>
+	<p class="text-small text-muted-foreground">
+		↑ and ↓ move the cursor (J and K too), → or Enter opens, Esc lets go.
+	</p>
 </div>

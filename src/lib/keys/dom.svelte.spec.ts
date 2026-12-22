@@ -212,6 +212,19 @@ describe('listKeys', () => {
 		if (typeof stop === 'function') stop();
 	});
 
+	it('moves only one of two lists: the first, or the one holding the cursor or focus', () => {
+		const first = list(2);
+		const second = list(2);
+		const stops = [listKeys()(first), listKeys()(second)];
+		press('ArrowDown');
+		expect([cursor(first), cursor(second)]).toEqual([0, -1]);
+		press('Escape');
+		second.querySelector('a')!.focus();
+		press('ArrowDown', document.activeElement!);
+		expect([cursor(first), cursor(second)]).toEqual([-1, 0]);
+		for (const stop of stops) if (typeof stop === 'function') stop();
+	});
+
 	it('opens the row in the cursor with Enter', () => {
 		const ul = list(2);
 		const stop = listKeys()(ul);

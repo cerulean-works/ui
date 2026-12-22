@@ -93,6 +93,25 @@ function announce(row: HTMLElement) {
 	region.textContent = name.replace(/\s+/g, ' ').trim().slice(0, 120);
 }
 
+/** Every list with keys on the page: one answers a key at a time. */
+const lists = new Set<HTMLElement>();
+
+/**
+ * Whether `node` is the list a key goes to: the one focus is in, else the one with a cursor,
+ * else the first on the page that shows (two lists never move together).
+ */
+function owner(node: HTMLElement): boolean {
+	const shown = [...lists].filter((l) => l.getClientRects().length > 0);
+	const focus = document.activeElement;
+	const chosen =
+		shown.find((l) => focus && l.contains(focus)) ??
+		shown.find((l) => l.querySelector('[data-cursor]')) ??
+		shown.sort((a, b) =>
+			a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
+		)[0];
+	return chosen === node || !shown.length;
+}
+
 /** A row's nesting depth, from its `aria-level` (a tree's rows); 1 when it has none. */
 const depth = (row: HTMLElement) => Number(row.getAttribute('aria-level') ?? 1);
 
@@ -126,7 +145,11 @@ export function listKeys(options: ListKeysOptions = {}): Attachment<HTMLElement>
 		const unlist = options.keymap?.register({
 			shortcuts: LIST_SHORTCUTS.filter((s) => search || s.id !== 'list-search').map((s) =>
 				s.id === 'list-actions'
-					? { ...s, when: () => hasActions(live()) && !layerOpen(), run: () => actions(live()!) }
+					? {
+							...s,
+							when: () => hasActions(live()) && !layerOpen() && owner(node),
+							run: () => actions(live()!)
+						}
 					: s
 			)
 		});
@@ -146,7 +169,7 @@ export function listKeys(options: ListKeysOptions = {}): Attachment<HTMLElement>
 			else row.querySelector<HTMLElement>('[data-row-open], a[href]')?.click();
 		};
 		const onkeydown = (e: KeyboardEvent) => {
-			if (e.defaultPrevented || e.isComposing || typing(e) || layerOpen()) return;
+			if (e.defaultPrevented || e.isComposing || typing(e) || layerOpen() || !owner(node)) return;
 			if (e.key === '/' && search) {
 				e.preventDefault();
 				search();
@@ -203,9 +226,11 @@ export function listKeys(options: ListKeysOptions = {}): Attachment<HTMLElement>
 			cursor = null;
 			mark(rows());
 		};
+		lists.add(node);
 		window.addEventListener('keydown', onkeydown);
 		node.addEventListener('pointermove', onpointermove);
 		return () => {
+			lists.delete(node);
 			window.removeEventListener('keydown', onkeydown);
 			node.removeEventListener('pointermove', onpointermove);
 			unlist?.();
