@@ -1,3 +1,8 @@
+import { untrack } from 'svelte';
+
+/** Made once: an axis asks for its days each time it draws. */
+const DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: '2-digit' });
+
 /** Every word the library says itself, in English. What a caller passes (labels) isn't here. */
 export const WORDS = {
 	actions: 'Actions',
@@ -73,7 +78,10 @@ export const WORDS = {
 	note: 'Note',
 	nothingHere: 'Nothing here matches',
 	nothingMatches: 'Nothing matches',
+	/** After a figure, its unit following: `213` `of 256` `GPUs`. */
 	of: (total: string) => `of ${total}`,
+	/** After a pager's rows: `1–50` `of 1,200`. */
+	ofRows: (total: string) => `of ${total}`,
 	open: 'Open',
 	openNewTab: 'Open in a new tab',
 	openRow: (row: string) => `Open ${row}`,
@@ -127,8 +135,7 @@ export const WORDS = {
 	views: 'Views',
 	warning: 'Warning',
 	/** A day on a time axis: `Dec 07`. */
-	day: (date: Date) =>
-		new Intl.DateTimeFormat('en-US', { month: 'short', day: '2-digit' }).format(date)
+	day: (date: Date) => DAY.format(date)
 };
 
 /** The library's words in one language. */
@@ -137,8 +144,9 @@ export type Words = typeof WORDS;
 let source = () => WORDS;
 
 /**
- * Says the library's words in the app's language: English until this is called. The source is
- * asked each time a word is drawn, so a server can answer each request in its reader's.
+ * Says the library's words in the app's language: English until this is called. Call it before the
+ * first draw; a page keeps its language, so changing it reloads the page. The source is asked for
+ * each word, so a server can answer each request in its reader's language.
  *
  *   setWords(() => (locale() === 'zh-TW' ? zhTW : WORDS));
  */
@@ -147,4 +155,4 @@ export function setWords(from: () => Words) {
 }
 
 /** The words in use. Read them where they are drawn, never as a module loads. */
-export const words = () => source();
+export const words = () => untrack(source);

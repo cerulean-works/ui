@@ -84,7 +84,7 @@
 			aria-hidden="true"
 		></span>
 	</span>
-	<span class="mr-1 text-muted-foreground">{words().of(fmt(total))}</span>
+	<span class="mr-1 text-muted-foreground">{words().ofRows(fmt(total))}</span>
 	{#if pages > 1}
 		{#each arrows as arrow (arrow.name)}
 			<Button

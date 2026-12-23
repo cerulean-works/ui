@@ -96,7 +96,7 @@ export class Appearance {
 			label: { system: words().useSystem, light: words().useLight, dark: words().useDark }[theme],
 			group: words().appearance,
 			icon: ICON[theme],
-			keywords: ['theme', 'appearance', theme],
+			keywords: ['theme', 'appearance', theme, words().appearance, words()[theme]],
 			checked: this.theme === theme,
 			run: () => this.set(theme)
 		});

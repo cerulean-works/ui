@@ -15,7 +15,12 @@ describe('words', () => {
 	});
 
 	it('says an app’s words where they are drawn, in the order of its language', async () => {
-		const zh = { ...WORDS, copy: '複製', listSearch: '搜尋清單', of: (n: string) => `共 ${n} 筆` };
+		const zh = {
+			...WORDS,
+			copy: '複製',
+			listSearch: '搜尋清單',
+			ofRows: (n: string) => `共 ${n} 筆`
+		};
 		setWords(() => zh);
 		const copy = render(CopyButton, { text: 'x' });
 		await expect.element(copy.getByRole('button', { name: '複製' })).toBeVisible();

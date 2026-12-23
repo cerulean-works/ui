@@ -131,7 +131,8 @@ const pad = (n: number, width = 2) => String(n).padStart(width, '0');
 function local(t: number) {
 	const d = new Date(t);
 	return {
-		day: words().day(d),
+		// `Intl` throws on a time past what a date holds.
+		day: Number.isNaN(t) || Number.isNaN(+d) ? '–' : words().day(d),
 		time: `${pad(d.getHours())}:${pad(d.getMinutes())}`,
 		seconds: pad(d.getSeconds()),
 		ms: pad(d.getMilliseconds(), 3),
