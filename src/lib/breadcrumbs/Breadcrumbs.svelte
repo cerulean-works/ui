@@ -20,6 +20,7 @@
 <script lang="ts">
 	import Icon from '../icon/Icon.svelte';
 	import { cn } from '../utils/index.js';
+	import { words } from '../words/index.js';
 
 	let { items, children, class: className }: BreadcrumbsProps = $props();
 
@@ -47,7 +48,7 @@
 	</li>
 {/snippet}
 
-<nav aria-label="Breadcrumbs" data-slot="breadcrumbs" class={cn('min-w-0', className)}>
+<nav aria-label={words().breadcrumbs} data-slot="breadcrumbs" class={cn('min-w-0', className)}>
 	<ol class="flex min-w-0 items-center gap-1.5 text-body">
 		{#each items as item, i (i)}
 			{@const current = !children && i === items.length - 1}

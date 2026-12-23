@@ -120,6 +120,7 @@
 	import { scrollFade } from './scroll-fade.js';
 	import { clickSelect, toggleAll } from './selection.js';
 	import { nextSort, sortRows } from './sort.js';
+	import { words } from '../words/index.js';
 
 	let {
 		rows,
@@ -178,9 +179,9 @@
 	const dropped = (c: DataTableColumn<Row>): string | null =>
 		c.from &&
 		(tableWidth || BREAKPOINTS.xl) < (typeof c.from === 'number' ? c.from : BREAKPOINTS[c.from])
-			? 'Too narrow'
+			? words().tooNarrow
 			: c.hideSame && same(c)
-				? 'All the same'
+				? words().allSame
 				: null;
 	const shown = $derived(columns.filter((c) => !hidden?.includes(c.id) && !dropped(c)));
 	/** The column naming the row: the first that fills (no width, not right-aligned). */
@@ -352,7 +353,7 @@
 						bind:checked={() => allChecked, () => {}}
 						bind:indeterminate={() => someChecked, () => {}}
 						disabled={!keys.length}
-						aria-label="Select all rows"
+						aria-label={words().selectAllRows}
 						onclick={() => (selected = toggleAll(selected ?? [], keys))}
 					/>
 				</div>
@@ -404,7 +405,7 @@
 			{/each}
 			{#if !fills}<div aria-hidden="true"></div>{/if}
 			{#if menu && !hidden}
-				<div role="columnheader"><span class="sr-only">Actions</span></div>
+				<div role="columnheader"><span class="sr-only">{words().actions}</span></div>
 			{/if}
 			{#if hidden}
 				<div class="flex items-center justify-center" role="columnheader">
@@ -413,12 +414,12 @@
 							variant="quiet"
 							size="icon-xs"
 							icon="columns-3"
-							aria-label="Columns"
-							{@attach hint('Columns')}
+							aria-label={words().columns}
+							{@attach hint(words().columns)}
 						/>
 						<DropdownMenu.Content align="end">
 							<DropdownMenu.Group>
-								<DropdownMenu.GroupHeading>Columns</DropdownMenu.GroupHeading>
+								<DropdownMenu.GroupHeading>{words().columns}</DropdownMenu.GroupHeading>
 								{#each columns.filter((c) => c.hideable ?? true) as c (c.id)}
 									{@const on = !hidden.includes(c.id)}
 									{@const why = dropped(c)}
@@ -436,7 +437,7 @@
 							{#if widths && Object.keys(widths).length}
 								<DropdownMenu.Separator />
 								<DropdownMenu.Item icon="rotate-ccw" onSelect={() => (widths = {})}>
-									Reset widths
+									{words().resetWidths}
 								</DropdownMenu.Item>
 							{/if}
 						</DropdownMenu.Content>
@@ -477,7 +478,7 @@
 						<div class="flex items-center pl-3" role="cell">
 							<Checkbox
 								bind:checked={() => on, () => {}}
-								aria-label="Select {rowLabel(row)}"
+								aria-label={words().selectRow(rowLabel(row))}
 								onclick={(e) => check(k, e.shiftKey)}
 							/>
 						</div>
@@ -489,7 +490,9 @@
 									type="button"
 									class="-ml-1 grid size-5 flex-none place-items-center rounded-xs text-muted-foreground hover:bg-muted hover:text-foreground"
 									aria-expanded={open.has(k)}
-									aria-label="{open.has(k) ? 'Close' : 'Open'} {rowLabel(row)}"
+									aria-label={open.has(k)
+										? words().closeRow(rowLabel(row))
+										: words().openRow(rowLabel(row))}
 									onclick={() => toggleOpen(k)}
 								>
 									<Icon
@@ -541,7 +544,7 @@
 										size="icon-xs"
 										icon="ellipsis"
 										class="opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100"
-										aria-label="Actions for {rowLabel(row)}"
+										aria-label={words().actionsFor(rowLabel(row))}
 									/>
 									<DropdownMenu.Content align="end">{@render menu(row)}</DropdownMenu.Content>
 								</DropdownMenu.Root>
@@ -558,9 +561,11 @@
 				{#if onclear}
 					<div class={ROW} role="row">
 						<div class="col-span-full" role="cell">
-							<EmptyState compact title="No rows match these filters">
+							<EmptyState compact title={words().noRows}>
 								{#snippet actions()}
-									<Button variant="outline" size="sm" onclick={onclear}>Clear filters</Button>
+									<Button variant="outline" size="sm" onclick={onclear}>
+										{words().clearFilters}
+									</Button>
 								{/snippet}
 							</EmptyState>
 						</div>

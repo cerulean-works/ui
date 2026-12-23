@@ -17,12 +17,13 @@
 <script lang="ts">
 	import { cn } from '../utils/index.js';
 	import { seriesColors } from './series.js';
+	import { words } from '../words/index.js';
 
 	let {
 		keys,
 		colors = seriesColors(),
 		top,
-		label = 'Legend',
+		label = words().legend,
 		class: className
 	}: LegendProps = $props();
 </script>

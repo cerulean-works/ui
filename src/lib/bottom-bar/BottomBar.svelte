@@ -27,6 +27,7 @@
 	import { goOnPress } from '../keys/press.js';
 	import CommandPalette from '../palette/CommandPalette.svelte';
 	import { getPalette } from '../palette/controller.svelte.js';
+	import { words } from '../words/index.js';
 
 	/**
 	 * The chrome of a dashboard-style app (Granary, Breadcrumbs): a bar floating at the foot of the
@@ -39,7 +40,7 @@
 	 *   <KeyboardLayer onpalette={() => palette.toggle()} />
 	 *   <BottomBar path={page.url.pathname}>{#snippet status()}...{/snippet}</BottomBar>
 	 */
-	let { path, controller, status, actions, label = 'Main' }: BottomBarProps = $props();
+	let { path, controller, status, actions, label = words().main }: BottomBarProps = $props();
 
 	const keymap = getKeymap();
 	// Read once: the bar draws one palette for its life.
@@ -51,7 +52,7 @@
 			shortcuts: [
 				{
 					id: 'bar-search',
-					label: 'Search',
+					label: words().search,
 					keys: '/',
 					run: () => palette.show(),
 					// A list that searches (`listKeys`, with a field or its own search) takes `/`.

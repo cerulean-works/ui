@@ -91,12 +91,13 @@
 	import * as Popover from '../popover/index.js';
 	import { cn } from '../utils/index.js';
 	import { filterItems, offersCreate, pinnedFirst } from './order.js';
+	import { words } from '../words/index.js';
 
 	let {
 		value = $bindable(),
 		items,
 		label,
-		placeholder = 'Filter…',
+		placeholder = words().filterItems,
 		inline = false,
 		open = $bindable(false),
 		filter = scoreLabel,
@@ -107,7 +108,7 @@
 		variant = 'outline',
 		size = 'md',
 		trigger,
-		empty = 'No matches',
+		empty = words().noMatches,
 		class: className
 	}: PickerProps<V> = $props();
 
@@ -186,7 +187,8 @@
 					seen = { ...seen, ...Object.fromEntries(found.map((i) => [i.value, i])) };
 				} catch (failure) {
 					if (abort.signal.aborted) return;
-					failed = failure instanceof Error && failure.message ? failure.message : 'Search failed';
+					failed =
+						failure instanceof Error && failure.message ? failure.message : words().searchFailed;
 				}
 				loading = false;
 			},
@@ -411,14 +413,14 @@
 					class="flex h-8 cursor-pointer items-center gap-2 rounded-md px-2 outline-none select-none aria-selected:bg-muted"
 				>
 					<Icon name="plus" size="sm" class="text-muted-foreground" />
-					<span class="min-w-0 truncate">Create “{query.trim()}”</span>
+					<span class="min-w-0 truncate">{words().createNamed(query.trim())}</span>
 				</Command.Item>
 			{:else if failed}
 				<p class="px-2 py-1.5 text-destructive" role="alert">{failed}</p>
 			{:else if !shown.length}
 				<!-- A first answer on its way says so in words, not a spinner: rows replace it. -->
 				{#if searching}
-					<p class="px-2 py-1.5 text-muted-foreground" role="status">Searching…</p>
+					<p class="px-2 py-1.5 text-muted-foreground" role="status">{words().searching}</p>
 				{:else if typeof empty === 'string'}
 					<p class="px-2 py-1.5 text-muted-foreground" role="status">{empty}</p>
 				{/if}

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { hint } from '../hint/hint.svelte.js';
+	import { words } from '../words/index.js';
 
 	interface Props {
 		/** The column's name, for the handle's label. */
@@ -63,11 +64,11 @@
 <div
 	role="separator"
 	aria-orientation="vertical"
-	aria-label="Resize {label}"
+	aria-label={words().resize(label)}
 	aria-valuenow={width === undefined ? drawn : clamp(width)}
 	aria-valuemin={min}
 	tabindex="0"
-	{@attach hint('Drag to resize, double-click to reset')}
+	{@attach hint(words().resizeHint)}
 	class="group/resize absolute inset-y-0 -right-1 z-2 w-[7px] cursor-col-resize touch-none outline-none"
 	{onpointerdown}
 	{onkeydown}

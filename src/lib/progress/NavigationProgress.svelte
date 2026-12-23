@@ -12,6 +12,7 @@
 
 <script lang="ts">
 	import { MOTION } from '../motion/motion.js';
+	import { words } from '../words/index.js';
 
 	/**
 	 * A thin bar across the top of the window while a page loads, shown only once the load has
@@ -59,7 +60,7 @@
 		visible ? 'opacity-100' : 'opacity-0'
 	]}
 	role={visible ? 'progressbar' : undefined}
-	aria-label={visible ? 'Loading the page' : undefined}
+	aria-label={visible ? words().loadingPage : undefined}
 	aria-valuemin={visible ? 0 : undefined}
 	aria-valuemax={visible ? 100 : undefined}
 	aria-valuenow={visible ? Math.round(progress * 100) : undefined}

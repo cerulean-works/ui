@@ -22,6 +22,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { onMac } from './chords.js';
+	import { words } from '../words/index.js';
 	let { keys, size = 'sm', class: className }: KeysProps = $props();
 
 	// ⌘ and ⌃ are Ctrl off a Mac, as the keys themselves are (`matchesChord`). Read after
@@ -45,7 +46,7 @@
 <span class={['inline-flex flex-none items-center gap-1', className]}>
 	{#each steps as k, i (i)}
 		{#if k === 'then'}
-			<span class="text-micro text-muted-foreground">then</span>
+			<span class="text-micro text-muted-foreground">{words().then}</span>
 		{:else}
 			<kbd
 				class={[

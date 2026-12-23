@@ -23,6 +23,7 @@
 	import { MediaQuery } from 'svelte/reactivity';
 	import { cn } from '../utils/index.js';
 	import { detailPane } from './pane.svelte.js';
+	import { words } from '../words/index.js';
 
 	// md and up the pane is beside the content and `]` hides it; below, its Details row folds it.
 	const wide = new MediaQuery('min-width: 768px');
@@ -45,7 +46,7 @@
 	let {
 		children,
 		pane,
-		label = 'Properties',
+		label = words().properties,
 		summary,
 		class: className
 	}: DetailSplitProps = $props();
@@ -73,7 +74,7 @@
 			tabindex="-1"
 			aria-hidden="true"
 			class="group/edge absolute inset-y-0 right-0 z-10 hidden w-[5px] cursor-w-resize md:block"
-			{@attach hint(`Show ${label.toLowerCase()}  ]`)}
+			{@attach hint(`${words().showPane(label)}  ]`)}
 			onclick={() => (detailPane.open = true)}
 		>
 			<span
@@ -98,7 +99,7 @@
 				tabindex="-1"
 				aria-hidden="true"
 				class="group/edge absolute inset-y-0 -left-[4px] z-10 hidden w-[7px] cursor-e-resize md:block"
-				{@attach hint(`Hide ${label.toLowerCase()}  ]`)}
+				{@attach hint(`${words().hidePane(label)}  ]`)}
 				onclick={() => (detailPane.open = false)}
 			>
 				<span
@@ -112,7 +113,7 @@
 				aria-controls="{id}-pane"
 				onclick={() => (details = !details)}
 			>
-				<span class="flex-none font-medium">Details</span>
+				<span class="flex-none font-medium">{words().details}</span>
 				{#if summary}
 					<span class="flex min-w-0 items-center gap-2 truncate font-normal text-muted-foreground">
 						{@render summary()}

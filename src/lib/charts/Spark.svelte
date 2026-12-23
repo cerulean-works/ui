@@ -36,6 +36,7 @@
 	import { drawIn } from '../motion/motion.js';
 	import { cn } from '../utils/index.js';
 	import { sparkGeometry } from './spark.js';
+	import { words } from '../words/index.js';
 
 	let {
 		values,
@@ -48,7 +49,7 @@
 		draw,
 		live = false,
 		end,
-		empty = 'No data in this range',
+		empty = words().noData,
 		class: className
 	}: SparkProps = $props();
 

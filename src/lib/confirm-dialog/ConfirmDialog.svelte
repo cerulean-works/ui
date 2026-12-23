@@ -51,7 +51,7 @@
 	function failureMessage(failure: unknown): string {
 		if (failure instanceof Error && failure.message) return failure.message;
 		if (typeof failure === 'string' && failure) return failure;
-		return 'Something went wrong. Try again.';
+		return words().somethingWrong;
 	}
 </script>
 
@@ -63,13 +63,14 @@
 	import FormError from '../form-error/FormError.svelte';
 	import Input from '../input/Input.svelte';
 	import CopyButton from '../copy/CopyButton.svelte';
+	import { words } from '../words/index.js';
 
 	let {
 		open = $bindable(false),
 		title,
 		description,
-		confirmLabel = 'Confirm',
-		cancelLabel = 'Cancel',
+		confirmLabel = words().confirm,
+		cancelLabel = words().cancel,
 		danger = false,
 		confirmText,
 		consequences,
@@ -77,7 +78,7 @@
 		size = 'sm',
 		ready = true,
 		reason,
-		reasonHint = 'Recorded in the audit log',
+		reasonHint = words().auditLog,
 		onconfirm,
 		ondone
 	}: ConfirmDialogProps<T> = $props();
@@ -128,7 +129,7 @@
 		e.preventDefault();
 		if (pending || !typedRight || !ready) return;
 		if (reason !== undefined && !why.trim()) {
-			error = 'Say why: the reason is recorded.';
+			error = words().reasonMissing;
 			return;
 		}
 		pending = true;
@@ -194,7 +195,7 @@
 			{#if children}<div bind:this={own} class="contents">{@render children()}</div>{/if}
 			{#if reason !== undefined}
 				<div class="grid gap-1.5">
-					<Label for="{uid}-reason"><span {@attach hint(reasonHint)}>Reason</span></Label>
+					<Label for="{uid}-reason"><span {@attach hint(reasonHint)}>{words().reason}</span></Label>
 					<Input
 						id="{uid}-reason"
 						bind:value={why}
@@ -210,11 +211,13 @@
 					<!-- Not a Label: its select-none would keep the name from being selected. -->
 					<div class="flex min-w-0 items-center gap-1">
 						<p id="{uid}-prompt" class="min-w-0 text-small text-muted-foreground">
-							Type <span class="font-mono break-all text-foreground">{confirmText}</span> to confirm
+							{words().typeToConfirm[0]}
+							<span class="font-mono break-all text-foreground">{confirmText}</span>
+							{words().typeToConfirm[1]}
 						</p>
 						<CopyButton
 							text={confirmText}
-							label="Copy name"
+							label={words().copyName}
 							size="icon-xs"
 							oncopied={() => field?.focus()}
 						/>

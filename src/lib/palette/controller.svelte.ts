@@ -10,6 +10,7 @@ import type {
 	PaletteSection,
 	PaletteSource
 } from './types.js';
+import { words } from '../words/index.js';
 
 /**
  * The command palette's behaviour, with nothing drawn: what is open, what's typed, the rows
@@ -74,6 +75,7 @@ export const REST_MS = 80;
 /** The bar's fold (its `--bar-motion`), and a frame: its rows are kept until it has folded. */
 const BAR_FOLD_MS = 160;
 
+/** The section holding the best match; drawn as `words().topHit`. */
 export const TOP_HIT = 'Top hit';
 
 /** The keys that run a write row (`CommandItem.write`). */
@@ -279,35 +281,35 @@ export class PaletteController {
 	get placeholder(): string {
 		const level = this.level;
 		if (level?.input) return level.input.placeholder;
-		if (level) return level.placeholder ?? `Search ${level.label}…`;
-		return this.#options.placeholder ?? 'Search or jump to…';
+		if (level) return level.placeholder ?? `${words().searchIn(level.label)}…`;
+		return this.#options.placeholder ?? `${words().searchOrJump}…`;
 	}
 	/** The field's accessible name. */
-	readonly label = $derived(this.level ? `Search ${this.level.label}` : 'Search or jump to');
+	readonly label = $derived(this.level ? words().searchIn(this.level.label) : words().searchOrJump);
 	/** Said in place of the rows when there are none (and nothing is loading). An input level
 	 * takes a value, not a search: it has nothing to say. */
 	readonly empty = $derived(
 		this.loading || this.rows.length || this.level?.input
 			? null
 			: this.#failed
-				? 'Couldn’t load this'
+				? words().loadFailed
 				: this.level
-					? 'Nothing here matches'
-					: 'Nothing matches'
+					? words().nothingHere
+					: words().nothingMatches
 	);
 
 	/** What Enter does to the row in the cursor. */
 	readonly primary: PaletteAction = $derived.by(() => {
 		const enter = (label: string) => ({ label, keys: '↵' });
-		if (this.level?.input) return enter('Apply');
+		if (this.level?.input) return enter(words().apply);
 		const item = this.activeRow?.item;
 		// A write in the cursor, or the only way on (Enter takes no write): ⌘ ↵ runs it.
 		if (item?.write || (!item && this.rows.some((r) => r.item.write && !r.item.disabled)))
-			return { label: 'Run', keys: WRITE_KEYS };
-		if (item?.create) return enter('Create');
-		if (this.level?.checklist) return enter(item?.checked ? 'Untick' : 'Tick');
-		if (item?.run) return enter(item.checked === undefined ? 'Run' : 'Choose');
-		return enter('Open');
+			return { label: words().run, keys: WRITE_KEYS };
+		if (item?.create) return enter(words().create);
+		if (this.level?.checklist) return enter(item?.checked ? words().untick : words().tick);
+		if (item?.run) return enter(item.checked === undefined ? words().run : words().choose);
+		return enter(words().open);
 	});
 
 	/** The one other key the row in the cursor answers to, if any. */
@@ -315,19 +317,20 @@ export class PaletteController {
 		const input = this.level?.input;
 		if (input)
 			return input.ops.length > 1
-				? { label: `Use ${input.ops[(this.#op + 1) % input.ops.length]}`, keys: 'Tab' }
+				? { label: words().use(input.ops[(this.#op + 1) % input.ops.length]), keys: 'Tab' }
 				: null;
 		const item = this.activeRow?.item;
-		if (item?.remove) return { label: item.removeLabel ?? 'Remove', keys: '⌃ X' };
-		if (this.level?.checklist) return { label: 'Done', keys: 'Esc' };
-		if (item?.level && (item.href || item.run)) return { label: 'Look inside', keys: 'Tab' };
-		if (item && !this.level && this.#hasActions(item)) return { label: 'Actions', keys: '⌘ K' };
+		if (item?.remove) return { label: item.removeLabel ?? words().remove, keys: '⌃ X' };
+		if (this.level?.checklist) return { label: words().done, keys: 'Esc' };
+		if (item?.level && (item.href || item.run)) return { label: words().lookInside, keys: 'Tab' };
+		if (item && !this.level && this.#hasActions(item))
+			return { label: words().actions, keys: '⌘ K' };
 		return null;
 	});
 
 	/** Backspace goes up, inside a level. */
 	readonly back: PaletteAction | null = $derived(
-		this.#stack.length ? { label: 'Back', keys: '⌫' } : null
+		this.#stack.length ? { label: words().back, keys: '⌫' } : null
 	);
 
 	// ---- Opening and closing -------------------------------------------------------------
@@ -647,22 +650,29 @@ export class PaletteController {
 
 	/** ⌘ K's level for a row: Open (or Run), Open in a new tab, then the row's and the app's. */
 	#actionsOf(item: CommandItem): Level {
-		const group = 'Actions';
+		const group = words().actions;
 		const own: CommandItem[] = [];
 		if (item.href) {
 			const href = item.href;
 			own.push(
-				{ id: 'open', label: 'Open', group, icon: 'arrow-right', run: () => this.#navigate(href) },
+				{
+					id: 'open',
+					label: words().open,
+					group,
+					icon: 'arrow-right',
+					run: () => this.#navigate(href)
+				},
 				{
 					id: 'new-tab',
-					label: 'Open in a new tab',
+					label: words().openNewTab,
 					group,
 					icon: 'arrow-up-right',
 					keys: '⇧ ↵',
 					run: () => this.#openNew(href)
 				}
 			);
-		} else if (item.run) own.push({ ...item, id: 'run', label: 'Run', group, level: undefined });
+		} else if (item.run)
+			own.push({ ...item, id: 'run', label: words().run, group, level: undefined });
 		const more = [...(item.actions?.() ?? []), ...(this.#options.rowActions?.(item) ?? [])];
 		return {
 			id: `actions:${item.group}/${item.id}`,
@@ -743,7 +753,7 @@ export class PaletteController {
 				keymap.places.map((p) => ({
 					id: p.id,
 					label: p.label,
-					group: p.group ?? 'Go to',
+					group: p.group ?? words().goTo,
 					href: p.href,
 					icon: p.icon,
 					keywords: p.keywords,

@@ -12,6 +12,7 @@
 
 <script lang="ts">
 	import Icon from '../icon/Icon.svelte';
+	import { words } from '../words/index.js';
 
 	let { saving, pending = false, overlay = false }: SavedTickProps = $props();
 </script>
@@ -38,8 +39,8 @@
 	aria-live="polite"
 >
 	{#if pending}
-		<Icon name="loader-circle" size="sm" class="animate-spin" aria-label="Saving" />
+		<Icon name="loader-circle" size="sm" class="animate-spin" aria-label={words().saving} />
 	{:else if saving.shown}
-		<Icon name="check" size="sm" /> Saved
+		<Icon name="check" size="sm" /> {words().saved}
 	{/if}
 </span>

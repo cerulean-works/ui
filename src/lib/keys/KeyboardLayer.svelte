@@ -14,6 +14,7 @@
 <script lang="ts">
 	import { inField, layerOpen } from './dom.js';
 	import { getKeymap, type Shortcut } from './keymap.svelte.js';
+	import { words } from '../words/index.js';
 
 	let { onpalette, onsheet, keymap: given }: KeyboardLayerProps = $props();
 	// Read once: the layer answers one keymap for its life.
@@ -26,13 +27,18 @@
 		if (onpalette)
 			shortcuts.push({
 				id: 'palette',
-				label: 'Search and run commands',
+				label: words().searchAndRun,
 				keys: '⌘ K',
 				anywhere: true,
 				run: onpalette
 			});
 		if (onsheet)
-			shortcuts.push({ id: 'shortcuts', label: 'Keyboard shortcuts', keys: '?', run: onsheet });
+			shortcuts.push({
+				id: 'shortcuts',
+				label: words().keyboardShortcuts,
+				keys: '?',
+				run: onsheet
+			});
 		return keymap.register({ shortcuts });
 	});
 

@@ -51,6 +51,7 @@
 	import { hint } from '../hint/index.js';
 	import Icon from '../icon/Icon.svelte';
 	import { cn } from '../utils/index.js';
+	import { words } from '../words/index.js';
 
 	let {
 		title,
@@ -73,7 +74,8 @@
 	/** What follows the figure, muted: `of 256 GPUs`. */
 	const after = $derived(
 		[
-			total != null && `of ${typeof total === 'number' ? total.toLocaleString('en-US') : total}`,
+			total != null &&
+				words().of(typeof total === 'number' ? total.toLocaleString('en-US') : total),
 			unit
 		]
 			.filter(Boolean)
@@ -117,7 +119,7 @@
 	{#if failed}
 		<p class="flex h-8.5 items-center gap-2 text-body text-muted-foreground">
 			<span class="size-1.5 flex-none rounded-full bg-state-failed" aria-hidden="true"></span>
-			{typeof failed === 'string' ? failed : 'Didn’t answer'}
+			{typeof failed === 'string' ? failed : words().didNotAnswer}
 		</p>
 	{:else}
 		<p class="flex min-w-0 items-baseline gap-1.5 whitespace-nowrap">
