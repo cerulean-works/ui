@@ -15,4 +15,8 @@
 		<Chip label="8 × H100" />
 		<Chip label="queued" dot="var(--state-preempting)" />
 	</div>
+	<div class="flex flex-wrap gap-1.5">
+		<Chip label="Account ACD115198" detail="Foundation models" onremove={() => {}} />
+		<Chip label="Account ACD121405" detail="特殊架構模型預訓練與後訓練評估計畫" class="max-w-64" />
+	</div>
 </div>
