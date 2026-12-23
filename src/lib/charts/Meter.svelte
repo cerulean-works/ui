@@ -23,6 +23,7 @@
 	import Bar from './Bar.svelte';
 	import Spark from './Spark.svelte';
 	import { amount, percent, share } from './meter.js';
+	import { words } from '../words/index.js';
 
 	let {
 		label,
@@ -41,7 +42,7 @@
 	};
 	const headline = $derived(max == null ? amount(value) : percent(share(value, max)));
 	const detail = $derived(
-		[max == null ? '' : `${amount(value)} of ${amount(max)}`, unit].filter(Boolean).join(' ')
+		[max == null ? '' : words().outOf(amount(value), amount(max)), unit].filter(Boolean).join(' ')
 	);
 </script>
 

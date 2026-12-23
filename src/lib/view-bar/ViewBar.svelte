@@ -52,6 +52,7 @@
 	import { hint } from '../hint/hint.svelte.js';
 	import Icon from '../icon/Icon.svelte';
 	import * as Popover from '../popover/index.js';
+	import { words } from '../words/index.js';
 
 	let {
 		views = [],
@@ -61,7 +62,7 @@
 		onclear,
 		count,
 		search = $bindable(),
-		searchLabel = 'Search…',
+		searchLabel = words().searchList,
 		display
 	}: ViewBarProps = $props();
 </script>
@@ -85,7 +86,7 @@
 -->
 <div data-slot="view-bar" class="flex h-11 min-w-0 flex-1 items-center gap-1">
 	{#if views.length}
-		<nav aria-label="Views" class="flex flex-none items-center gap-1">
+		<nav aria-label={words().views} class="flex flex-none items-center gap-1">
 			<!-- eslint-disable svelte/no-navigation-without-resolve -- callers pass resolved paths -->
 			{#each views as v (v.id)}
 				<a
@@ -109,18 +110,18 @@
 		{/if}
 	{/if}
 
-	<ul aria-label="Filters" class="flex min-w-0 items-center gap-1 overflow-x-auto">
+	<ul aria-label={words().filters} class="flex min-w-0 items-center gap-1 overflow-x-auto">
 		{#each filters as f (f.id)}
 			<li
 				class="flex h-7 flex-none items-center divide-x divide-divider rounded-md border text-body"
 			>
 				<span class="px-2 text-foreground">{f.field}</span>
-				<span class="px-2 text-muted-foreground">{f.op ?? 'is'}</span>
+				<span class="px-2 text-muted-foreground">{f.op ?? words().is}</span>
 				{#if f.onedit}
 					<button
 						type="button"
 						class="h-full px-2 text-foreground hover:bg-muted"
-						aria-label="{f.field}: {f.value}, change"
+						aria-label={words().changeFilter(f.field, f.value)}
 						onclick={f.onedit}
 					>
 						{f.value}
@@ -131,8 +132,8 @@
 				<button
 					type="button"
 					class="grid h-full w-7 place-items-center rounded-r-md text-muted-foreground hover:bg-muted hover:text-foreground"
-					aria-label="Remove the {f.field} filter"
-					{@attach hint(`Remove the ${f.field} filter`)}
+					aria-label={words().removeFilter(f.field)}
+					{@attach hint(words().removeFilter(f.field))}
 					onclick={f.onremove}
 				>
 					<Icon name="x" size="sm" />
@@ -147,15 +148,17 @@
 				variant="quiet"
 				size="icon-bar"
 				icon="list-filter"
-				aria-label="Filter"
+				aria-label={words().filter}
 				onclick={onfilter}
 			/>
 		{:else}
-			<Button variant="quiet" size="bar" icon="list-filter" onclick={onfilter}>Filter</Button>
+			<Button variant="quiet" size="bar" icon="list-filter" onclick={onfilter}>
+				{words().filter}
+			</Button>
 		{/if}
 	{/if}
 	{#if onclear && filters.length > 1}
-		<Button variant="quiet" size="bar" onclick={onclear}>Clear filters</Button>
+		<Button variant="quiet" size="bar" onclick={onclear}>{words().clearFilters}</Button>
 	{/if}
 
 	<div class="ml-auto flex flex-none items-center gap-1">
@@ -189,7 +192,7 @@
 		{#if display}
 			<Popover.Root>
 				<Popover.Trigger variant="quiet" size="bar" icon="sliders-horizontal">
-					Display
+					{words().display}
 				</Popover.Trigger>
 				<Popover.Content align="end" class="w-auto max-w-[calc(100vw-1rem)] min-w-56">
 					{@render display()}

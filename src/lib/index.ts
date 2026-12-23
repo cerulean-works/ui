@@ -57,3 +57,4 @@ export * from './radio-group/index.js';
 export * from './saved-tick/index.js';
 export * from './slider/index.js';
 export * from './swatch/index.js';
+export * from './words/index.js';

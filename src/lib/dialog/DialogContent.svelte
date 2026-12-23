@@ -26,6 +26,7 @@
 	import { cn } from '../utils/index.js';
 	import DialogClose from './DialogClose.svelte';
 	import DialogOverlay from './DialogOverlay.svelte';
+	import { words } from '../words/index.js';
 
 	let {
 		ref = $bindable(null),
@@ -76,9 +77,9 @@
 				variant="quiet"
 				size="icon-sm"
 				icon="x"
-				aria-label="Close"
+				aria-label={words().close}
 				class="absolute top-4 right-4"
-				{@attach hint('Close  Esc')}
+				{@attach hint(`${words().close}  Esc`)}
 			/>
 		{/if}
 	</DialogPrimitive.Content>

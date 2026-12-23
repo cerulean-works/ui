@@ -20,6 +20,7 @@
 	import { hint } from '../hint/hint.svelte.js';
 	import Icon from '../icon/Icon.svelte';
 	import { cn } from '../utils/index.js';
+	import { words } from '../words/index.js';
 
 	let { label, dot = false, onremove, mono = false, class: className }: ChipProps = $props();
 
@@ -55,8 +56,8 @@
 		<button
 			type="button"
 			class="grid size-5 flex-none place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
-			aria-label="Remove {label}"
-			{@attach hint(`Remove ${label}`)}
+			aria-label={words().removeNamed(label)}
+			{@attach hint(words().removeNamed(label))}
 			onclick={onremove}
 		>
 			<Icon name="x" size="xs" />

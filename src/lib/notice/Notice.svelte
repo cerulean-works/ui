@@ -12,14 +12,15 @@
 <script lang="ts">
 	import StateMark from '../state-mark/StateMark.svelte';
 	import { cn } from '../utils/index.js';
+	import { words } from '../words/index.js';
 
 	let { tone = 'plain', children, class: className }: NoticeProps = $props();
 
 	const MARK = {
-		ok: { state: 'finished', label: 'Ready' },
-		warn: { state: 'preempting', label: 'Warning' },
-		bad: { state: 'failed', label: 'Error' },
-		plain: { state: 'idle', label: 'Note' }
+		ok: { state: 'finished', label: words().ready },
+		warn: { state: 'preempting', label: words().warning },
+		bad: { state: 'failed', label: words().error },
+		plain: { state: 'idle', label: words().note }
 	} as const;
 </script>
 

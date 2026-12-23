@@ -1,5 +1,6 @@
 import type { IconName } from '../icon/icons.js';
 import type { CommandItem, PaletteSource } from './types.js';
+import { words } from '../words/index.js';
 
 /** A page opened lately, as the palette's Recent lists it. Only its address and name are kept. */
 export interface Visit {
@@ -121,7 +122,7 @@ export class RecentVisits {
 					.map((v) => ({
 						id: pathOf(v.href),
 						label: v.label,
-						group: 'Recent',
+						group: words().recent,
 						href: v.href,
 						icon: v.icon ?? 'clock',
 						detail: v.detail,

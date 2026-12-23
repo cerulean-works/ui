@@ -12,6 +12,7 @@ import {
 	wallTicks,
 	type Ticks
 } from './scale.js';
+import { words } from '../../words/index.js';
 
 /** What x is: times (ms since the epoch) or steps (whole numbers). */
 export type XKind = 'time' | 'step';
@@ -124,14 +125,14 @@ export function numberFormat(values: Iterable<number>): (v: number) => string {
 	return formatNumber;
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const pad = (n: number, width = 2) => String(n).padStart(width, '0');
 
 /** The parts of a time on the viewer's clock. */
 function local(t: number) {
 	const d = new Date(t);
 	return {
-		day: `${MONTHS[d.getMonth()]} ${pad(d.getDate())}`,
+		// `Intl` throws on a time past what a date holds.
+		day: Number.isNaN(t) || Number.isNaN(+d) ? '–' : words().day(d),
 		time: `${pad(d.getHours())}:${pad(d.getMinutes())}`,
 		seconds: pad(d.getSeconds()),
 		ms: pad(d.getMilliseconds(), 3),
@@ -158,7 +159,7 @@ export function formatXTick(kind: XKind, v: number, step: number): string {
 
 /** Where the cursor is, for the readout's header: `Step 1,200` or `Dec 07 14:03:05`. */
 export function formatX(kind: XKind, v: number): string {
-	if (kind === 'step') return `Step ${group(String(Math.round(v)))}`;
+	if (kind === 'step') return words().step(group(String(Math.round(v))));
 	const t = local(v);
 	return `${t.day} ${t.time}:${t.seconds}`;
 }

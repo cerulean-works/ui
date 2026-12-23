@@ -13,8 +13,9 @@
 <script lang="ts">
 	import { cn } from '../utils/index.js';
 	import CopyButton from './CopyButton.svelte';
+	import { words } from '../words/index.js';
 
-	let { text, label = 'Copy', wrap = false, class: className }: CopyBlockProps = $props();
+	let { text, label = words().copy, wrap = false, class: className }: CopyBlockProps = $props();
 </script>
 
 <!--

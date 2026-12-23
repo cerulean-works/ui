@@ -1,5 +1,6 @@
 import type { IconName } from '../icon/icons.js';
 import type { CommandItem, PaletteSource } from '../palette/types.js';
+import { words } from '../words/index.js';
 
 /** An appearance: `system` follows the operating system. */
 export type Theme = 'light' | 'dark' | 'system';
@@ -39,7 +40,6 @@ export interface AppearanceOptions {
 	path?: string;
 }
 
-const LABEL: Record<Theme, string> = { system: 'System', light: 'Light', dark: 'Dark' };
 const ICON: Record<Theme, IconName> = { system: 'monitor', light: 'sun', dark: 'moon' };
 
 /**
@@ -93,10 +93,10 @@ export class Appearance {
 	source(): PaletteSource {
 		const choice = (theme: Theme): CommandItem => ({
 			id: `theme-${theme}`,
-			label: theme === 'system' ? 'Use the system theme' : `Use the ${theme} theme`,
-			group: 'Appearance',
+			label: { system: words().useSystem, light: words().useLight, dark: words().useDark }[theme],
+			group: words().appearance,
 			icon: ICON[theme],
-			keywords: ['theme', 'appearance', LABEL[theme].toLowerCase()],
+			keywords: ['theme', 'appearance', theme, words().appearance, words()[theme]],
 			checked: this.theme === theme,
 			run: () => this.set(theme)
 		});
@@ -109,14 +109,14 @@ export class Appearance {
 					: [
 							{
 								id: 'appearance',
-								label: 'Appearance',
-								group: 'Settings',
+								label: words().appearance,
+								group: words().settings,
 								icon: this.dark ? 'moon' : 'sun',
-								detail: LABEL[this.theme],
+								detail: words()[this.theme],
 								keywords: ['theme', 'dark', 'light'],
 								level: () => ({
 									id: 'appearance',
-									label: 'Appearance',
+									label: words().appearance,
 									items: () => THEMES.map(choice)
 								})
 							}

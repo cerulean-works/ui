@@ -89,6 +89,7 @@
 	import { keepPlot, type LinePlot } from './plot.js';
 	import { fitRows, readAt, readoutSide, snapX, stepX } from './readout.js';
 	import { clampRange, extentOf, panBy, rangeOf, yDomain, zoomAt } from './view.js';
+	import { words } from '../../words/index.js';
 
 	let {
 		series,
@@ -262,8 +263,8 @@
 	const announced = $derived.by(() => {
 		if (keyed === null || pointer !== null || !cursor) return '';
 		const values = cursor.readings.map((r) => `${nameOf(r.series)} ${valueOf(r.y, cursor.number)}`);
-		if (cursor.more) values.push(`${cursor.more} more`);
-		return `${formatX(kind, cursor.x)}: ${values.join(', ') || 'no values'}`;
+		if (cursor.more) values.push(words().more(cursor.more));
+		return `${formatX(kind, cursor.x)}: ${values.join(', ') || words().chartEmpty}`;
 	});
 
 	const summary = $derived.by(() => {
@@ -274,9 +275,9 @@
 		});
 		const latest = last.filter(Boolean).join(', ');
 		return (
-			`${series.length} series, ${formatX(kind, view.x0)} to ${formatX(kind, view.x1)}.` +
-			(latest ? ` Latest: ${latest}.` : '') +
-			' Arrow keys read point by point, Shift and arrows pan, plus and minus zoom, 0 shows all.'
+			words().chartRange(series.length, formatX(kind, view.x0), formatX(kind, view.x1)) +
+			(latest ? ` ${words().chartLatest(latest)}` : '') +
+			` ${words().chartKeys}`
 		);
 	});
 
@@ -605,7 +606,7 @@
 				style:width="{area.width}px"
 				style:height="{area.height}px"
 			>
-				No data in this range
+				{words().noData}
 			</p>
 		{:else if unavailable}
 			<p
@@ -615,7 +616,7 @@
 				style:width="{area.width}px"
 				style:height="{area.height}px"
 			>
-				The lines could not be drawn: this browser has no WebGL 2.
+				{words().chartUnavailable}
 			</p>
 		{/if}
 		<svg class="pointer-events-none absolute inset-0 size-full overflow-visible" aria-hidden="true">
@@ -689,7 +690,7 @@
 					</div>
 				{/each}
 				{#if cursor.more}
-					<div class="text-muted-foreground">{cursor.more} more</div>
+					<div class="text-muted-foreground">{words().more(cursor.more)}</div>
 				{/if}
 			</div>
 		{/if}

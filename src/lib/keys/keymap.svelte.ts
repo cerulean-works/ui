@@ -1,6 +1,7 @@
 import { createContext, untrack } from 'svelte';
 import type { IconName } from '../icon/icons.js';
 import { formatKeys, matchesChord, parseKeys, type Chord } from './chords.js';
+import { words } from '../words/index.js';
 
 /**
  * The keymap: every place and shortcut of an app, declared once. The palette's Go to rows, the
@@ -88,9 +89,6 @@ interface Binding {
 /** How long the second key of a sequence (`G`, then `R`) is waited for. */
 export const SEQUENCE_MS = 1200;
 
-const PLACES_GROUP = 'Go to';
-const DEFAULT_GROUP = 'General';
-
 export class Keymap {
 	#registrations = $state.raw<Registration[]>([]);
 	#navigate: (href: string) => void;
@@ -139,8 +137,8 @@ export class Keymap {
 	groups(): ShortcutGroup[] {
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- built and returned, never rendered
 		const groups = new Map<string, ShortcutGroup['items']>([
-			[DEFAULT_GROUP, []],
-			[PLACES_GROUP, []]
+			[words().general, []],
+			[words().goTo, []]
 		]);
 		const add = (name: string, item: ShortcutGroup['items'][number]) => {
 			const items = groups.get(name) ?? [];
@@ -149,10 +147,10 @@ export class Keymap {
 		};
 		for (const s of this.shortcuts) {
 			if (s.when?.() === false) continue;
-			add(s.group ?? DEFAULT_GROUP, { id: s.id, label: s.label, keys: formatKeys(s.keys) });
+			add(s.group ?? words().general, { id: s.id, label: s.label, keys: formatKeys(s.keys) });
 		}
 		for (const p of this.places) {
-			if (p.key) add(PLACES_GROUP, { id: p.id, label: p.label, keys: formatKeys(p.key) });
+			if (p.key) add(words().goTo, { id: p.id, label: p.label, keys: formatKeys(p.key) });
 		}
 		return [...groups]
 			.filter(([, items]) => items.length)

@@ -27,6 +27,7 @@
 	import * as DropdownMenu from '../dropdown-menu/index.js';
 	import { hint } from '../hint/index.js';
 	import { cn } from '../utils/index.js';
+	import { words } from '../words/index.js';
 
 	let {
 		page,
@@ -54,8 +55,8 @@
 		if (next !== size) onsize?.(next);
 	}
 	const arrows = $derived([
-		{ to: page - 1, name: 'Previous page', icon: 'chevron-left', off: page <= 1 },
-		{ to: page + 1, name: 'Next page', icon: 'chevron-right', off: page >= pages }
+		{ to: page - 1, name: words().previousPage, icon: 'chevron-left', off: page <= 1 },
+		{ to: page + 1, name: words().nextPage, icon: 'chevron-right', off: page >= pages }
 	] as const);
 </script>
 
@@ -72,7 +73,7 @@
 <nav
 	data-slot="pager"
 	class={cn('flex h-8 items-center gap-0.5 text-body tabular-nums', className)}
-	aria-label="{label} pages"
+	aria-label={words().pages(label)}
 >
 	<span class="mr-1 inline-grid text-right">
 		<span class="col-start-1 row-start-1">{fmt(from)}–{fmt(to)}</span>
@@ -83,7 +84,7 @@
 			aria-hidden="true"
 		></span>
 	</span>
-	<span class="mr-1 text-muted-foreground">of {fmt(total)}</span>
+	<span class="mr-1 text-muted-foreground">{words().ofRows(fmt(total))}</span>
 	{#if pages > 1}
 		{#each arrows as arrow (arrow.name)}
 			<Button
@@ -104,12 +105,12 @@
 			under it. -->
 		<DropdownMenu.Root bind:open>
 			<DropdownMenu.Trigger variant="ghost" size="sm" class="font-normal">
-				{size} per page
+				{words().perPage(size)}
 				<Icon name="chevron-down" size="sm" class="text-muted-foreground" />
 			</DropdownMenu.Trigger>
 			<DropdownMenu.Content align="end" class="w-40">
 				<DropdownMenu.Group>
-					<DropdownMenu.GroupHeading>{label} per page</DropdownMenu.GroupHeading>
+					<DropdownMenu.GroupHeading>{words().perPage(label)}</DropdownMenu.GroupHeading>
 					<DropdownMenu.RadioGroup value={String(size)} onValueChange={resize}>
 						{#each sizes as n (n)}
 							<DropdownMenu.RadioItem value={String(n)}>{n}</DropdownMenu.RadioItem>

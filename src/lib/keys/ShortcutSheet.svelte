@@ -15,6 +15,7 @@
 	import { searchScore } from '../palette/search.js';
 	import Keys from './Keys.svelte';
 	import { getKeymap } from './keymap.svelte.js';
+	import { words } from '../words/index.js';
 
 	let { open = $bindable(false), keymap: given }: ShortcutSheetProps = $props();
 	// Read once: the sheet lists one keymap for its life.
@@ -69,7 +70,7 @@
 			(field ?? sheetBox)?.focus();
 		}}
 	>
-		<Dialog.Title class="px-5 pt-4 pb-2">Keyboard shortcuts</Dialog.Title>
+		<Dialog.Title class="px-5 pt-4 pb-2">{words().keyboardShortcuts}</Dialog.Title>
 		{#if total >= FILTER_FROM}
 			<label class="mx-5 mb-3 flex h-8 items-center gap-2 rounded-md border border-border px-2">
 				<Icon name="search" size="sm" class="text-muted-foreground" />
@@ -77,8 +78,8 @@
 					bind:this={field}
 					bind:value={filter}
 					class="min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-faint"
-					placeholder="Filter shortcuts"
-					aria-label="Filter shortcuts"
+					placeholder={words().filterShortcuts}
+					aria-label={words().filterShortcuts}
 					autocomplete="off"
 					spellcheck="false"
 				/>
@@ -86,7 +87,7 @@
 		{/if}
 		<div class="grid min-h-0 gap-4 overflow-y-auto border-t border-divider px-5 pt-3 pb-5">
 			{#if !shown.length}
-				<p class="py-4 text-center text-body text-muted-foreground">No shortcut matches</p>
+				<p class="py-4 text-center text-body text-muted-foreground">{words().noShortcut}</p>
 			{/if}
 			{#each shown as group (group.name)}
 				<section>

@@ -22,10 +22,11 @@
 	import { hint } from '../hint/hint.svelte.js';
 	import { toast } from '../toast/index.js';
 	import { cn } from '../utils/index.js';
+	import { words } from '../words/index.js';
 
 	let {
 		text,
-		label = 'Copy',
+		label = words().copy,
 		size = 'icon-sm',
 		oncopied,
 		class: className
@@ -39,7 +40,7 @@
 			await navigator.clipboard.writeText(text);
 		} catch {
 			// No clipboard (plain http away from localhost, or permission refused).
-			toast.error(`Couldn't copy. Select it by hand: ${text}`);
+			toast.error(words().copyFailed(text));
 			return;
 		}
 		copied = true;
@@ -69,7 +70,7 @@
 		copied && 'text-state-finished hover:text-state-finished [&_svg]:animate-pop-in',
 		className
 	)}
-	aria-label={copied ? 'Copied' : label}
-	{@attach hint(copied ? 'Copied' : label)}
+	aria-label={copied ? words().copied : label}
+	{@attach hint(copied ? words().copied : label)}
 	onclick={copy}
 />

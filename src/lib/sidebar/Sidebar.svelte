@@ -23,6 +23,7 @@
 	import { getKeymap, placeAt, type Place } from '../keys/keymap.svelte.js';
 	import { goOnPress } from '../keys/press.js';
 	import { DRAWER_BELOW, SIDEBAR_WIDTH, getSidebar } from './state.svelte.js';
+	import { words } from '../words/index.js';
 
 	/**
 	 * The app's sidebar, Linear's: the keymap's places as 28px rows of 13px text, each led by its
@@ -36,7 +37,7 @@
 	 *     <main class="min-w-0 flex-1">...</main>
 	 *   </div>
 	 */
-	let { path, label = 'Main', header, children, footer }: SidebarProps = $props();
+	let { path, label = words().main, header, children, footer }: SidebarProps = $props();
 
 	const sidebar = getSidebar();
 	const keymap = getKeymap();
@@ -46,7 +47,7 @@
 			shortcuts: [
 				{
 					id: 'toggle-sidebar',
-					label: 'Hide or show the sidebar',
+					label: words().toggleSidebar,
 					keys: '[',
 					run: () => sidebar.toggle()
 				}
@@ -164,7 +165,7 @@
 		<button
 			type="button"
 			class="fixed inset-0 z-40 bg-overlay"
-			aria-label="Close the sidebar"
+			aria-label={words().closeSidebar}
 			tabindex="-1"
 			onclick={() => sidebar.toggle()}
 		></button>
@@ -211,7 +212,7 @@
 				class="absolute inset-y-0 -right-1 w-2 cursor-col-resize hover:bg-ring/30 focus-visible:bg-ring/30 focus-visible:outline-none"
 				role="separator"
 				aria-orientation="vertical"
-				aria-label="Sidebar width"
+				aria-label={words().sidebarWidth}
 				aria-valuemin={SIDEBAR_WIDTH.min}
 				aria-valuemax={SIDEBAR_WIDTH.max}
 				aria-valuenow={sidebar.width}

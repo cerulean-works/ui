@@ -1,5 +1,6 @@
 import type { Attachment } from 'svelte/attachments';
 import type { Keymap, Shortcut } from './keymap.svelte.js';
+import { words } from '../words/index.js';
 
 /** Fields keys are typed into: not a checkbox, a radio, a button or a slider. */
 const FIELDS = [
@@ -42,15 +43,27 @@ export function layerOpen(): boolean {
 }
 
 /** The list keys, as the `?` sheet lists them: `listKeys` lists them while its list is shown. */
-export const LIST_SHORTCUTS: Shortcut[] = [
-	{ id: 'list-search', label: 'Search the list', keys: '/', group: 'Lists' },
-	{ id: 'list-next', label: 'Next row', keys: 'J', group: 'Lists' },
-	{ id: 'list-previous', label: 'Previous row', keys: 'K', group: 'Lists' },
-	{ id: 'list-open', label: 'Open the row', keys: '↵', group: 'Lists' },
-	{ id: 'list-select', label: 'Select the row', keys: 'X', group: 'Lists' },
-	{ id: 'list-extend', label: 'Select rows as you go', keys: '⇧ ↑ ⇧ ↓', group: 'Lists' },
-	{ id: 'list-escape', label: 'Let go of the row', keys: 'Esc', group: 'Lists' }
-];
+export const LIST_SHORTCUTS: Shortcut[] = (
+	[
+		['list-search', 'listSearch', '/'],
+		['list-next', 'listNext', 'J'],
+		['list-previous', 'listPrevious', 'K'],
+		['list-open', 'listOpen', '↵'],
+		['list-select', 'listSelect', 'X'],
+		['list-extend', 'listExtend', '⇧ ↑ ⇧ ↓'],
+		['list-escape', 'listEscape', 'Esc']
+	] as const
+).map(([id, word, keys]) => ({
+	id,
+	keys,
+	// Read as they are drawn: the language is only known then.
+	get label() {
+		return words()[word];
+	},
+	get group() {
+		return words().lists;
+	}
+}));
 
 /** What `listKeys` is told. */
 export interface ListKeysOptions {

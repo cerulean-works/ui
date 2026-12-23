@@ -28,8 +28,9 @@
 	import { tick, untrack } from 'svelte';
 	import * as Dialog from '../dialog/index.js';
 	import { cn } from '../utils/index.js';
-	import { getPalette } from './controller.svelte.js';
+	import { TOP_HIT, getPalette } from './controller.svelte.js';
 	import type { CommandItem } from './types.js';
+	import { words } from '../words/index.js';
 
 	let { controller, above, start, end, class: className }: CommandPaletteProps = $props();
 	// Read once: a palette view draws one controller for its life.
@@ -62,8 +63,8 @@
 
 	const announcement = $derived(
 		sketching
-			? 'Loading'
-			: (palette.empty ?? (palette.query.trim() ? `${palette.rows.length} found` : ''))
+			? words().loading
+			: (palette.empty ?? (palette.query.trim() ? words().found(palette.rows.length) : ''))
 	);
 
 	let scroller = $state<HTMLElement>();
@@ -228,7 +229,7 @@
 -->
 {#snippet chips()}
 	{#if palette.stack.length}
-		<ol class="flex min-w-0 flex-none items-center gap-1" aria-label="Levels">
+		<ol class="flex min-w-0 flex-none items-center gap-1" aria-label={words().levels}>
 			{#each palette.stack as level, i (i)}
 				<li
 					class="flex h-6 max-w-40 items-center gap-0.5 rounded-sm bg-muted pr-1 pl-1.5 text-small text-subtle"
@@ -367,7 +368,7 @@
 									id="{listId}-{s}"
 									class="px-2 pt-2 pb-1 text-small font-medium text-muted-foreground"
 								>
-									{section.name}
+									{section.name === TOP_HIT ? words().topHit : section.name}
 								</div>
 								{#each section.rows as row (row.key)}
 									{@const item = row.item}
@@ -404,7 +405,12 @@
 											</span>
 										{/if}
 										{#if item.checked && !palette.level?.checklist}
-											<Icon name="check" size="sm" class="text-foreground" aria-label="Current" />
+											<Icon
+												name="check"
+												size="sm"
+												class="text-foreground"
+												aria-label={words().current}
+											/>
 										{/if}
 										{#if row.keys}<Keys keys={row.keys} />{/if}
 									</div>
@@ -418,7 +424,7 @@
 										onpointerdown={(e) => e.preventDefault()}
 										onclick={() => palette.showAll(section.name)}
 									>
-										Show all {(section.rows.length + section.more).toLocaleString()}
+										{words().showAll((section.rows.length + section.more).toLocaleString('en-US'))}
 									</button>
 								{/if}
 							</div>
@@ -481,7 +487,7 @@
 			class={cn('top-[18vh] max-w-xl translate-y-0 gap-0 overflow-hidden p-0', className)}
 			onpointerdown={keepFocus}
 		>
-			<Dialog.Title class="sr-only">Command palette</Dialog.Title>
+			<Dialog.Title class="sr-only">{words().commandPalette}</Dialog.Title>
 			<div class="flex h-12 min-w-0 items-center gap-2 border-b border-divider px-4">
 				{@render chips()}
 				{@render field()}
