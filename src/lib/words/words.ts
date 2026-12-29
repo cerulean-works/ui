@@ -31,8 +31,13 @@ export const WORDS = {
 	confirm: 'Confirm',
 	copied: 'Copied',
 	copy: 'Copy',
-	copyFailed: (text: string) => `Couldn't copy. Select it by hand: ${text}`,
+	/** Its text is always empty, as it may be a secret. It stays for the words apps wrote with it. */
+	copyFailed: (() => "Couldn't copy. The browser blocked the clipboard.") as (
+		text: string
+	) => string,
 	copyName: 'Copy name',
+	/** The browser blocked the clipboard, but the text is on screen and now selected. */
+	copySelected: "Couldn't copy. Copy the selection by hand.",
 	create: 'Create',
 	createNamed: (name: string) => `Create “${name}”`,
 	current: 'Current',

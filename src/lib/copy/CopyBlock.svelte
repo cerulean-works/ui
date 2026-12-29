@@ -16,11 +16,14 @@
 	import { words } from '../words/index.js';
 
 	let { text, label = words().copy, wrap = false, class: className }: CopyBlockProps = $props();
+
+	let code = $state<HTMLElement>();
 </script>
 
 <!--
 	@component
-	A monospace block to copy, with its CopyButton on the right.
+	A monospace block to copy, with its CopyButton on the right. When the browser blocks the
+	clipboard, the text is selected to copy by hand.
 
 	```svelte
 	<CopyBlock text="uv run flock eval --suite mmlu sweep-17" label="Copy command" />
@@ -39,6 +42,6 @@
 			'min-w-0 flex-1 py-0.5 font-mono text-small leading-5',
 			wrap ? 'break-all whitespace-pre-wrap' : 'overflow-x-auto'
 		]}
-		tabindex={wrap ? undefined : 0}><code>{text}</code></pre>
-	<CopyButton {text} {label} size="icon-xs" class="hover:bg-background/60" />
+		tabindex={wrap ? undefined : 0}><code bind:this={code}>{text}</code></pre>
+	<CopyButton {text} {label} shown={code} size="icon-xs" class="hover:bg-background/60" />
 </div>

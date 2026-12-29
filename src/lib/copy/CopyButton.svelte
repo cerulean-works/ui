@@ -8,6 +8,8 @@
 		label?: string;
 		/** Default `icon-sm` (28px); `icon-xs` (24px) inside a row or a block. */
 		size?: Extract<ButtonProps['size'], 'icon-xs' | 'icon-sm' | 'icon-bar'>;
+		/** The element showing the text: selected when the browser blocks the clipboard. */
+		shown?: HTMLElement;
 		/** Once the text is on the clipboard. */
 		oncopied?: () => void;
 		class?: string;
@@ -28,6 +30,7 @@
 		text,
 		label = words().copy,
 		size = 'icon-sm',
+		shown,
 		oncopied,
 		class: className
 	}: CopyButtonProps = $props();
@@ -40,7 +43,9 @@
 			await navigator.clipboard.writeText(text);
 		} catch {
 			// No clipboard (plain http away from localhost, or permission refused).
-			toast.error(words().copyFailed(text));
+			// The text may be a secret, so the message never carries it.
+			if (shown) getSelection()?.selectAllChildren(shown);
+			toast.error(shown ? words().copySelected : words().copyFailed(''));
 			return;
 		}
 		copied = true;
